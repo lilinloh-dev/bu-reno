@@ -92,29 +92,49 @@ async function register(req: Request) {
   }, 201, cors());
 }
 
+type Resolved = { client: Client } | { error: string };
+
 /**
  * A client is either one we registered (a signed client id) or, with Client ID Metadata Documents
  * (Claude's default), an https URL that serves the client's details as JSON.
+ * If that document can't be read (claude.ai can block automated requests), a return address on the
+ * same site as the client's URL is accepted: whoever controls the site controls both, and PKCE plus
+ * the consent page still protect the sign-in.
  */
-async function resolveClient(clientId: string): Promise<Client | null> {
-  if (!/^https:\/\//.test(clientId)) return auth.readToken<Client>("client", clientId);
-  let u: URL;
-  try { u = new URL(clientId); } catch { return null; }
-  // Public web addresses only.
-  if (u.port || u.username || /^[\d.]+$|:|^localhost$|\.local$|\.internal$/i.test(u.hostname)) return null;
-  try {
-    const r = await fetch(u, { signal: AbortSignal.timeout(5000), redirect: "error", headers: { Accept: "application/json" } });
-    if (!r.ok) return null;
-    const text = await r.text();
-    if (text.length > 64 * 1024) return null;
-    const doc = JSON.parse(text) as Record<string, unknown>;
-    const uris = Array.isArray(doc.redirect_uris) ? doc.redirect_uris.map(String) : [];
-    if (doc.client_id !== clientId || !uris.length || !uris.every(okRedirect)) return null;
-    // These clients hold no secret from us; PKCE protects the code exchange.
-    return { redirect_uris: uris, name: String(doc.client_name || u.hostname).slice(0, 80), method: "none" };
-  } catch {
-    return null;
+async function resolveClient(clientId: string, redirectUri = ""): Promise<Resolved> {
+  if (!clientId) return { error: "Claude didn't say which app is connecting (no client_id)." };
+  if (!/^https:\/\//.test(clientId)) {
+    const c = auth.readToken<Client>("client", clientId);
+    return c ? { client: c } : { error: "The app's registration isn't valid here (it may be from an earlier setup of this site)." };
   }
+  let u: URL;
+  try { u = new URL(clientId); } catch { return { error: "The app's address isn't a valid URL." }; }
+  // Public web addresses only.
+  if (u.port || u.username || /^[\d.]+$|:|^localhost$|\.local$|\.internal$/i.test(u.hostname)) return { error: `The app's address (${u.hostname}) isn't a public website.` };
+  let problem = "";
+  try {
+    const r = await fetch(u, { signal: AbortSignal.timeout(5000), headers: { Accept: "application/json" } });
+    const text = r.ok ? await r.text() : "";
+    if (!r.ok) problem = `${u.hostname} answered HTTP ${r.status}`;
+    else if (text.length > 64 * 1024) problem = "its details were too large";
+    else {
+      const doc = JSON.parse(text) as Record<string, unknown>;
+      const uris = Array.isArray(doc.redirect_uris) ? doc.redirect_uris.map(String) : [];
+      if (String(doc.client_id || "").replace(/\/+$/, "") !== clientId.replace(/\/+$/, "")) problem = "its details name a different app";
+      else if (!uris.length || !uris.every(okRedirect)) problem = "its details list no valid return address";
+      // These clients hold no secret from us; PKCE protects the code exchange.
+      else return { client: { redirect_uris: uris, name: String(doc.client_name || u.hostname).slice(0, 80), method: "none" } };
+    }
+  } catch (e) {
+    problem = e instanceof SyntaxError ? `${u.hostname} didn't send readable details` : `couldn't reach ${u.hostname}`;
+  }
+  let sameSite = false;
+  try { sameSite = okRedirect(redirectUri) && new URL(redirectUri).hostname === u.hostname; } catch { /* not a URL */ }
+  if (sameSite) {
+    console.log(`client metadata not used (${problem}); accepting same-site return address on ${u.hostname}`);
+    return { client: { redirect_uris: [redirectUri], name: u.hostname === "claude.ai" ? "Claude" : u.hostname, method: "none" } };
+  }
+  return { error: `Couldn't check the app's details: ${problem}.` };
 }
 
 const clientSecret = (clientId: string) => auth.mac(`client-secret:${clientId}`);
@@ -133,10 +153,15 @@ async function authorize(req: Request, url: URL) {
   const p = req.method === "POST" ? new URLSearchParams(await req.text()) : url.searchParams;
   const clientId = p.get("client_id") || "";
   const redirectUri = p.get("redirect_uri") || "";
-  const client = await resolveClient(clientId);
+  const resolved = await resolveClient(clientId, redirectUri);
   // Until the client and redirect are known good, show the error here rather than redirecting anywhere.
-  if (!client) return page("Can't connect", "<h1>Can't connect</h1><p>This connection request isn't recognised. Remove the connector in Claude and add it again.</p>", 400);
-  if (!client.redirect_uris.includes(redirectUri)) return page("Can't connect", "<h1>Can't connect</h1><p>The return address doesn't match. Remove the connector in Claude and add it again.</p>", 400);
+  const cant = (why: string) => {
+    console.log(`authorize refused: ${why} client_id=${clientId.slice(0, 120)} redirect_uri=${redirectUri}`);
+    return page("Can't connect", `<h1>Can't connect</h1><p>${esc(why)}</p><p>Remove the connector in Claude and add it again. If this keeps happening, send this message to whoever set up Reno HQ.</p>`, 400);
+  };
+  if ("error" in resolved) return cant(resolved.error);
+  const client = resolved.client;
+  if (!client.redirect_uris.includes(redirectUri)) return cant(`The return address (${redirectUri || "none"}) isn't one this app registered.`);
   const back = (q: Record<string, string>) => {
     const to = new URL(redirectUri);
     for (const [k, v] of Object.entries(q)) to.searchParams.set(k, v);
@@ -180,7 +205,10 @@ async function token(req: Request) {
     clientId ||= id;
     secret ||= s;
   }
-  const client = await resolveClient(clientId);
+  // A URL client (CIMD) holds no secret; its code and refresh token are bound to that exact client id,
+  // so there's nothing more to check here (and no need to fetch its details again).
+  const resolved: Resolved = /^https:\/\//.test(clientId) ? { client: { redirect_uris: [], name: "", method: "none" } } : await resolveClient(clientId);
+  const client = "client" in resolved ? resolved.client : null;
   if (!client) return oauthError("invalid_client", "Unknown client", 401);
   if (client.method !== "none" && secret !== clientSecret(clientId)) return oauthError("invalid_client", "Wrong client secret", 401);
   const cid = createHash("sha256").update(clientId).digest("base64url");
