@@ -16,5 +16,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "bu-reno" }],
   "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "bu-reno-images" }],
   "workflows": [{ "name": "bu-reno-render", "binding": "RENDER", "class_name": "RenderWorkflow" }],
+  // Settings live in the dashboard (Settings → Variables and Secrets); deploys must never remove them.
+  "keep_vars": true,
   "observability": { "enabled": true }
 }

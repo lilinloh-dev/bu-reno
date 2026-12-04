@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { setting } from "./settings.mts";
 
 const COOKIE = "reno_session";
 const MAX_AGE = 60 * 60 * 24 * 30;
 
 export type User = { email: string; name: string; picture?: string };
 
-const env = (k: string) => process.env[k] || "";
+
+const env = setting;
 // Local development only (set in .dev.vars, never in Cloudflare).
 const isDev = () => env("DEV") === "true";
 

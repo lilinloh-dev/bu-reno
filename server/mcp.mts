@@ -49,10 +49,10 @@ export default async (req: Request) => {
         client_id_metadata_document_supported: true,
       }, 200, cors());
     }
-    if (path === "/oauth/register" && req.method === "POST") return register(req);
-    if (path === "/oauth/authorize") return authorize(req, url);
-    if (path === "/oauth/token" && req.method === "POST") return token(req);
-    if (path === "/mcp") return mcp(req, origin);
+    if (path === "/oauth/register" && req.method === "POST") return await register(req);
+    if (path === "/oauth/authorize") return await authorize(req, url);
+    if (path === "/oauth/token" && req.method === "POST") return await token(req);
+    if (path === "/mcp") return await mcp(req, origin);
     return json({ error: "Not found" }, 404);
   } catch (e) {
     console.error(e);
