@@ -54,6 +54,7 @@ export default async (req: Request) => {
         code_challenge_methods_supported: ["S256"],
         token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
         scopes_supported: ["reno"],
+        client_id_metadata_document_supported: true,
       }, 200, cors());
     }
     if (path === "/oauth/register" && req.method === "POST") return register(req);
@@ -99,6 +100,31 @@ async function register(req: Request) {
   }, 201, cors());
 }
 
+/**
+ * A client is either one we registered (a signed client id) or, with Client ID Metadata Documents
+ * (Claude's default), an https URL that serves the client's details as JSON.
+ */
+async function resolveClient(clientId: string): Promise<Client | null> {
+  if (!/^https:\/\//.test(clientId)) return auth.readToken<Client>("client", clientId);
+  let u: URL;
+  try { u = new URL(clientId); } catch { return null; }
+  // Public web addresses only.
+  if (u.port || u.username || /^[\d.]+$|:|^localhost$|\.local$|\.internal$/i.test(u.hostname)) return null;
+  try {
+    const r = await fetch(u, { signal: AbortSignal.timeout(5000), redirect: "error", headers: { Accept: "application/json" } });
+    if (!r.ok) return null;
+    const text = await r.text();
+    if (text.length > 64 * 1024) return null;
+    const doc = JSON.parse(text) as Record<string, unknown>;
+    const uris = Array.isArray(doc.redirect_uris) ? doc.redirect_uris.map(String) : [];
+    if (doc.client_id !== clientId || !uris.length || !uris.every(okRedirect)) return null;
+    // These clients hold no secret from us; PKCE protects the code exchange.
+    return { redirect_uris: uris, name: String(doc.client_name || u.hostname).slice(0, 80), method: "none" };
+  } catch {
+    return null;
+  }
+}
+
 const clientSecret = (clientId: string) => auth.mac(`client-secret:${clientId}`);
 
 function page(title: string, body: string, status = 200) {
@@ -115,7 +141,7 @@ async function authorize(req: Request, url: URL) {
   const p = req.method === "POST" ? new URLSearchParams(await req.text()) : url.searchParams;
   const clientId = p.get("client_id") || "";
   const redirectUri = p.get("redirect_uri") || "";
-  const client = auth.readToken<Client>("client", clientId);
+  const client = await resolveClient(clientId);
   // Until the client and redirect are known good, show the error here rather than redirecting anywhere.
   if (!client) return page("Can't connect", "<h1>Can't connect</h1><p>This connection request isn't recognised. Remove the connector in Claude and add it again.</p>", 400);
   if (!client.redirect_uris.includes(redirectUri)) return page("Can't connect", "<h1>Can't connect</h1><p>The return address doesn't match. Remove the connector in Claude and add it again.</p>", 400);
@@ -162,7 +188,7 @@ async function token(req: Request) {
     clientId ||= id;
     secret ||= s;
   }
-  const client = auth.readToken<Client>("client", clientId);
+  const client = await resolveClient(clientId);
   if (!client) return oauthError("invalid_client", "Unknown client", 401);
   if (client.method !== "none" && secret !== clientSecret(clientId)) return oauthError("invalid_client", "Wrong client secret", 401);
   const cid = createHash("sha256").update(clientId).digest("base64url");

@@ -56,7 +56,8 @@ same data as the app.
 
 1. In Claude: **Settings → Connectors → Add custom connector**.
 2. Name it "Reno HQ" and set the URL to your site followed by `/mcp`, e.g.
-   `https://your-site.netlify.app/mcp`. Leave the OAuth client ID and secret empty.
+   `https://your-site.netlify.app/mcp`. Keep the sign-in method on OAuth; either OAuth client option
+   works (Claude's own client, or dynamic registration), and no client ID or secret is needed.
 3. Click **Connect**. You'll sign in with Google as in the app (only `ALLOWED_EMAILS` get in) and
    approve the connection. Each of you connects with your own account, so entries show who added them.
 
