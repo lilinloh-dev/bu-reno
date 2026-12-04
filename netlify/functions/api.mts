@@ -2,6 +2,7 @@ import type { Config } from "@netlify/functions";
 import * as auth from "./lib/auth.mts";
 import * as db from "./lib/store.mts";
 import { buildPrompt } from "./lib/render.mts";
+import { addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES } from "./lib/inbox.mts";
 import { generateJson, hasGemini, imageModel, type Part } from "./lib/gemini.mts";
 
 export const config: Config = { path: "/api/*" };
@@ -13,8 +14,6 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   });
 const fail = (status: number, error: string) => json({ error }, status);
 
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const MAX_IMAGE_BYTES = 5.5 * 1024 * 1024;
 
 export default async (req: Request) => {
   const url = new URL(req.url);
@@ -27,15 +26,14 @@ export default async (req: Request) => {
       if (parts[1] === "google") {
         // Google posts here as a full-page redirect (ux_mode "redirect"), which works where its
         // pop-up flow doesn't: iPhone home-screen apps and in-app browsers end on a blank page.
-        const back = (error?: string, cookie?: string) =>
-          new Response(null, {
-            status: 303,
-            headers: {
-              Location: error ? `/?signin_error=${encodeURIComponent(error)}` : "/",
-              "Cache-Control": "no-store",
-              ...(cookie ? { "Set-Cookie": cookie } : {}),
-            },
-          });
+        // Signing in to connect Claude? Go back to the connector's consent page afterwards.
+        const next = auth.nextPath(req);
+        const back = (error?: string, cookie?: string) => {
+          const h = new Headers({ Location: error ? `/?signin_error=${encodeURIComponent(error)}` : next || "/", "Cache-Control": "no-store" });
+          if (cookie) h.append("Set-Cookie", cookie);
+          if (next) h.append("Set-Cookie", auth.clearNextCookie());
+          return new Response(null, { status: 303, headers: h });
+        };
         const form = new URLSearchParams(await req.text());
         const credential = form.get("credential");
         if (!credential) return back("Google didn't send a sign-in. Please try again.");
@@ -159,65 +157,6 @@ export default async (req: Request) => {
     return fail(500, e instanceof Error ? e.message : "Server error");
   }
 };
-
-// ---------- inbox ----------
-
-const platformOf = (host: string) =>
-  /tiktok\.com$/.test(host) ? "tiktok" : /instagram\.com$/.test(host) ? "instagram" : /(youtube\.com|youtu\.be)$/.test(host) ? "youtube" : /xiaohongshu\.com|xhslink\.com$/.test(host) ? "xiaohongshu" : "web";
-
-async function fetchWithTimeout(u: string, ms = 6000) {
-  return fetch(u, { signal: AbortSignal.timeout(ms), headers: { "User-Agent": "Mozilla/5.0 (compatible; link-preview)" } });
-}
-
-async function storeRemoteImage(u: string): Promise<string | undefined> {
-  try {
-    const r = await fetchWithTimeout(u);
-    const type = (r.headers.get("content-type") || "").split(";")[0];
-    if (!r.ok || !IMAGE_TYPES.includes(type)) return;
-    const bytes = await r.arrayBuffer();
-    if (bytes.byteLength > MAX_IMAGE_BYTES) return;
-    const id = db.newId();
-    await db.putImage(id, bytes, type);
-    return id;
-  } catch {
-    return;
-  }
-}
-
-async function addToInbox(b: Record<string, string>, by: string) {
-  // Share sheets often put the link inside the text rather than the url field.
-  const raw = b.url || (`${b.text || ""} ${b.title || ""}`.match(/https?:\/\/\S+/) || [""])[0];
-  let link: URL;
-  try {
-    link = new URL(raw);
-  } catch {
-    throw new Error("No link found in what was shared");
-  }
-  if (link.protocol !== "https:" && link.protocol !== "http:") throw new Error("Unsupported link");
-  const platform = platformOf(link.hostname);
-  const item: db.Item = {
-    id: db.newId(), url: link.href, platform, title: (b.title || "").slice(0, 300), author: "",
-    note: (b.note || (b.url ? b.text : "") || "").slice(0, 2000), images: [], status: "new", by, createdAt: Date.now(),
-  };
-  // TikTok and YouTube publish caption + cover image for any public post. Instagram does not.
-  const oembed = platform === "tiktok" ? `https://www.tiktok.com/oembed?url=${encodeURIComponent(link.href)}`
-    : platform === "youtube" ? `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(link.href)}` : "";
-  if (oembed) {
-    try {
-      const r = await fetchWithTimeout(oembed);
-      if (r.ok) {
-        const o = (await r.json()) as Record<string, string>;
-        item.title = String(o.title || item.title || "").slice(0, 500);
-        item.author = o.author_name || "";
-        if (o.thumbnail_url) {
-          const id = await storeRemoteImage(o.thumbnail_url);
-          if (id) item.images = [id];
-        }
-      }
-    } catch { /* keep the bare link */ }
-  }
-  return db.upsert("inbox", item);
-}
 
 async function analyzeInboxItem(id: string) {
   const [item, rooms] = await Promise.all([db.getItem("inbox", id), db.getCollection("rooms")]);

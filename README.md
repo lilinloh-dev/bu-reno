@@ -48,6 +48,25 @@ data or image is served without a valid session.
 Optional overrides: `GEMINI_IMAGE_MODEL` (default `gemini-nano-banana-2.1`) and `GEMINI_TEXT_MODEL`
 (default `gemini-3.8-flash`).
 
+## Using it from Claude (connector)
+
+The site is also a Claude connector, so you can tell Claude things like "we just WhatsApped Studio Oak,
+found them on Qanvast, follow up Friday" or "what's left in the budget?" and it reads and updates the
+same data as the app.
+
+1. In Claude: **Settings → Connectors → Add custom connector**.
+2. Name it "Reno HQ" and set the URL to your site followed by `/mcp`, e.g.
+   `https://your-site.netlify.app/mcp`. Leave the OAuth client ID and secret empty.
+3. Click **Connect**. You'll sign in with Google as in the app (only `ALLOWED_EMAILS` get in) and
+   approve the connection. Each of you connects with your own account, so entries show who added them.
+
+What Claude can do: an overview of the whole project; find and search; add or update rooms, ideas,
+to-dos, spending, interior designers (including dated contact-log entries) and contacts; save links to
+the inbox; update home details; delete items (it asks first). Photos are added in the app.
+
+Removing someone from `ALLOWED_EMAILS` cuts off their Claude connection too. Changing `SESSION_SECRET`
+disconnects everyone (reconnect from Claude's connector settings).
+
 ## Sharing from TikTok / Instagram
 
 - **Android:** open the site in Chrome → menu → **Add to Home screen / Install**. "Reno HQ" then
@@ -83,6 +102,8 @@ DEV_LOGIN_EMAIL=you@example.com npm run dev
 
 - `src/` – the React app. `store.ts` holds state and talks to the API; `views/` has one file per tab.
 - `netlify/functions/api.mts` – the whole JSON API under `/api/*` (auth, data, images, inbox, import).
+- `netlify/functions/mcp.mts` – the Claude connector: MCP at `/mcp`, plus the OAuth sign-in it uses
+  (`/oauth/*`, `/.well-known/*`). Its tools are in `netlify/functions/lib/tools.mts`.
 - `netlify/functions/render-background.mts` – background function that calls Gemini for a render.
 - `netlify/functions/lib/` – storage (one blob per item, so two people saving at once can't overwrite
   each other), auth (Google ID token → signed session cookie), Gemini client, render brief builder.
