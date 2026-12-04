@@ -92,6 +92,7 @@ function Backup() {
       app.ideas.forEach((i) => i.images.forEach((x) => ids.add(x)));
       app.inbox.forEach((i) => i.images.forEach((x) => ids.add(x)));
       app.renders.forEach((r) => r.imageId && ids.add(r.imageId));
+      app.designers.forEach((d) => (d.quoteImages || []).forEach((x) => ids.add(x)));
       (app.home.docs || []).forEach((d) => ids.add(d.imageId));
       const images: Record<string, { type: string; data: string }> = {};
       let n = 0;
@@ -223,7 +224,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
           <h3>Notes</h3>
           {home.notes ? <p className="pre">{home.notes}</p> : <p className="muted">Nothing yet.</p>}
           <h3>Contacts <button className="link" onClick={() => setContact({ id: uid(), name: "", createdAt: Date.now() })}>+ Add</button></h3>
-          {contacts.length === 0 && <p className="muted">Keep your ID, contractors and suppliers here.</p>}
+          {contacts.length === 0 && <p className="muted">Keep contractors and suppliers here. Interior designers have their own IDs tab.</p>}
           <ul className="contacts">
             {contacts.map((c) => (
               <li key={c.id}>

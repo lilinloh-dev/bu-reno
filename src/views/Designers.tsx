@@ -1,0 +1,252 @@
+import { useMemo, useState } from "react";
+import { money, remove, reportError, save, uid, useApp } from "../store";
+import type { Designer, DesignerLog, DesignerStatus } from "../types";
+import { confirmDelete, Empty, Field, Images, Modal } from "../ui";
+
+export const ID_STATUS: Record<DesignerStatus, string> = {
+  contacted: "Contacted", meeting: "Meeting set", quoted: "Quote received",
+  shortlisted: "Shortlisted", engaged: "Engaged", dropped: "Dropped",
+};
+const CHANNELS = ["WhatsApp", "Call", "Email", "Website form", "Instagram DM", "Showroom / walk-in", "Reno fair", "Referral intro"];
+const SOURCES = ["Qanvast", "Renopedia", "Instagram", "TikTok", "Google", "Friend / family referral", "Showroom", "Reno fair", "Facebook group", "Other"];
+const LOG_KINDS = ["Message", "Call", "Meeting", "Site visit", "Quote", "Revised quote", "Follow-up", "Other"];
+
+const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+const day = (d?: string) => (d ? new Date(d).toLocaleDateString("en-SG", { day: "numeric", month: "short" }) : "");
+const waLink = (phone: string) => {
+  const digits = phone.replace(/\D/g, "");
+  return `https://wa.me/${digits.length === 8 ? `65${digits}` : digits}`;
+};
+
+export const blankDesigner = (): Designer => ({
+  id: uid(), firm: "", status: "contacted", contactedOn: today(), channel: "WhatsApp", quoteImages: [], log: [], createdAt: Date.now(),
+});
+
+function Stars({ value, onChange }: { value?: number; onChange?: (n: number) => void }) {
+  return (
+    <span className="stars" role={onChange ? "radiogroup" : undefined} aria-label={`Rating ${value || 0} of 5`}>
+      {[1, 2, 3, 4, 5].map((n) => onChange
+        ? <button key={n} type="button" className={n <= (value || 0) ? "on" : ""} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => onChange(n === value ? 0 : n)}>★</button>
+        : <i key={n} className={n <= (value || 0) ? "on" : ""}>★</i>)}
+    </span>
+  );
+}
+
+function LogEditor({ log, onChange, by }: { log: DesignerLog[]; onChange: (l: DesignerLog[]) => void; by: string }) {
+  const [entry, setEntry] = useState({ date: today(), kind: "Message", note: "" });
+  const add = () => {
+    if (!entry.note.trim()) return reportError("Write what happened");
+    onChange([...log, { id: uid(), ...entry, note: entry.note.trim(), by }]);
+    setEntry({ date: today(), kind: entry.kind, note: "" });
+  };
+  const sorted = [...log].sort((a, b) => b.date.localeCompare(a.date));
+  return (
+    <div className="id-log">
+      <div className="log-add">
+        <input type="date" value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} aria-label="Date" />
+        <select value={entry.kind} onChange={(e) => setEntry({ ...entry, kind: e.target.value })} aria-label="Type">{LOG_KINDS.map((k) => <option key={k}>{k}</option>)}</select>
+        <textarea rows={2} value={entry.note} onChange={(e) => setEntry({ ...entry, note: e.target.value })} placeholder="What was discussed, promised or sent" aria-label="Note" />
+        <button type="button" onClick={add} disabled={!entry.note.trim()}>Add to log</button>
+      </div>
+      {sorted.length > 0 && (
+        <ul>
+          {sorted.map((l) => (
+            <li key={l.id}>
+              <small><b>{day(l.date)}</b> · {l.kind}{l.by ? ` · ${l.by}` : ""}</small>
+              <p className="pre">{l.note}</p>
+              <button type="button" className="icon" aria-label="Remove entry" onClick={() => onChange(log.filter((x) => x.id !== l.id))}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function DesignerForm({ designer, onClose }: { designer: Designer; onClose: () => void }) {
+  const { designers, user } = useApp();
+  const isNew = !designers.some((x) => x.id === designer.id);
+  const [d, setD] = useState<Designer>({ ...designer, quoteImages: designer.quoteImages || [], log: designer.log || [] });
+  const [quote, setQuote] = useState(designer.quote ? String(designer.quote) : "");
+  const up = (p: Partial<Designer>) => setD((x) => ({ ...x, ...p }));
+  const submit = () => {
+    if (!d.firm.trim()) return reportError("Add the firm or designer's name");
+    const q = quote.trim() ? Number(quote.replace(/[,$\s]/g, "")) : undefined;
+    if (q !== undefined && (!Number.isFinite(q) || q < 0)) return reportError("The quote should be a number");
+    save("designers", { ...d, firm: d.firm.trim(), quote: q, by: d.by || user.name });
+    onClose();
+  };
+  return (
+    <Modal wide title={isNew ? "Log an ID" : d.firm || "Edit ID"} onClose={onClose} footer={
+      <>
+        {!isNew && <button className="danger ghost" onClick={() => { if (confirmDelete(`"${d.firm}"`)) { remove("designers", d.id); onClose(); } }}>Delete</button>}
+        <span className="grow" /><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" onClick={submit}>Save</button>
+      </>
+    }>
+      <h3>Who</h3>
+      <div className="row">
+        <Field label="Firm"><input autoFocus={isNew} value={d.firm} onChange={(e) => up({ firm: e.target.value })} placeholder="e.g. Studio Something Pte Ltd" /></Field>
+        <Field label="Designer"><input value={d.designer || ""} onChange={(e) => up({ designer: e.target.value })} placeholder="Person we spoke to" /></Field>
+      </div>
+      <div className="row">
+        <Field label="Phone"><input type="tel" value={d.phone || ""} onChange={(e) => up({ phone: e.target.value })} /></Field>
+        <Field label="Email"><input type="email" value={d.email || ""} onChange={(e) => up({ email: e.target.value })} /></Field>
+      </div>
+      <Field label="Website / Instagram / Qanvast page"><input value={d.link || ""} onChange={(e) => up({ link: e.target.value })} /></Field>
+
+      <h3>Contact</h3>
+      <div className="row">
+        <Field label="Date contacted"><input type="date" value={d.contactedOn || ""} onChange={(e) => up({ contactedOn: e.target.value })} /></Field>
+        <Field label="How"><select value={d.channel || ""} onChange={(e) => up({ channel: e.target.value })}><option value="">—</option>{CHANNELS.map((c) => <option key={c}>{c}</option>)}</select></Field>
+      </div>
+      <div className="row">
+        <Field label="Found via"><select value={d.source || ""} onChange={(e) => up({ source: e.target.value })}><option value="">—</option>{SOURCES.map((c) => <option key={c}>{c}</option>)}</select></Field>
+        <Field label="Status"><select value={d.status} onChange={(e) => up({ status: e.target.value as DesignerStatus })}>{Object.entries(ID_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+      </div>
+      <div className="row">
+        <Field label="Meeting / site visit"><input type="date" value={d.meetingOn || ""} onChange={(e) => up({ meetingOn: e.target.value })} /></Field>
+        <label className="check" style={{ alignSelf: "end" }}><input type="checkbox" checked={!!d.siteVisit} onChange={(e) => up({ siteVisit: e.target.checked })} />Site visit done</label>
+      </div>
+
+      <h3>Quote</h3>
+      <div className="row">
+        <Field label="Quoted price (S$)"><input inputMode="decimal" value={quote} onChange={(e) => setQuote(e.target.value)} placeholder="e.g. 48000" /></Field>
+        <Field label="Quote date"><input type="date" value={d.quoteOn || ""} onChange={(e) => up({ quoteOn: e.target.value })} /></Field>
+      </div>
+      <Field label="What the quote covers"><textarea rows={2} value={d.scope || ""} onChange={(e) => up({ scope: e.target.value })} placeholder="Carpentry, hacking, electrical… and what's excluded" /></Field>
+      <div className="row">
+        <Field label="Timeline"><input value={d.timeline || ""} onChange={(e) => up({ timeline: e.target.value })} placeholder="e.g. 10–12 weeks, start Feb" /></Field>
+        <Field label="Payment terms"><input value={d.paymentTerms || ""} onChange={(e) => up({ paymentTerms: e.target.value })} placeholder="e.g. 10/40/45/5" /></Field>
+      </div>
+      <Field label="Warranty"><input value={d.warranty || ""} onChange={(e) => up({ warranty: e.target.value })} placeholder="e.g. 1 year workmanship, 5 years carpentry" /></Field>
+      <Field label="Quotation photos / PDFs as screenshots"><Images ids={d.quoteImages} onChange={(quoteImages) => up({ quoteImages })} /></Field>
+
+      <h3>Credentials & impressions</h3>
+      <div className="row">
+        <label className="check"><input type="checkbox" checked={!!d.caseTrust} onChange={(e) => up({ caseTrust: e.target.checked })} />CaseTrust accredited</label>
+        <label className="check"><input type="checkbox" checked={!!d.hdbLicensed} onChange={(e) => up({ hdbLicensed: e.target.checked })} />HDB-licensed renovator</label>
+      </div>
+      <div className="row">
+        <Field label="Experience / portfolio"><input value={d.experience || ""} onChange={(e) => up({ experience: e.target.value })} placeholder="Years, similar projects seen" /></Field>
+        <Field label="Our rating"><Stars value={d.rating} onChange={(rating) => up({ rating })} /></Field>
+      </div>
+      <div className="row">
+        <Field label="Pros"><textarea rows={2} value={d.pros || ""} onChange={(e) => up({ pros: e.target.value })} /></Field>
+        <Field label="Cons / red flags"><textarea rows={2} value={d.cons || ""} onChange={(e) => up({ cons: e.target.value })} /></Field>
+      </div>
+      <Field label="Notes"><textarea rows={2} value={d.notes || ""} onChange={(e) => up({ notes: e.target.value })} /></Field>
+
+      <h3>Next</h3>
+      <div className="row">
+        <Field label="Next step"><input value={d.nextStep || ""} onChange={(e) => up({ nextStep: e.target.value })} placeholder="e.g. Send floor plan, chase revised quote" /></Field>
+        <Field label="Follow up by"><input type="date" value={d.followUp || ""} onChange={(e) => up({ followUp: e.target.value })} /></Field>
+      </div>
+
+      <h3>Contact log</h3>
+      <LogEditor log={d.log} onChange={(log) => up({ log })} by={user.name} />
+    </Modal>
+  );
+}
+
+function DesignerCard({ d, onEdit }: { d: Designer; onEdit: () => void }) {
+  const t = today();
+  const last = [...(d.log || [])].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const due = d.followUp && !["engaged", "dropped"].includes(d.status) && d.followUp <= t;
+  return (
+    <article className={`card id-card ${d.status}`}>
+      <div className="idea-head" onClick={onEdit}>
+        <div>
+          <h3>{d.firm}</h3>
+          {d.designer && <small className="muted">{d.designer}</small>}
+        </div>
+        <span className={`pill id-${d.status}`}>{ID_STATUS[d.status]}</span>
+      </div>
+      <dl className="facts" onClick={onEdit}>
+        <div><dt>Contacted</dt><dd>{d.contactedOn ? day(d.contactedOn) : "—"}{d.channel ? ` · ${d.channel}` : ""}</dd></div>
+        {d.source && <div><dt>Found via</dt><dd>{d.source}</dd></div>}
+        {d.meetingOn && <div><dt>Meeting</dt><dd>{day(d.meetingOn)}{d.siteVisit ? " · site visit done" : ""}</dd></div>}
+        <div><dt>Quote</dt><dd>{d.quote ? <b>{money(d.quote)}</b> : <span className="muted">Not yet</span>}{d.quoteOn ? ` · ${day(d.quoteOn)}` : ""}</dd></div>
+        {d.timeline && <div><dt>Timeline</dt><dd>{d.timeline}</dd></div>}
+      </dl>
+      <div className="id-badges">
+        {d.caseTrust && <span className="pill decided">CaseTrust</span>}
+        {d.hdbLicensed && <span className="pill decided">HDB licensed</span>}
+        {!!d.rating && <Stars value={d.rating} />}
+      </div>
+      {d.nextStep || d.followUp ? (
+        <div className={`note ${due ? "worry" : "pending"}`} onClick={onEdit}>
+          <b>{due ? "Follow-up due" : "Next"}{d.followUp ? ` · ${day(d.followUp)}` : ""}</b><p>{d.nextStep || "Follow up"}</p>
+        </div>
+      ) : null}
+      {last && <p className="id-last muted" onClick={onEdit}><b>{day(last.date)} · {last.kind}:</b> {last.note}</p>}
+      <div className="id-actions">
+        {d.phone && <a href={waLink(d.phone)} target="_blank" rel="noreferrer">WhatsApp</a>}
+        {d.phone && <a href={`tel:${d.phone.replace(/\s/g, "")}`}>Call</a>}
+        {d.link && <a href={/^https?:/.test(d.link) ? d.link : `https://${d.link}`} target="_blank" rel="noreferrer">Link ↗</a>}
+        <span className="grow" />
+        <button className="link" onClick={onEdit}>Open{d.log?.length ? ` · ${d.log.length} log` : ""}</button>
+      </div>
+    </article>
+  );
+}
+
+export default function Designers() {
+  const { designers } = useApp();
+  const [editing, setEditing] = useState<Designer | null>(null);
+  const [filter, setFilter] = useState<"active" | "all" | DesignerStatus>("active");
+  const t = today();
+
+  const list = useMemo(() => designers
+    .filter((d) => filter === "all" || (filter === "active" ? d.status !== "dropped" : d.status === filter))
+    .sort((a, b) => (b.contactedOn || "").localeCompare(a.contactedOn || "") || b.createdAt - a.createdAt), [designers, filter]);
+  const quoted = designers.filter((d) => d.quote && d.status !== "dropped").sort((a, b) => a.quote! - b.quote!);
+  const due = designers.filter((d) => d.followUp && d.followUp <= t && !["engaged", "dropped"].includes(d.status));
+
+  return (
+    <section>
+      <h1>Interior designers</h1>
+      <p className="lede">Every ID you've reached out to: when and how, quotes, impressions and a log of each conversation.</p>
+
+      <div className="tiles">
+        <div className="tile"><span>Contacted</span><b>{designers.length}</b><small>{designers.filter((d) => d.status === "dropped").length} dropped</small></div>
+        <div className="tile"><span>Quotes in</span><b>{quoted.length}</b><small>{quoted.length ? `${money(quoted[0].quote!)} – ${money(quoted[quoted.length - 1].quote!)}` : "None yet"}</small></div>
+        <div className={`tile${due.length ? " bad" : ""}`}><span>Follow-ups due</span><b>{due.length}</b><small>{due.length ? due.map((d) => d.firm).join(", ") : "All caught up"}</small></div>
+      </div>
+
+      <div className="bar">
+        <select className="compact" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter">
+          <option value="active">Still in the running</option><option value="all">All</option>
+          {Object.entries(ID_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <span className="grow" />
+        <button className="primary" onClick={() => setEditing(blankDesigner())}>+ Log an ID</button>
+      </div>
+
+      {list.length === 0 ? (
+        <Empty>{designers.length ? "No IDs match this filter." : "No IDs logged yet."}<br />{!designers.length && <button className="primary" onClick={() => setEditing(blankDesigner())}>Log the first one</button>}</Empty>
+      ) : (
+        <div className="grid">{list.map((d) => <DesignerCard key={d.id} d={d} onEdit={() => setEditing(d)} />)}</div>
+      )}
+
+      {quoted.length > 1 && <>
+        <h2 className="section">Compare quotes</h2>
+        <div className="card compare">
+          <table>
+            <thead><tr><th>ID</th><th>Quote</th><th>Timeline</th><th>Payment</th><th>Warranty</th><th>Rating</th></tr></thead>
+            <tbody>
+              {quoted.map((d) => (
+                <tr key={d.id} onClick={() => setEditing(d)}>
+                  <td><b>{d.firm}</b><br /><small className="muted">{ID_STATUS[d.status]}</small></td>
+                  <td className="num">{money(d.quote!)}</td><td>{d.timeline || "—"}</td><td>{d.paymentTerms || "—"}</td><td>{d.warranty || "—"}</td>
+                  <td>{d.rating ? <Stars value={d.rating} /> : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>}
+
+      {editing && <DesignerForm designer={editing} onClose={() => setEditing(null)} />}
+    </section>
+  );
+}

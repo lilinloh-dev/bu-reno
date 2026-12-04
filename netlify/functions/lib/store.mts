@@ -1,6 +1,6 @@
 import { getStore } from "@netlify/blobs";
 
-export const COLLECTIONS = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts"] as const;
+export const COLLECTIONS = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers"] as const;
 export type Collection = (typeof COLLECTIONS)[number];
 export type Item = { id: string; [k: string]: unknown };
 
