@@ -39,7 +39,7 @@ function LogEditor({ log, onChange, by }: { log: DesignerLog[]; onChange: (l: De
     onChange([...log, { id: uid(), ...entry, note: entry.note.trim(), by }]);
     setEntry({ date: today(), kind: entry.kind, note: "" });
   };
-  const sorted = [...log].sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = [...log].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   return (
     <div className="id-log">
       <div className="log-add">
@@ -150,7 +150,7 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
 
 function DesignerCard({ d, onEdit }: { d: Designer; onEdit: () => void }) {
   const t = today();
-  const last = [...(d.log || [])].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const last = [...(d.log || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
   const due = d.followUp && !["engaged", "dropped"].includes(d.status) && d.followUp <= t;
   return (
     <article className={`card id-card ${d.status}`}>

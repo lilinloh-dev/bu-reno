@@ -87,10 +87,7 @@ function RenderDialog({ room, onClose }: { room: Room; onClose: () => void }) {
   const go = async () => {
     setBusy(true);
     try {
-      const r = await api<Render>("/api/render", { method: "POST", body: JSON.stringify({ roomId: room.id, ideaIds: picked, note, aspect }) });
-      if (r.status === "pending") {
-        fetch("/.netlify/functions/render-background", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id }) }).catch(() => {});
-      }
+      await api<Render>("/api/render", { method: "POST", body: JSON.stringify({ roomId: room.id, ideaIds: picked, note, aspect }) });
       await load();
       onClose();
     } catch (e) {
@@ -102,7 +99,7 @@ function RenderDialog({ room, onClose }: { room: Room; onClose: () => void }) {
     <Modal title={`Render ${room.name}`} onClose={onClose} footer={
       <><span className="grow" /><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" disabled={busy} onClick={go}>{busy ? "Starting…" : ai.ready ? "Generate render" : "Write brief"}</button></>
     }>
-      {!ai.ready && <p className="callout">Image generation isn't switched on yet (no Gemini key in Netlify). You'll get the written brief, which you can paste into any image tool.</p>}
+      {!ai.ready && <p className="callout">Image generation isn't switched on yet (no Gemini key in Cloudflare). You'll get the written brief, which you can paste into any image tool.</p>}
       <Field label="Ideas to show">
         <div className="checks">
           {roomIdeas.length === 0 && <span className="muted">No ideas in this room yet. The render will use the room and home style only.</span>}
@@ -134,8 +131,7 @@ function RenderCard({ render }: { render: Render }) {
     if (!refine.trim() || !render.imageId) return;
     setBusy(true);
     try {
-      const r = await api<Render>("/api/render", { method: "POST", body: JSON.stringify({ roomId: render.roomId, ideaIds: render.ideaIds, note: refine, aspect: render.aspect, parentImageId: render.imageId, parentPrompt: render.prompt }) });
-      if (r.status === "pending") fetch("/.netlify/functions/render-background", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id }) }).catch(() => {});
+      await api<Render>("/api/render", { method: "POST", body: JSON.stringify({ roomId: render.roomId, ideaIds: render.ideaIds, note: refine, aspect: render.aspect, parentImageId: render.imageId, parentPrompt: render.prompt }) });
       setRefine("");
       await load();
     } catch (e) {

@@ -1,11 +1,8 @@
-import type { Config } from "@netlify/functions";
 import * as auth from "./lib/auth.mts";
 import * as db from "./lib/store.mts";
-import { buildPrompt } from "./lib/render.mts";
+import { buildPrompt, startRender } from "./lib/render.mts";
 import { addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES } from "./lib/inbox.mts";
 import { generateJson, hasGemini, imageModel, type Part } from "./lib/gemini.mts";
-
-export const config: Config = { path: "/api/*" };
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
@@ -122,12 +119,15 @@ export default async (req: Request) => {
         aspect: ["16:9", "4:3", "1:1", "3:4", "9:16"].includes(String(b.aspect)) ? b.aspect : "16:9",
         parentImageId: db.validId(b.parentImageId) ? b.parentImageId : undefined,
         status: hasGemini() ? "pending" : "error",
-        error: hasGemini() ? "" : "Image generation isn't switched on yet: add GEMINI_API_KEY in Netlify. The brief below can be pasted into any image tool meanwhile.",
+        error: hasGemini() ? "" : "Image generation isn't switched on yet: add GEMINI_API_KEY in Cloudflare. The brief below can be pasted into any image tool meanwhile.",
         by: user.name,
         createdAt: Date.now(),
       };
       render.prompt = b.parentPrompt ? String(b.parentPrompt).slice(0, 6000) : await buildPrompt(render);
-      return json(await db.upsert("renders", render));
+      const saved = await db.upsert("renders", render);
+      // Image generation can take a minute or more: hand it to a background workflow.
+      if (render.status === "pending") await startRender(render.id);
+      return json(saved);
     }
 
     if (route === "POST inbox" && parts[2] === "analyze" && db.validId(parts[1])) {

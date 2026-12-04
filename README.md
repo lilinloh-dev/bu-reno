@@ -3,8 +3,10 @@
 A private web app for planning a home renovation together: home details and plans, room-by-room
 ideas, AI room renders, a to-do list, spending, and an inbox for TikTok / Instagram finds.
 
-Built with React + Vite, Netlify Functions and Netlify Blobs (no separate database to sign up for).
-Your data lives in Netlify's storage for the site. Nothing personal is kept in this repository.
+Built with React + Vite on Cloudflare: one Worker serves the app, its API and the Claude connector,
+with data in D1 (Cloudflare's database), photos in R2 and AI renders run as a Workflow. All of it fits
+in Cloudflare's free tier for a couple's project. Your data lives in your Cloudflare account. Nothing
+personal is kept in this repository.
 
 ## What's in it
 
@@ -17,33 +19,48 @@ Your data lives in Netlify's storage for the site. Nothing personal is kept in t
 | **Spend** | Budget, committed vs paid, breakdown by category, per-item records with deposits. |
 | **Inbox** | Paste or share a link. TikTok and YouTube links pull in the caption and cover image automatically. Add screenshots, get an AI-suggested idea, and turn it into an idea in one tap. |
 
-## Deploying to Netlify
+## Deploying to Cloudflare
 
-1. In Netlify: **Add new site → Import an existing project** and pick this repository. The build
-   settings come from `netlify.toml`, so just deploy.
-2. Create a Google sign-in client (free):
+1. Create a free account at <https://dash.cloudflare.com/sign-up>.
+2. Switch on R2 (photo storage): in the dashboard, **R2 Object Storage → Get started**. Cloudflare may
+   ask for a card even on the free tier (10 GB free; this app uses a tiny fraction).
+3. **Workers & Pages → Create → Import a repository**, connect GitHub and pick this repository.
+   - Project name: `bu-reno` (it must match `name` in `wrangler.jsonc`).
+   - Build command: `npm run build`. Deploy command: `npx wrangler deploy`.
+   - Deploy. The first deploy creates the database (`bu-reno`), the photo bucket (`bu-reno-images`)
+     and the render workflow; the database tables are created on first use. The site is then at
+     `https://bu-reno.<your-subdomain>.workers.dev` (shown on the project page).
+4. In the project's **Settings → Build → Branch control**, set the production branch to the branch
+   you merge into (currently `claude/exciting-thompson-ey783s`), so every merge goes live.
+5. Create a Google sign-in client (free):
    - Go to <https://console.cloud.google.com/apis/credentials> → **Create credentials → OAuth client ID**
-     → type **Web application**.
-   - Under **Authorised JavaScript origins** add your site address, e.g. `https://your-site.netlify.app`.
+     → type **Web application** (or edit the one you already have).
+   - Under **Authorised JavaScript origins** add your site address, e.g. `https://bu-reno.you.workers.dev`.
    - Under **Authorised redirect URIs** add the same address followed by `/api/auth/google`, e.g.
-     `https://your-site.netlify.app/api/auth/google`. (Sign-in is a full-page redirect, because
+     `https://bu-reno.you.workers.dev/api/auth/google`. (Sign-in is a full-page redirect, because
      Google's pop-up ends on a blank page on iPhone.)
    - Copy the **Client ID**.
-3. In Netlify: **Site configuration → Environment variables**, add:
+6. In the project's **Settings → Variables and Secrets**, add each of these as a **Secret**:
 
-   | Variable | Value |
+   | Name | Value |
    | --- | --- |
-   | `GOOGLE_CLIENT_ID` | The client ID from step 2 |
+   | `GOOGLE_CLIENT_ID` | The client ID from step 5 |
    | `ALLOWED_EMAILS` | Comma-separated Google accounts allowed in, e.g. `me@gmail.com,partner@gmail.com` |
    | `SESSION_SECRET` | Any long random string (e.g. from `openssl rand -hex 32`) |
    | `GEMINI_API_KEY` | Optional. From <https://aistudio.google.com/apikey>. Switches on renders and idea suggestions. |
    | `INGEST_TOKEN` | Optional. Any long random string, used by the iPhone share shortcut below. |
 
-4. Trigger a redeploy so the variables take effect, open the site and sign in with Google.
-5. On the **Home** tab, use **Import file…** to load your import/backup file.
+7. Open the site and sign in with Google.
+8. On the **Home** tab, use **Import file…** to load your backup file (from **Download backup** on the
+   old site), photos included.
 
 Only the accounts in `ALLOWED_EMAILS` can sign in; everyone else is rejected by the server, and no
 data or image is served without a valid session.
+
+Free plan note: Cloudflare's free plan gives each request only a few milliseconds of processing time.
+Everything normally stays within it, but sending many photos to Gemini (renders, idea suggestions) can
+go over. If those fail with an "exceeded CPU" or "Worker exceeded resource limits" error, move the
+Worker to the Workers Paid plan (about US$5 a month), which lifts the limit.
 
 Optional overrides: `GEMINI_IMAGE_MODEL` (default `gemini-nano-banana-2.1`) and `GEMINI_TEXT_MODEL`
 (default `gemini-3.8-flash`).
@@ -56,7 +73,7 @@ same data as the app.
 
 1. In Claude: **Settings → Connectors → Add custom connector**.
 2. Name it "Reno HQ" and set the URL to your site followed by `/mcp`, e.g.
-   `https://your-site.netlify.app/mcp`. Keep the sign-in method on OAuth; either OAuth client option
+   `https://bu-reno.you.workers.dev/mcp`. Keep the sign-in method on OAuth; either OAuth client option
    works (Claude's own client, or dynamic registration), and no client ID or secret is needed.
 3. Click **Connect**. You'll sign in with Google as in the app (only `ALLOWED_EMAILS` get in) and
    approve the connection. Each of you connects with your own account, so entries show who added them.
@@ -75,7 +92,7 @@ disconnects everyone (reconnect from Claude's connector settings).
 - **iPhone:** iOS doesn't let web apps appear in the Share sheet, so use a Shortcut:
   1. Shortcuts app → **+** → name it "Save to Reno".
   2. Tap **ⓘ → Show in Share Sheet**, accept **URLs** and **Text**.
-  3. Add the action **Get Contents of URL**: URL `https://your-site.netlify.app/api/inbox`,
+  3. Add the action **Get Contents of URL**: URL `https://bu-reno.you.workers.dev/api/inbox`,
      Method **POST**, Header `Authorization` = `Bearer <your INGEST_TOKEN>`, Request Body **JSON**
      with a field `text` set to **Shortcut Input**.
   4. In TikTok / Instagram: **Share → Save to Reno**.
@@ -93,18 +110,31 @@ npm install
 ```
 
 ```bash
-DEV_LOGIN_EMAIL=you@example.com npm run dev
+npm run dev
 ```
 
-`npm run dev` runs `netlify dev` (needs the Netlify CLI: `npm i -g netlify-cli`). Locally, a
-"Local dev sign-in" button replaces Google sign-in; it never exists on the deployed site.
+Locally a "Local dev sign-in" button replaces Google sign-in; it never exists on the deployed site.
+First create a file called `.dev.vars` (it is git-ignored) with:
+
+```
+DEV=true
+DEV_LOGIN_EMAIL=you@example.com
+SESSION_SECRET=dev-only-secret
+```
+
+`npm run dev` builds the app and runs it with `wrangler dev` at <http://localhost:8787>, with a local
+database, photo bucket and workflows under `.wrangler/`. For hot reload while working on the app, run
+`npx wrangler dev` and `npm run dev:ui` side by side and open the Vite address.
 
 ## How it's put together
 
 - `src/` – the React app. `store.ts` holds state and talks to the API; `views/` has one file per tab.
-- `netlify/functions/api.mts` – the whole JSON API under `/api/*` (auth, data, images, inbox, import).
-- `netlify/functions/mcp.mts` – the Claude connector: MCP at `/mcp`, plus the OAuth sign-in it uses
-  (`/oauth/*`, `/.well-known/*`). Its tools are in `netlify/functions/lib/tools.mts`.
-- `netlify/functions/render-background.mts` – background function that calls Gemini for a render.
-- `netlify/functions/lib/` – storage (one blob per item, so two people saving at once can't overwrite
-  each other), auth (Google ID token → signed session cookie), Gemini client, render brief builder.
+- `server/index.ts` – the Cloudflare Worker: sends `/api/*` and the connector's paths to their handlers,
+  serves the app for everything else, and runs renders as a Workflow (`RenderWorkflow`).
+- `server/api.mts` – the whole JSON API under `/api/*` (auth, data, images, inbox, import, renders).
+- `server/mcp.mts` – the Claude connector: MCP at `/mcp`, plus the OAuth sign-in it uses
+  (`/oauth/*`, `/.well-known/*`). Its tools are in `server/lib/tools.mts`.
+- `server/lib/` – storage (`store.mts`: one D1 row per item, merged inside the database, so two people
+  saving at once can't overwrite each other; photos in R2), auth (Google ID token → signed session
+  cookie), Gemini client, render brief builder.
+- `wrangler.jsonc` – the Worker's settings: static assets, database, bucket and workflow.

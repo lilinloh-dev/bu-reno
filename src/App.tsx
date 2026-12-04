@@ -54,7 +54,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
       <h1>Reno HQ</h1>
       <p className="muted">Our renovation, in one place.</p>
       <div ref={btn} />
-      {cfg && !cfg.googleClientId && !cfg.devLogin && <p className="callout">Google sign-in isn't set up yet. Add <code>GOOGLE_CLIENT_ID</code>, <code>ALLOWED_EMAILS</code> and <code>SESSION_SECRET</code> in Netlify (see the README).</p>}
+      {cfg && !cfg.googleClientId && !cfg.devLogin && <p className="callout">Google sign-in isn't set up yet. Add <code>GOOGLE_CLIENT_ID</code>, <code>ALLOWED_EMAILS</code> and <code>SESSION_SECRET</code> in Cloudflare (see the README).</p>}
       {cfg?.devLogin && <button className="primary" onClick={() => api("/api/auth/dev", { method: "POST" }).then(onDone)}>Local dev sign-in</button>}
       {error && <p className="callout bad">{error}</p>}
     </main>

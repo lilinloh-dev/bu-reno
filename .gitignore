@@ -1,8 +1,10 @@
 node_modules
 dist
-.netlify
+.wrangler
+.dev.vars
 .env
 *.local
 # personal data never goes in this public repo
 *-import.json
 *-backup*.json
+server/worker-configuration.d.ts

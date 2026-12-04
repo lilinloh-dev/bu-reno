@@ -1,4 +1,5 @@
 import { getCollection, getHome, getItem, getImage, putImage, upsert, newId, type Item } from "./store.mts";
+import { env } from "cloudflare:workers";
 import { generateImage, type Part } from "./gemini.mts";
 
 type Idea = Item & { title?: string; details?: string; motivation?: string; images?: string[] };
@@ -68,5 +69,14 @@ export async function runRender(renderId: string) {
     await upsert("renders", { id: renderId, status: "done", imageId, error: "" });
   } catch (e) {
     await upsert("renders", { id: renderId, status: "error", error: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/** Starts the background workflow that runs a render (see RenderWorkflow in server/index.ts). */
+export async function startRender(renderId: string) {
+  try {
+    await env.RENDER.create({ id: `render-${renderId}`, params: { id: renderId } });
+  } catch (e) {
+    await upsert("renders", { id: renderId, status: "error", error: `Couldn't start the render: ${e instanceof Error ? e.message : String(e)}` });
   }
 }

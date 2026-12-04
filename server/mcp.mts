@@ -1,7 +1,6 @@
-import type { Config } from "@netlify/functions";
-import { getStore } from "@netlify/blobs";
 import { createHash } from "node:crypto";
 import * as auth from "./lib/auth.mts";
+import { claimOnce } from "./lib/store.mts";
 import { isUserError, TOOLS } from "./lib/tools.mts";
 
 /**
@@ -9,17 +8,10 @@ import { isUserError, TOOLS } from "./lib/tools.mts";
  * Claude registers itself (dynamic client registration), sends the person to /oauth/authorize, where
  * they sign in with Google as in the app (ALLOWED_EMAILS applies) and approve; Claude then gets a token.
  * Nothing is stored per client: client ids and tokens are signed with SESSION_SECRET.
+ * Used sign-in codes are recorded in D1 so each works only once.
  */
-export const config: Config = {
-  path: [
-    "/mcp",
-    "/oauth/*",
-    "/.well-known/oauth-protected-resource",
-    "/.well-known/oauth-protected-resource/*",
-    "/.well-known/oauth-authorization-server",
-    "/.well-known/oauth-authorization-server/*",
-  ],
-};
+/** Paths this handler answers; the Worker sends them here. */
+export const MCP_PATHS = /^\/(mcp|oauth\/.*|\.well-known\/oauth-(protected-resource|authorization-server)(\/.*)?)$/;
 
 const ACCESS_TTL = 60 * 60 * 24; // a day
 const REFRESH_TTL = 60 * 60 * 24 * 180;
@@ -201,9 +193,7 @@ async function token(req: Request) {
     const verifier = p.get("code_verifier") || "";
     if (createHash("sha256").update(verifier).digest("base64url") !== c.ch) return oauthError("invalid_grant", "PKCE check failed");
     // Each code works once.
-    const used = getStore({ name: "reno-oauth", consistency: "strong" });
-    if (await used.get(`code/${c.jti}`)) return oauthError("invalid_grant", "The code was already used");
-    await used.set(`code/${c.jti}`, String(Date.now()));
+    if (!(await claimOnce(`code/${c.jti}`))) return oauthError("invalid_grant", "The code was already used");
     who = { email: c.email, name: c.name };
   } else if (p.get("grant_type") === "refresh_token") {
     const r = auth.readToken<{ cid: string; email: string; name: string }>("refresh", p.get("refresh_token") || "");
