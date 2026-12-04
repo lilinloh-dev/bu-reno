@@ -5,6 +5,7 @@ import Rooms from "./views/Rooms";
 import Todos from "./views/Todos";
 import Spend from "./views/Spend";
 import Inbox, { addLink } from "./views/Inbox";
+import Designers from "./views/Designers";
 
 type Config = { googleClientId: string; devLogin: boolean; configured: boolean };
 declare global {
@@ -15,6 +16,7 @@ const TABS = [
   { id: "home", label: "Home", icon: "⌂" },
   { id: "rooms", label: "Rooms", icon: "▦" },
   { id: "todos", label: "To-do", icon: "✓" },
+  { id: "designers", label: "IDs", icon: "✎" },
   { id: "spend", label: "Spend", icon: "$" },
   { id: "inbox", label: "Inbox", icon: "↓" },
 ];
@@ -99,6 +101,7 @@ function Shell() {
         {tab === "home" && <Home go={go} />}
         {tab === "rooms" && <Rooms />}
         {tab === "todos" && <Todos />}
+        {tab === "designers" && <Designers />}
         {tab === "spend" && <Spend />}
         {tab === "inbox" && <Inbox />}
       </main>
