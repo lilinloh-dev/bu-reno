@@ -15,7 +15,7 @@ type Interaction = { status?: string; steps?: { type: string; content?: Content[
 
 async function interact(body: Record<string, unknown>): Promise<Content[]> {
   const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY is not set in Netlify yet");
+  if (!key) throw new Error("GEMINI_API_KEY is not set in Cloudflare yet");
   const r = await fetch(ENDPOINT, {
     method: "POST",
     headers: { "x-goog-api-key": key, "Content-Type": "application/json", "Api-Revision": API_REVISION },

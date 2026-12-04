@@ -263,7 +263,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
         <div className="card">
           <h3>Account</h3>
           <p>Signed in as <b>{user.name}</b> <span className="muted">({user.email})</span></p>
-          <p className={ai.ready ? "ok-text" : "muted"}>{ai.ready ? `Renders are on (${ai.imageModel}).` : "Renders are off until a Gemini API key is added in Netlify."}</p>
+          <p className={ai.ready ? "ok-text" : "muted"}>{ai.ready ? `Renders are on (${ai.imageModel}).` : "Renders are off until a Gemini API key is added in Cloudflare."}</p>
           <button onClick={logout}>Sign out</button>
         </div>
         <Backup />
