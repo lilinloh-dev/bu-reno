@@ -82,3 +82,45 @@ export function devUser(): User | null {
   if (!isDev() || !env("DEV_LOGIN_EMAIL")) return null;
   return { email: env("DEV_LOGIN_EMAIL"), name: env("DEV_LOGIN_EMAIL").split("@")[0] };
 }
+
+// ---------- signed tokens (OAuth codes and tokens for the Claude connector) ----------
+
+/** A signed, expiring token. `typ` keeps the kinds apart so one can never stand in for another. */
+export function signToken(typ: string, data: Record<string, unknown>, ttlSeconds: number) {
+  const payload = Buffer.from(JSON.stringify({ ...data, typ, exp: Math.floor(Date.now() / 1000) + ttlSeconds })).toString("base64url");
+  return `${payload}.${sign(`${typ}:${payload}`)}`;
+}
+
+export function readToken<T = Record<string, unknown>>(typ: string, token: string): (T & { exp: number }) | null {
+  const [payload, sig] = (token || "").split(".");
+  if (!payload || !sig) return null;
+  const a = Buffer.from(sig);
+  const b = Buffer.from(sign(`${typ}:${payload}`));
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(payload, "base64url").toString());
+    if (p.typ !== typ || !(p.exp > Date.now() / 1000)) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+
+/** Still on the allow-list? Checked on every connector call, so removing an email cuts access at once. */
+export const isAllowed = (email: string) => isDev() || allowedEmails().includes(String(email).toLowerCase());
+
+// After Google sign-in, send the browser back to the connector's consent page when that's where it came from.
+const NEXT = "reno_next";
+export function nextCookie(path: string) {
+  const attrs = isDev() ? "SameSite=Lax" : "SameSite=None; Secure"; // Google's sign-in comes back as a cross-site POST
+  return `${NEXT}=${encodeURIComponent(path)}; Path=/; HttpOnly; ${attrs}; Max-Age=900`;
+}
+export const clearNextCookie = () => `${NEXT}=; Path=/; HttpOnly; ${isDev() ? "SameSite=Lax" : "SameSite=None; Secure"}; Max-Age=0`;
+export function nextPath(req: Request) {
+  const m = (req.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${NEXT}=([^;]+)`));
+  const p = m ? decodeURIComponent(m[1]) : "";
+  return p.startsWith("/oauth/authorize?") ? p : "";
+}
+
+/** A fixed keyed hash, e.g. to derive a client secret that needs no storage. */
+export const mac = (s: string) => sign(`mac:${s}`);

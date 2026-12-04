@@ -1,0 +1,263 @@
+import type { Config } from "@netlify/functions";
+import { getStore } from "@netlify/blobs";
+import { createHash } from "node:crypto";
+import * as auth from "./lib/auth.mts";
+import { isUserError, TOOLS } from "./lib/tools.mts";
+
+/**
+ * Claude connector: a remote MCP server at /mcp, protected by OAuth.
+ * Claude registers itself (dynamic client registration), sends the person to /oauth/authorize, where
+ * they sign in with Google as in the app (ALLOWED_EMAILS applies) and approve; Claude then gets a token.
+ * Nothing is stored per client: client ids and tokens are signed with SESSION_SECRET.
+ */
+export const config: Config = {
+  path: [
+    "/mcp",
+    "/oauth/*",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/*",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/oauth-authorization-server/*",
+  ],
+};
+
+const ACCESS_TTL = 60 * 60 * 24; // a day
+const REFRESH_TTL = 60 * 60 * 24 * 180;
+const CODE_TTL = 300;
+const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
+const oauthError = (error: string, description: string, status = 400) => json({ error, error_description: description }, status);
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+type Client = { redirect_uris: string[]; name: string; method: string };
+type Who = { email: string; name: string };
+
+export default async (req: Request) => {
+  const url = new URL(req.url);
+  const origin = url.origin;
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
+  try {
+    if (path.startsWith("/.well-known/oauth-protected-resource")) {
+      return json({ resource: `${origin}/mcp`, authorization_servers: [origin], bearer_methods_supported: ["header"], resource_name: "Reno HQ" }, 200, cors());
+    }
+    if (path.startsWith("/.well-known/oauth-authorization-server")) {
+      return json({
+        issuer: origin,
+        authorization_endpoint: `${origin}/oauth/authorize`,
+        token_endpoint: `${origin}/oauth/token`,
+        registration_endpoint: `${origin}/oauth/register`,
+        response_types_supported: ["code"],
+        grant_types_supported: ["authorization_code", "refresh_token"],
+        code_challenge_methods_supported: ["S256"],
+        token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
+        scopes_supported: ["reno"],
+      }, 200, cors());
+    }
+    if (path === "/oauth/register" && req.method === "POST") return register(req);
+    if (path === "/oauth/authorize") return authorize(req, url);
+    if (path === "/oauth/token" && req.method === "POST") return token(req);
+    if (path === "/mcp") return mcp(req, origin);
+    return json({ error: "Not found" }, 404);
+  } catch (e) {
+    console.error(e);
+    return json({ error: "Server error" }, 500);
+  }
+};
+
+const cors = () => ({ "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type, Mcp-Session-Id, Mcp-Protocol-Version", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" });
+
+// ---------- OAuth ----------
+
+const okRedirect = (u: unknown) => {
+  try {
+    const x = new URL(String(u));
+    return x.protocol === "https:" || (x.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(x.hostname));
+  } catch {
+    return false;
+  }
+};
+
+async function register(req: Request) {
+  const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const uris = Array.isArray(b.redirect_uris) ? b.redirect_uris.map(String) : [];
+  if (!uris.length || !uris.every(okRedirect)) return oauthError("invalid_redirect_uri", "redirect_uris must be https URLs");
+  const method = ["client_secret_post", "client_secret_basic"].includes(String(b.token_endpoint_auth_method)) ? String(b.token_endpoint_auth_method) : "none";
+  const name = String(b.client_name || "Claude").slice(0, 80);
+  const client_id = auth.signToken("client", { redirect_uris: uris, name, method }, 60 * 60 * 24 * 3650);
+  return json({
+    client_id,
+    ...(method !== "none" ? { client_secret: clientSecret(client_id), client_secret_expires_at: 0 } : {}),
+    client_id_issued_at: Math.floor(Date.now() / 1000),
+    client_name: name,
+    redirect_uris: uris,
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+    token_endpoint_auth_method: method,
+  }, 201, cors());
+}
+
+const clientSecret = (clientId: string) => auth.mac(`client-secret:${clientId}`);
+
+function page(title: string, body: string, status = 200) {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Reno HQ</title>
+<style>body{font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;background:#f6f1ea;color:#2b2622;display:grid;place-items:center;min-height:100vh;margin:0;padding:1rem}
+main{background:#fffdf9;border:1px solid #e7ddd0;border-radius:16px;padding:1.6rem;max-width:420px;box-shadow:0 4px 16px rgba(60,40,20,.08)}
+h1{font-size:1.3rem;margin:.6rem 0}p{color:#7b7067;line-height:1.5}form{display:flex;gap:.6rem;margin-top:1.2rem}
+button,a.btn{font:inherit;font-weight:600;border-radius:10px;padding:.6rem 1.1rem;border:1px solid #e7ddd0;background:#fff;cursor:pointer;color:inherit;text-decoration:none}
+button.primary{background:#8a5a3b;border-color:#8a5a3b;color:#fff8ef}</style></head><body><main><img src="/icon.svg" width="44" height="44" alt="">${body}</main></body></html>`,
+    { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "frame-ancestors 'none'", "X-Frame-Options": "DENY" } });
+}
+
+async function authorize(req: Request, url: URL) {
+  const p = req.method === "POST" ? new URLSearchParams(await req.text()) : url.searchParams;
+  const clientId = p.get("client_id") || "";
+  const redirectUri = p.get("redirect_uri") || "";
+  const client = auth.readToken<Client>("client", clientId);
+  // Until the client and redirect are known good, show the error here rather than redirecting anywhere.
+  if (!client) return page("Can't connect", "<h1>Can't connect</h1><p>This connection request isn't recognised. Remove the connector in Claude and add it again.</p>", 400);
+  if (!client.redirect_uris.includes(redirectUri)) return page("Can't connect", "<h1>Can't connect</h1><p>The return address doesn't match. Remove the connector in Claude and add it again.</p>", 400);
+  const back = (q: Record<string, string>) => {
+    const to = new URL(redirectUri);
+    for (const [k, v] of Object.entries(q)) to.searchParams.set(k, v);
+    if (p.get("state")) to.searchParams.set("state", p.get("state")!);
+    return new Response(null, { status: 302, headers: { Location: to.toString(), "Cache-Control": "no-store" } });
+  };
+  if (p.get("response_type") !== "code") return back({ error: "unsupported_response_type" });
+  const challenge = p.get("code_challenge") || "";
+  if (!challenge || (p.get("code_challenge_method") || "plain") !== "S256") return back({ error: "invalid_request", error_description: "PKCE with S256 is required" });
+
+  const user = auth.getUser(req);
+  if (!user) {
+    // Sign in with Google in the app, then come straight back here.
+    const here = `/oauth/authorize?${new URLSearchParams([...p.entries()].filter(([k]) => k !== "decision")).toString()}`;
+    return new Response(null, { status: 303, headers: { Location: "/", "Set-Cookie": auth.nextCookie(here), "Cache-Control": "no-store" } });
+  }
+
+  if (req.method === "POST") {
+    // The session cookie is SameSite=Lax, so this POST can only come from our own consent page.
+    if (p.get("decision") !== "allow") return back({ error: "access_denied" });
+    const code = auth.signToken("code", { cid: createHash("sha256").update(clientId).digest("base64url"), ru: redirectUri, ch: challenge, email: user.email, name: user.name, jti: crypto.randomUUID() }, CODE_TTL);
+    return back({ code });
+  }
+
+  const hidden = [...p.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("");
+  return page("Connect Claude", `<h1>Connect ${esc(client.name)} to Reno HQ?</h1>
+<p>Signed in as <b>${esc(user.name)}</b> (${esc(user.email)}). ${esc(client.name)} will be able to read and change your renovation plans: home details, rooms and ideas, to-dos, spending, interior designers, contacts and the inbox.</p>
+<form method="post" action="/oauth/authorize">${hidden}<button class="primary" name="decision" value="allow">Allow</button><button name="decision" value="deny">Cancel</button></form>`);
+}
+
+async function token(req: Request) {
+  const type = req.headers.get("content-type") || "";
+  const p = type.includes("application/json")
+    ? new URLSearchParams(Object.entries((await req.json().catch(() => ({}))) as Record<string, string>).map(([k, v]) => [k, String(v)]))
+    : new URLSearchParams(await req.text());
+  let clientId = p.get("client_id") || "";
+  let secret = p.get("client_secret") || "";
+  const basic = (req.headers.get("authorization") || "").match(/^Basic\s+(.+)$/i);
+  if (basic) {
+    const [id, s] = Buffer.from(basic[1], "base64").toString().split(":").map(decodeURIComponent);
+    clientId ||= id;
+    secret ||= s;
+  }
+  const client = auth.readToken<Client>("client", clientId);
+  if (!client) return oauthError("invalid_client", "Unknown client", 401);
+  if (client.method !== "none" && secret !== clientSecret(clientId)) return oauthError("invalid_client", "Wrong client secret", 401);
+  const cid = createHash("sha256").update(clientId).digest("base64url");
+
+  let who: Who;
+  if (p.get("grant_type") === "authorization_code") {
+    const c = auth.readToken<{ cid: string; ru: string; ch: string; email: string; name: string; jti: string }>("code", p.get("code") || "");
+    if (!c || c.cid !== cid) return oauthError("invalid_grant", "The code is invalid or has expired");
+    if (p.get("redirect_uri") && p.get("redirect_uri") !== c.ru) return oauthError("invalid_grant", "redirect_uri doesn't match");
+    const verifier = p.get("code_verifier") || "";
+    if (createHash("sha256").update(verifier).digest("base64url") !== c.ch) return oauthError("invalid_grant", "PKCE check failed");
+    // Each code works once.
+    const used = getStore({ name: "reno-oauth", consistency: "strong" });
+    if (await used.get(`code/${c.jti}`)) return oauthError("invalid_grant", "The code was already used");
+    await used.set(`code/${c.jti}`, String(Date.now()));
+    who = { email: c.email, name: c.name };
+  } else if (p.get("grant_type") === "refresh_token") {
+    const r = auth.readToken<{ cid: string; email: string; name: string }>("refresh", p.get("refresh_token") || "");
+    if (!r || r.cid !== cid) return oauthError("invalid_grant", "The refresh token is invalid or has expired");
+    who = { email: r.email, name: r.name };
+  } else {
+    return oauthError("unsupported_grant_type", "Use authorization_code or refresh_token");
+  }
+  if (!auth.isAllowed(who.email)) return oauthError("invalid_grant", `${who.email} is no longer allowed`);
+  return json({
+    access_token: auth.signToken("access", { email: who.email, name: who.name }, ACCESS_TTL),
+    token_type: "Bearer",
+    expires_in: ACCESS_TTL,
+    refresh_token: auth.signToken("refresh", { cid, email: who.email, name: who.name }, REFRESH_TTL),
+    scope: "reno",
+  }, 200, cors());
+}
+
+// ---------- MCP (streamable HTTP, stateless, JSON responses) ----------
+
+type Rpc = { jsonrpc: "2.0"; id?: string | number | null; method?: string; params?: Record<string, unknown> };
+
+async function mcp(req: Request, origin: string) {
+  const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const t = auth.readToken<Who>("access", bearer);
+  if (!t || !auth.isAllowed(t.email)) {
+    return json({ error: "invalid_token", error_description: "Sign in to connect" }, 401, {
+      ...cors(),
+      "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
+    });
+  }
+  if (req.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST", ...cors() } });
+  const body = await req.json().catch(() => null);
+  if (!body) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400, cors());
+  const msgs: Rpc[] = Array.isArray(body) ? body : [body];
+  const replies = (await Promise.all(msgs.map((m) => handle(m, { email: t.email, name: t.name })))).filter(Boolean);
+  if (!replies.length) return new Response(null, { status: 202, headers: cors() });
+  return json(Array.isArray(body) ? replies : replies[0], 200, cors());
+}
+
+async function handle(m: Rpc, who: Who) {
+  if (m.id === undefined || m.id === null) return null; // notifications need no reply
+  const ok = (result: unknown) => ({ jsonrpc: "2.0", id: m.id, result });
+  const err = (code: number, message: string) => ({ jsonrpc: "2.0", id: m.id, error: { code, message } });
+  switch (m.method) {
+    case "initialize": {
+      const asked = String(m.params?.protocolVersion || "");
+      return ok({
+        protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "reno-hq", title: "Reno HQ", version: "1.0.0" },
+        instructions: [
+          "Reno HQ is a couple's shared home renovation planner (Singapore, amounts in S$): home details, rooms and renovation ideas, to-dos, spending, interior designers (IDs) they've contacted, contacts and an inbox of saved TikTok/Instagram posts.",
+          "Call get_overview first for rooms, sections, totals and today's date. Use find to look things up and get ids before updating.",
+          "save_* tools create when no id is given and otherwise change only the fields sent. Resolve relative dates against today's date.",
+          "When the person says they contacted, met or got a quote from an interior designer, check find (collection designers) for the firm first, then save_designer with the details and a log entry describing what happened; set nextStep and followUp when there is one.",
+          "Confirm before delete_item. Reply with a short summary of what was saved.",
+        ].join("\n"),
+      });
+    }
+    case "ping":
+      return ok({});
+    case "tools/list":
+      return ok({ tools: TOOLS.map(({ run, ...t }) => t) });
+    case "tools/call": {
+      const tool = TOOLS.find((t) => t.name === m.params?.name);
+      if (!tool) return err(-32602, `Unknown tool: ${String(m.params?.name)}`);
+      try {
+        const result = await tool.run((m.params?.arguments as Record<string, unknown>) || {}, who);
+        return ok({ content: [{ type: "text", text: JSON.stringify(result, null, 1) }] });
+      } catch (e) {
+        if (!isUserError(e)) console.error(e);
+        return ok({ isError: true, content: [{ type: "text", text: isUserError(e) ? e.message : "Something went wrong saving that. Please try again." }] });
+      }
+    }
+    case "resources/list":
+      return ok({ resources: [] });
+    case "prompts/list":
+      return ok({ prompts: [] });
+    default:
+      return err(-32601, `Method not found: ${m.method}`);
+  }
+}
