@@ -148,45 +148,84 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
   );
 }
 
+const dash = <span className="muted">—</span>;
+
+function Credentials({ d }: { d: Designer }) {
+  if (!d.caseTrust && !d.hdbLicensed && !d.rating) return dash;
+  return (
+    <span className="id-badges">
+      {d.caseTrust && <span className="pill decided">CaseTrust</span>}
+      {d.hdbLicensed && <span className="pill decided">HDB licensed</span>}
+      {!!d.rating && <Stars value={d.rating} />}
+    </span>
+  );
+}
+
+const isDue = (d: Designer, t: string) => !!d.followUp && !["engaged", "dropped"].includes(d.status) && d.followUp <= t;
+const lastLog = (d: Designer) => [...(d.log || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
+
+/** Every card shows the same rows in the same order (subgrid), so fields line up across cards. */
 function DesignerCard({ d, onEdit }: { d: Designer; onEdit: () => void }) {
-  const t = today();
-  const last = [...(d.log || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
-  const due = d.followUp && !["engaged", "dropped"].includes(d.status) && d.followUp <= t;
+  const last = lastLog(d);
+  const due = isDue(d, today());
   return (
     <article className={`card id-card ${d.status}`}>
-      <div className="idea-head" onClick={onEdit}>
-        <div>
-          <h3>{d.firm}</h3>
-          {d.designer && <small className="muted">{d.designer}</small>}
-        </div>
+      <header className="id-head" onClick={onEdit}>
+        <h3 title={d.firm}>{d.firm}</h3>
         <span className={`pill id-${d.status}`}>{ID_STATUS[d.status]}</span>
-      </div>
-      <dl className="facts" onClick={onEdit}>
-        <div><dt>Contacted</dt><dd>{d.contactedOn ? day(d.contactedOn) : "—"}{d.channel ? ` · ${d.channel}` : ""}</dd></div>
-        {d.source && <div><dt>Found via</dt><dd>{d.source}</dd></div>}
-        {d.meetingOn && <div><dt>Meeting</dt><dd>{day(d.meetingOn)}{d.siteVisit ? " · site visit done" : ""}</dd></div>}
-        <div><dt>Quote</dt><dd>{d.quote ? <b>{money(d.quote)}</b> : <span className="muted">Not yet</span>}{d.quoteOn ? ` · ${day(d.quoteOn)}` : ""}</dd></div>
-        {d.timeline && <div><dt>Timeline</dt><dd>{d.timeline}</dd></div>}
+      </header>
+      <dl className="id-rows" onClick={onEdit}>
+        <dt>Ask for</dt><dd title={d.designer}>{d.designer ? <span className="clamp">{d.designer}</span> : dash}</dd>
+        <dt>Contacted</dt><dd>{d.contactedOn ? day(d.contactedOn) : "—"}{d.channel ? ` · ${d.channel}` : ""}</dd>
+        <dt>Found via</dt><dd>{d.source || dash}</dd>
+        <dt>Quote</dt><dd>{d.quote ? <b>{money(d.quote)}</b> : <span className="muted">Not yet</span>}{d.quoteOn ? ` · ${day(d.quoteOn)}` : ""}</dd>
+        <dt>Timeline</dt><dd title={d.timeline}>{d.timeline ? <span className="clamp">{d.timeline}</span> : dash}</dd>
+        <dt>Warranty</dt><dd title={d.warranty}>{d.warranty ? <span className="clamp">{d.warranty}</span> : dash}</dd>
+        <dt>Credentials</dt><dd><Credentials d={d} /></dd>
       </dl>
-      <div className="id-badges">
-        {d.caseTrust && <span className="pill decided">CaseTrust</span>}
-        {d.hdbLicensed && <span className="pill decided">HDB licensed</span>}
-        {!!d.rating && <Stars value={d.rating} />}
+      <div className={`note ${due ? "worry" : d.nextStep || d.followUp ? "pending" : "empty"}`} onClick={onEdit}>
+        <b>{due ? "Follow-up due" : "Next"}{d.followUp ? ` · ${day(d.followUp)}` : ""}</b>
+        <p className="clamp" title={d.nextStep}>{d.nextStep || "Nothing planned"}</p>
       </div>
-      {d.nextStep || d.followUp ? (
-        <div className={`note ${due ? "worry" : "pending"}`} onClick={onEdit}>
-          <b>{due ? "Follow-up due" : "Next"}{d.followUp ? ` · ${day(d.followUp)}` : ""}</b><p>{d.nextStep || "Follow up"}</p>
-        </div>
-      ) : null}
-      {last && <p className="id-last muted" onClick={onEdit}><b>{day(last.date)} · {last.kind}:</b> {last.note}</p>}
+      <p className="id-last" onClick={onEdit}>
+        {last ? <><b>Last · {day(last.date)} · {last.kind}</b><span className="clamp">{last.note}</span></> : <span className="muted">No contact logged</span>}
+      </p>
       <div className="id-actions">
         {d.phone && <a href={waLink(d.phone)} target="_blank" rel="noreferrer">WhatsApp</a>}
         {d.phone && <a href={`tel:${d.phone.replace(/\s/g, "")}`}>Call</a>}
         {d.link && <a href={/^https?:/.test(d.link) ? d.link : `https://${d.link}`} target="_blank" rel="noreferrer">Link ↗</a>}
         <span className="grow" />
-        <button className="link" onClick={onEdit}>Open{d.log?.length ? ` · ${d.log.length} log` : ""}</button>
+        <button className="link nowrap" onClick={onEdit}>Open{d.log?.length ? ` · ${d.log.length} log` : ""}</button>
       </div>
     </article>
+  );
+}
+
+/** One row per ID, one column per field. */
+function DesignerTable({ list, onEdit }: { list: Designer[]; onEdit: (d: Designer) => void }) {
+  const t = today();
+  return (
+    <div className="card compare id-table">
+      <table>
+        <thead><tr><th>Firm</th><th>Status</th><th>Ask for</th><th>Contacted</th><th>Quote</th><th>Timeline</th><th>Warranty</th><th>Credentials</th><th>Next step</th><th>Follow up</th></tr></thead>
+        <tbody>
+          {list.map((d) => (
+            <tr key={d.id} onClick={() => onEdit(d)}>
+              <td className="firm"><b>{d.firm}</b></td>
+              <td><span className={`pill id-${d.status}`}>{ID_STATUS[d.status]}</span></td>
+              <td><span className="clamp">{d.designer || "—"}</span></td>
+              <td className="nowrap">{d.contactedOn ? day(d.contactedOn) : "—"}{d.channel ? <><br /><small className="muted">{d.channel}</small></> : null}</td>
+              <td className="num">{d.quote ? money(d.quote) : <span className="muted">Not yet</span>}</td>
+              <td><span className="clamp">{d.timeline || "—"}</span></td>
+              <td><span className="clamp">{d.warranty || "—"}</span></td>
+              <td><Credentials d={d} /></td>
+              <td><span className="clamp">{d.nextStep || "—"}</span></td>
+              <td className={`nowrap${isDue(d, t) ? " due" : ""}`}>{d.followUp ? day(d.followUp) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -194,6 +233,8 @@ export default function Designers() {
   const { designers } = useApp();
   const [editing, setEditing] = useState<Designer | null>(null);
   const [filter, setFilter] = useState<"active" | "all" | DesignerStatus>("active");
+  const [view, setView] = useState<"cards" | "table">(() => (localStorage.getItem("idView") === "table" ? "table" : "cards"));
+  const pickView = (v: "cards" | "table") => { setView(v); localStorage.setItem("idView", v); };
   const t = today();
 
   const list = useMemo(() => designers
@@ -218,6 +259,10 @@ export default function Designers() {
           <option value="active">Still in the running</option><option value="all">All</option>
           {Object.entries(ID_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
+        <div className="seg" role="group" aria-label="View">
+          <button className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => pickView("cards")}>Cards</button>
+          <button className={view === "table" ? "on" : ""} aria-pressed={view === "table"} onClick={() => pickView("table")}>Table</button>
+        </div>
         <span className="grow" />
         <button className="primary" onClick={() => setEditing(blankDesigner())}>+ Log an ID</button>
       </div>
@@ -225,7 +270,9 @@ export default function Designers() {
       {list.length === 0 ? (
         <Empty>{designers.length ? "No IDs match this filter." : "No IDs logged yet."}<br />{!designers.length && <button className="primary" onClick={() => setEditing(blankDesigner())}>Log the first one</button>}</Empty>
       ) : (
-        <div className="grid">{list.map((d) => <DesignerCard key={d.id} d={d} onEdit={() => setEditing(d)} />)}</div>
+        view === "table"
+          ? <DesignerTable list={list} onEdit={setEditing} />
+          : <div className="id-grid">{list.map((d) => <DesignerCard key={d.id} d={d} onEdit={() => setEditing(d)} />)}</div>
       )}
 
       {quoted.length > 1 && <>
