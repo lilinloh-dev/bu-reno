@@ -242,6 +242,17 @@ li.done .todo-text > span { text-decoration: line-through; color: var(--muted); 
 .id-last { font-size: .84rem; margin: 0; color: var(--ink); }
 .id-last b { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: .1rem; }
 .id-actions { display: flex; gap: .9rem; align-items: center; border-top: 1px solid var(--line); padding-top: .55rem; font-size: .88rem; align-self: end; }
+.scorecard { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: .2rem .8rem; margin-bottom: .6rem; }
+.score-row { display: flex; gap: .8rem; align-items: center; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.score-row b { display: block; font-size: .92rem; font-weight: 600; }
+.score-row small { color: var(--muted); font-size: .78rem; }
+.score-pick { display: inline-flex; gap: .25rem; flex: none; }
+.score-pick button { width: 34px; min-height: 34px; padding: 0; border-radius: 8px; color: var(--muted); }
+.score-pick button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.score-total { margin: 0; padding: .55rem 0 .4rem; font-size: .9rem; }
+.score-badge b { font-size: .95rem; }
+.score-badge b.good { color: var(--green); } .score-badge b.ok { color: var(--amber); } .score-badge b.low { color: var(--red); }
+@media (max-width: 520px) { .score-row { flex-direction: column; align-items: stretch; } }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; min-height: 34px; padding: .35rem .8rem; color: var(--muted); background: var(--surface); }
 .seg button + button { border-left: 1px solid var(--line); }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { money, remove, reportError, save, uid, useApp } from "../store";
-import type { Designer, DesignerLog, DesignerStatus } from "../types";
+import { ID_CRITERIA, scoreSummary } from "../types";
+import type { Designer, DesignerLog, DesignerStatus, Scores } from "../types";
 import { confirmDelete, Empty, Field, Images, Modal } from "../ui";
 
 export const ID_STATUS: Record<DesignerStatus, string> = {
@@ -61,6 +62,33 @@ function LogEditor({ log, onChange, by }: { log: DesignerLog[]; onChange: (l: De
       )}
     </div>
   );
+}
+
+function Scorecard({ scores, onChange }: { scores?: Scores; onChange: (s: Scores) => void }) {
+  const sum = scoreSummary(scores);
+  return (
+    <div className="scorecard">
+      {ID_CRITERIA.map((c) => (
+        <div key={c.key} className="score-row">
+          <div><b>{c.label}</b><small>{c.hint}</small></div>
+          <span className="score-pick" role="radiogroup" aria-label={c.label}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button key={n} type="button" role="radio" aria-checked={scores?.[c.key] === n} className={scores?.[c.key] === n ? "on" : ""}
+                onClick={() => onChange({ ...scores, [c.key]: scores?.[c.key] === n ? null : n })}>{n}</button>
+            ))}
+          </span>
+        </div>
+      ))}
+      <p className="score-total">{sum.count ? <>Score <b>{sum.avg.toFixed(1)}</b> / 5 <span className="muted">· {sum.count} of {sum.of} scored</span></> : <span className="muted">Score each line 1–5 straight after meeting them. Tap a number again to clear it.</span>}</p>
+    </div>
+  );
+}
+
+function ScoreBadge({ scores }: { scores?: Scores }) {
+  const s = scoreSummary(scores);
+  if (!s.count) return <span className="muted">Not scored</span>;
+  const tone = s.avg >= 4 ? "good" : s.avg >= 3 ? "ok" : "low";
+  return <span className="score-badge"><b className={tone}>{s.avg.toFixed(1)}</b><span className="muted"> / 5 · {s.count}/{s.of}</span></span>;
 }
 
 export function DesignerForm({ designer, onClose }: { designer: Designer; onClose: () => void }) {
@@ -136,6 +164,10 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
       </div>
       <Field label="Notes"><textarea rows={2} value={d.notes || ""} onChange={(e) => up({ notes: e.target.value })} /></Field>
 
+      <h3>Scorecard</h3>
+      <Scorecard scores={d.scores} onChange={(scores) => up({ scores })} />
+      <Field label="Scorecard notes"><textarea rows={2} value={d.scoreNotes || ""} onChange={(e) => up({ scoreNotes: e.target.value })} placeholder="What stood out in the meeting" /></Field>
+
       <h3>Next</h3>
       <div className="row">
         <Field label="Next step"><input value={d.nextStep || ""} onChange={(e) => up({ nextStep: e.target.value })} placeholder="e.g. Send floor plan, chase revised quote" /></Field>
@@ -182,6 +214,7 @@ function DesignerCard({ d, onEdit }: { d: Designer; onEdit: () => void }) {
         <dt>Timeline</dt><dd title={d.timeline}>{d.timeline ? <span className="clamp">{d.timeline}</span> : dash}</dd>
         <dt>Warranty</dt><dd title={d.warranty}>{d.warranty ? <span className="clamp">{d.warranty}</span> : dash}</dd>
         <dt>Credentials</dt><dd><Credentials d={d} /></dd>
+        <dt>Our score</dt><dd><ScoreBadge scores={d.scores} /></dd>
       </dl>
       <div className={`note ${due ? "worry" : d.nextStep || d.followUp ? "pending" : "empty"}`} onClick={onEdit}>
         <b>{due ? "Follow-up due" : "Next"}{d.followUp ? ` · ${day(d.followUp)}` : ""}</b>
@@ -207,7 +240,7 @@ function DesignerTable({ list, onEdit }: { list: Designer[]; onEdit: (d: Designe
   return (
     <div className="card compare id-table">
       <table>
-        <thead><tr><th>Firm</th><th>Status</th><th>Ask for</th><th>Contacted</th><th>Quote</th><th>Timeline</th><th>Warranty</th><th>Credentials</th><th>Next step</th><th>Follow up</th></tr></thead>
+        <thead><tr><th>Firm</th><th>Status</th><th>Ask for</th><th>Contacted</th><th>Quote</th><th>Timeline</th><th>Warranty</th><th>Credentials</th><th>Score</th><th>Next step</th><th>Follow up</th></tr></thead>
         <tbody>
           {list.map((d) => (
             <tr key={d.id} onClick={() => onEdit(d)}>
@@ -219,6 +252,7 @@ function DesignerTable({ list, onEdit }: { list: Designer[]; onEdit: (d: Designe
               <td><span className="clamp">{d.timeline || "—"}</span></td>
               <td><span className="clamp">{d.warranty || "—"}</span></td>
               <td><Credentials d={d} /></td>
+              <td className="nowrap"><ScoreBadge scores={d.scores} /></td>
               <td><span className="clamp">{d.nextStep || "—"}</span></td>
               <td className={`nowrap${isDue(d, t) ? " due" : ""}`}>{d.followUp ? day(d.followUp) : "—"}</td>
             </tr>

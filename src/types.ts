@@ -29,6 +29,26 @@ export type Contact = { id: string; name: string; role?: string; phone?: string;
 
 export type DesignerStatus = "contacted" | "meeting" | "quoted" | "shortlisted" | "engaged" | "dropped";
 export type DesignerLog = { id: string; date: string; kind: string; note: string; by?: string };
+/** What we score each ID on after meeting them, 1–5 each. Same keys as the connector (server/lib/tools.mts). */
+export const ID_CRITERIA = [
+  { key: "listening", label: "Listens to what we want", hint: "Or pushes their own style?" },
+  { key: "clarity", label: "Clear, straight answers", hint: "Or sales talk and vague replies?" },
+  { key: "ideas", label: "Practical ideas for our layout", hint: "Understands PPVC limits, storage, how we live" },
+  { key: "quote", label: "Itemised, transparent quote", hint: "Exclusions stated: aircon, lights, permits…" },
+  { key: "references", label: "Past clients we can speak to", hint: "Of this designer, not just the firm" },
+  { key: "management", label: "Manages the site personally", hint: "Site visits, WhatsApp updates, defects" },
+  { key: "rapport", label: "Easy to work with for months", hint: "Would we be happy messaging them every few days?" },
+] as const;
+export type ScoreKey = (typeof ID_CRITERIA)[number]["key"];
+/** A missing or null score means not scored yet (null is how a score is cleared, since saves merge). */
+export type Scores = Partial<Record<ScoreKey, number | null>>;
+
+/** Average of the criteria scored so far, and how many were scored. */
+export function scoreSummary(scores?: Scores) {
+  const vals = ID_CRITERIA.map((c) => scores?.[c.key]).filter((v): v is number => typeof v === "number" && v > 0);
+  return { avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0, count: vals.length, of: ID_CRITERIA.length };
+}
+
 /** An interior designer (ID) firm we've contacted, with everything we need to compare them. */
 export type Designer = {
   id: string; firm: string; designer?: string; phone?: string; email?: string; link?: string;
@@ -38,6 +58,7 @@ export type Designer = {
   timeline?: string; paymentTerms?: string; warranty?: string;
   caseTrust?: boolean; hdbLicensed?: boolean; experience?: string;
   rating?: number; pros?: string; cons?: string; notes?: string;
+  scores?: Scores; scoreNotes?: string;
   nextStep?: string; followUp?: string;
   log: DesignerLog[]; by?: string; createdAt: number;
 };

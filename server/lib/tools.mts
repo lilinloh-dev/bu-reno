@@ -22,6 +22,16 @@ const ID_STATUS = ["contacted", "meeting", "quoted", "shortlisted", "engaged", "
 const ID_CHANNELS = ["WhatsApp", "Call", "Email", "Website form", "Instagram DM", "Showroom / walk-in", "Reno fair", "Referral intro"];
 const ID_SOURCES = ["Qanvast", "Renopedia", "Instagram", "TikTok", "Google", "Friend / family referral", "Showroom", "Reno fair", "Facebook group", "Other"];
 const LOG_KINDS = ["Message", "Call", "Meeting", "Site visit", "Quote", "Revised quote", "Follow-up", "Other"] as const;
+/** Scorecard criteria, the same keys as ID_CRITERIA in src/types.ts. */
+const ID_CRITERIA: Record<string, string> = {
+  listening: "Listens to what we want (vs pushing their own style)",
+  clarity: "Clear, straight answers (vs sales talk)",
+  ideas: "Practical ideas for our layout (PPVC limits, storage)",
+  quote: "Itemised, transparent quote with exclusions stated",
+  references: "Past clients of this designer we can speak to",
+  management: "Manages the site personally (visits, updates, defects)",
+  rapport: "Easy to work with for months",
+};
 const FINDABLE = ["ideas", "todos", "expenses", "designers", "contacts", "inbox", "rooms"] as const;
 
 class UserError extends Error {}
@@ -121,6 +131,8 @@ const designerFields = {
   hdbLicensed: bool("HDB-licensed renovator"),
   experience: str("Years, portfolio, similar projects"),
   rating: { type: "integer", minimum: 0, maximum: 5, description: "Our rating, 1–5 (0 clears it)" },
+  scores: obj(Object.fromEntries(Object.entries(ID_CRITERIA).map(([k, label]) => [k, { type: "integer", minimum: 0, maximum: 5, description: `${label}: 1–5 (0 clears it)` }]))),
+  scoreNotes: str("Scorecard notes: what stood out in the meeting"),
   pros: str("Pros"), cons: str("Cons / red flags"), notes: str("Notes"),
   nextStep: str("Next step, e.g. Chase revised quote"),
   followUp: date("Follow up by"),
@@ -281,10 +293,12 @@ export const TOOLS: Tool[] = [
   {
     name: "save_designer",
     title: "Log an interior designer (ID)",
-    description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…). Only the fields you send change. Use find with collection designers to check they aren't logged already.",
+    description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, scorecard (each criterion 1–5, after meeting them), pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…). Only the fields you send change. Use find with collection designers to check they aren't logged already.",
     inputSchema: obj(withId(designerFields, "ID")),
     async run(a, who) {
-      const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "pros", "cons", "notes", "nextStep", "followUp"]);
+      const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "pros", "cons", "notes", "scoreNotes", "nextStep", "followUp"]);
+      // Only the criteria sent change (saves merge); 0 clears one.
+      if (a.scores && typeof a.scores === "object") f.scores = Object.fromEntries(Object.entries(a.scores as Args).filter(([k]) => k in ID_CRITERIA).map(([k, v]) => [k, Number(v) > 0 ? Number(v) : null]));
       const entry = a.log as Args | undefined;
       let log: Args[] | undefined;
       if (entry) {
