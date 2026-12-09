@@ -13,7 +13,7 @@ personal is kept in this repository.
 | Tab | What it does |
 | --- | --- |
 | **Home** | Address, flat type, floor area, key facts, links, contacts, plans and documents. Pick which image is the floor plan used for renders. Backup download / import lives here too. |
-| **Rooms** | Ideas grouped by room, each with photos, details, motivation, worries, things still to decide, a status (considering / decided / dropped) and a source link. **Render room** turns the chosen ideas, their photos and the floor plan into an image, which you can then refine with follow-up instructions. |
+| **Rooms** | Ideas grouped by room, each with photos, details, motivation, worries, things still to decide, a status (considering / decided / dropped) and a source link. **Render room** turns the chosen ideas, their photos and the floor plan into an image, which you can then refine with follow-up instructions. Each room also shows the HDB show-flat virtual tour: four views and a 360° panorama (files in `public/tour/<room id>/`, mapped in `src/tour.ts`). |
 | **To-do** | Checklist in sections, with due dates, owner and notes. |
 | **IDs** | Log every interior designer you contact: date and channel, how you found them, meetings, quote (with photos of the quotation), scope, timeline, payment terms, warranty, CaseTrust / HDB licence, rating, pros and cons, next step with a follow-up date, and a dated log of each conversation. Quotes are compared side by side. |
 | **Spend** | Budget, committed vs paid, breakdown by category, per-item records with deposits. |
