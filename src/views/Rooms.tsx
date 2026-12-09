@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, imgUrl, load, remove, reportError, save, uid, useApp } from "../store";
 import type { Idea, IdeaStatus, Render, Room } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal, when } from "../ui";
+import { TOUR_SOURCE, tourFor } from "../tour";
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
 
@@ -163,6 +164,40 @@ function RenderCard({ render }: { render: Render }) {
   );
 }
 
+/** The room as built: four views and a 360° panorama from HDB's virtual tour of the show flat. */
+function TourSection({ roomId }: { roomId: string }) {
+  const tour = tourFor(roomId);
+  const [open, setOpen] = useState<number | null>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  // The panorama's middle is the "front" view, so start there.
+  const centre = () => { const el = strip.current; if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; };
+  if (!tour) return null;
+  const all = [...tour.views.map((v) => v.src), tour.panoFull];
+  return (
+    <>
+      <div className="bar tour-head">
+        <h2 className="section">Virtual tour</h2>
+        <span className="grow" />
+        <a className="link" href={TOUR_SOURCE} target="_blank" rel="noreferrer">Open HDB's 360° tour ↗</a>
+      </div>
+      <p className="muted tour-note">The room as HDB hands it over, from the show-flat tour.</p>
+      <div className="tour-views">
+        {tour.views.map((v, i) => (
+          <figure key={v.src} onClick={() => setOpen(i)}>
+            <img src={v.thumb} alt={`${v.label} view`} loading="lazy" />
+            <figcaption>{v.label}</figcaption>
+          </figure>
+        ))}
+      </div>
+      <div className="tour-pano" ref={strip} title="Scroll sideways to look around">
+        <img src={tour.pano} alt="360° panorama" loading="lazy" onLoad={centre} onClick={() => setOpen(4)} />
+      </div>
+      <small className="muted">360° panorama: scroll sideways to look around, tap to open it full size.</small>
+      {open !== null && <Lightbox ids={all} start={open} toUrl={(u) => u} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
 export default function Rooms() {
   const { rooms, ideas, renders } = useApp();
   const sorted = useMemo(() => [...rooms].sort((a, b) => a.order - b.order), [rooms]);
@@ -226,6 +261,8 @@ export default function Rooms() {
       {roomIdeas.length === 0 ? <Empty>No ideas here yet.</Empty> : (
         <div className="grid">{roomIdeas.map((i) => <IdeaCard key={i.id} idea={i} onEdit={() => setEditing(i)} />)}</div>
       )}
+
+      <TourSection roomId={room.id} />
 
       {roomRenders.length > 0 && <>
         <h2 className="section">Renders</h2>
