@@ -19,6 +19,8 @@ export type Expense = { id: string; item: string; category: string; roomId?: str
 export type Render = {
   id: string; roomId: string; ideaIds: string[]; note?: string; prompt: string; aspect: string;
   status: "pending" | "done" | "error"; imageId?: string; error?: string; parentImageId?: string; by?: string; createdAt: number;
+  /** "tour": a 360° render, stored as six photos (see src/tour.ts) in `faces`, `progress` of 6 done so far. */
+  kind?: "tour"; faces?: string[]; fov?: number; progress?: number;
 };
 export type Suggestion = { room?: string; title?: string; details?: string; motivation?: string; worries?: string; pending?: string };
 export type InboxItem = {
