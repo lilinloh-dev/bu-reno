@@ -1,6 +1,6 @@
 import * as auth from "./lib/auth.mts";
 import * as db from "./lib/store.mts";
-import { buildPrompt, startRender } from "./lib/render.mts";
+import { buildPrompt, buildTourPrompt, hasTourPhotos, startRender } from "./lib/render.mts";
 import { addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES } from "./lib/inbox.mts";
 import { generateJson, hasGemini, imageModel, type Part } from "./lib/gemini.mts";
 
@@ -123,7 +123,11 @@ export default async (req: Request) => {
         by: user.name,
         createdAt: Date.now(),
       };
-      render.prompt = b.parentPrompt ? String(b.parentPrompt).slice(0, 6000) : await buildPrompt(render);
+      if (b.kind === "tour") {
+        if (!(await hasTourPhotos(b.roomId))) return fail(400, "This room has no 360° photos to start from");
+        Object.assign(render, { kind: "tour", aspect: "1:1", parentImageId: undefined, faces: [], progress: 0 });
+      }
+      render.prompt = render.kind === "tour" ? await buildTourPrompt(render) : b.parentPrompt ? String(b.parentPrompt).slice(0, 6000) : await buildPrompt(render);
       const saved = await db.upsert("renders", render);
       // Image generation can take a minute or more: hand it to a background workflow.
       if (render.status === "pending") await startRender(render.id);

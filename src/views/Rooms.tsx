@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, imgUrl, load, remove, reportError, save, uid, useApp } from "../store";
 import type { Idea, IdeaStatus, Render, Room } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal, when } from "../ui";
-import { TOUR_SOURCE, tourFor } from "../tour";
+import { hasTour, TOUR_SOURCE, tourViews } from "../tour";
+import Tour from "./Tour";
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
 
@@ -77,7 +78,7 @@ function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
   );
 }
 
-function RenderDialog({ room, onClose }: { room: Room; onClose: () => void }) {
+function RenderDialog({ room, tour, onClose }: { room: Room; tour?: boolean; onClose: () => void }) {
   const { ideas, home, ai } = useApp();
   const roomIdeas = ideas.filter((i) => i.roomId === room.id);
   const [picked, setPicked] = useState<string[]>(roomIdeas.filter((i) => i.status !== "rejected").map((i) => i.id));
@@ -88,7 +89,7 @@ function RenderDialog({ room, onClose }: { room: Room; onClose: () => void }) {
   const go = async () => {
     setBusy(true);
     try {
-      await api<Render>("/api/render", { method: "POST", body: JSON.stringify({ roomId: room.id, ideaIds: picked, note, aspect }) });
+      await api<Render>("/api/render", { method: "POST", body: JSON.stringify({ roomId: room.id, ideaIds: picked, note, aspect, kind: tour ? "tour" : undefined }) });
       await load();
       onClose();
     } catch (e) {
@@ -97,9 +98,10 @@ function RenderDialog({ room, onClose }: { room: Room; onClose: () => void }) {
     }
   };
   return (
-    <Modal title={`Render ${room.name}`} onClose={onClose} footer={
+    <Modal title={tour ? `Render ${room.name} in 360°` : `Render ${room.name}`} onClose={onClose} footer={
       <><span className="grow" /><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" disabled={busy} onClick={go}>{busy ? "Starting…" : ai.ready ? "Generate render" : "Write brief"}</button></>
     }>
+      {tour && <p className="callout">Redesigns HDB's six 360° photos of this room (front, right, back, left, ceiling, floor) with the ideas you pick, one after another, so the walls, windows and doors stay where they are. Takes a few minutes. It shows up in the 360° tour when it's done.</p>}
       {!ai.ready && <p className="callout">Image generation isn't switched on yet (no Gemini key in Cloudflare). You'll get the written brief, which you can paste into any image tool.</p>}
       <Field label="Ideas to show">
         <div className="checks">
@@ -112,19 +114,19 @@ function RenderDialog({ room, onClose }: { room: Room; onClose: () => void }) {
           ))}
         </div>
       </Field>
-      <Field label="Extra direction" hint={`Uses ${photos} idea photo${photos === 1 ? "" : "s"}${home.floorPlanImageId ? " and your floor plan" : ""}. Home style: ${home.style || "not set (add it on the Home tab)"}`}>
+      <Field label="Extra direction" hint={`Uses ${photos} idea photo${photos === 1 ? "" : "s"}${!tour && home.floorPlanImageId ? " and your floor plan" : ""}. Home style: ${home.style || "not set (add it on the Home tab)"}`}>
         <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. view from the doorway, evening lighting, walnut instead of oak" />
       </Field>
-      <Field label="Shape">
+      {!tour && <Field label="Shape">
         <select value={aspect} onChange={(e) => setAspect(e.target.value)}>
           <option value="16:9">Wide (16:9)</option><option value="4:3">Standard (4:3)</option><option value="1:1">Square</option><option value="3:4">Tall (3:4)</option><option value="9:16">Phone (9:16)</option>
         </select>
-      </Field>
+      </Field>}
     </Modal>
   );
 }
 
-function RenderCard({ render }: { render: Render }) {
+function RenderCard({ render, onOpenTour }: { render: Render; onOpenTour: () => void }) {
   const [open, setOpen] = useState(false);
   const [refine, setRefine] = useState("");
   const [busy, setBusy] = useState(false);
@@ -141,6 +143,26 @@ function RenderCard({ render }: { render: Render }) {
       setBusy(false);
     }
   };
+  if (render.kind === "tour") return (
+    <article className="card render">
+      {render.status === "done" && render.faces?.[0] && (
+        <div className="render-360" onClick={onOpenTour}>
+          <img className="render-img" src={imgUrl(render.faces[0])} alt="360° render, front view" loading="lazy" />
+          <span className="badge">360° · open tour</span>
+        </div>
+      )}
+      {render.status === "pending" && <div className="render-wait"><span className="spinner" />Rendering 360°… {render.progress || 0} of 6 views done. Takes a few minutes.</div>}
+      {render.status === "error" && <div className="render-err">{render.error}{render.progress ? ` (stopped after ${render.progress} of 6 views)` : ""}</div>}
+      <div className="render-meta">
+        <span className="muted">360° · {when(render.createdAt)}{render.by ? ` · ${render.by}` : ""}</span>
+        <span className="grow" />
+        {render.status === "done" && <button className="link" onClick={onOpenTour}>Open in tour</button>}
+        <button className="link" onClick={() => navigator.clipboard?.writeText(render.prompt)}>Copy brief</button>
+        <button className="link danger" onClick={() => confirmDelete("this 360° render") && remove("renders", render.id)}>Delete</button>
+      </div>
+      <details><summary>Brief{render.note ? `: ${render.note}` : ""}</summary><p className="pre muted">{render.prompt}</p></details>
+    </article>
+  );
   return (
     <article className="card render">
       {render.status === "done" && render.imageId && <img className="render-img" src={imgUrl(render.imageId)} alt="Room render" loading="lazy" onClick={() => setOpen(true)} />}
@@ -164,36 +186,29 @@ function RenderCard({ render }: { render: Render }) {
   );
 }
 
-/** The room as built: four views and a 360° panorama from HDB's virtual tour of the show flat. */
-function TourSection({ roomId }: { roomId: string }) {
-  const tour = tourFor(roomId);
+/** The room as handed over, from HDB's show-flat tour: four views, and buttons for the 360° tour. */
+function TourSection({ roomId, onWalk, onRender }: { roomId: string; onWalk: () => void; onRender: () => void }) {
+  const views = tourViews(roomId);
   const [open, setOpen] = useState<number | null>(null);
-  const strip = useRef<HTMLDivElement>(null);
-  // The panorama's middle is the "front" view, so start there.
-  const centre = () => { const el = strip.current; if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; };
-  if (!tour) return null;
-  const all = [...tour.views.map((v) => v.src), tour.panoFull];
+  if (!views.length) return null;
   return (
     <>
       <div className="bar tour-head">
         <h2 className="section">Virtual tour</h2>
         <span className="grow" />
-        <a className="link" href={TOUR_SOURCE} target="_blank" rel="noreferrer">Open HDB's 360° tour ↗</a>
+        <button onClick={onRender}>✦ Render 360°</button>
+        <button className="primary" onClick={onWalk}>Walk through in 360°</button>
       </div>
-      <p className="muted tour-note">The room as HDB hands it over, from the show-flat tour.</p>
+      <p className="muted tour-note">The room as HDB hands it over, from the show-flat tour (<a href={TOUR_SOURCE} target="_blank" rel="noreferrer">HDB's original ↗</a>). 360° renders of your design replace it in the walk-through.</p>
       <div className="tour-views">
-        {tour.views.map((v, i) => (
+        {views.map((v, i) => (
           <figure key={v.src} onClick={() => setOpen(i)}>
             <img src={v.thumb} alt={`${v.label} view`} loading="lazy" />
             <figcaption>{v.label}</figcaption>
           </figure>
         ))}
       </div>
-      <div className="tour-pano" ref={strip} title="Scroll sideways to look around">
-        <img src={tour.pano} alt="360° panorama" loading="lazy" onLoad={centre} onClick={() => setOpen(4)} />
-      </div>
-      <small className="muted">360° panorama: scroll sideways to look around, tap to open it full size.</small>
-      {open !== null && <Lightbox ids={all} start={open} toUrl={(u) => u} onClose={() => setOpen(null)} />}
+      {open !== null && <Lightbox ids={views.map((v) => v.src)} start={open} toUrl={(u) => u} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -204,7 +219,8 @@ export default function Rooms() {
   const [roomId, setRoomId] = useState(() => localStorage.getItem("reno.room") || "");
   const room = sorted.find((r) => r.id === roomId) || sorted[0];
   const [editing, setEditing] = useState<Idea | null>(null);
-  const [rendering, setRendering] = useState(false);
+  const [rendering, setRendering] = useState<"flat" | "tour" | null>(null);
+  const [touring, setTouring] = useState<{ room: string; render?: string } | null>(null);
   const [filter, setFilter] = useState<"all" | IdeaStatus>("all");
 
   useEffect(() => { if (room) localStorage.setItem("reno.room", room.id); }, [room?.id]);
@@ -254,7 +270,7 @@ export default function Rooms() {
         <select className="compact" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter ideas">
           <option value="all">All ideas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <button onClick={() => setRendering(true)}>✦ Render room</button>
+        <button onClick={() => setRendering("flat")}>✦ Render room</button>
         <button className="primary" onClick={() => setEditing(blankIdea(room.id))}>+ Idea</button>
       </div>
 
@@ -262,15 +278,16 @@ export default function Rooms() {
         <div className="grid">{roomIdeas.map((i) => <IdeaCard key={i.id} idea={i} onEdit={() => setEditing(i)} />)}</div>
       )}
 
-      <TourSection roomId={room.id} />
+      <TourSection roomId={room.id} onWalk={() => setTouring({ room: room.id })} onRender={() => setRendering("tour")} />
 
       {roomRenders.length > 0 && <>
         <h2 className="section">Renders</h2>
-        <div className="grid renders">{roomRenders.map((r) => <RenderCard key={r.id} render={r} />)}</div>
+        <div className="grid renders">{roomRenders.map((r) => <RenderCard key={r.id} render={r} onOpenTour={() => hasTour(r.roomId) && setTouring({ room: r.roomId, render: r.id })} />)}</div>
       </>}
 
       {editing && <IdeaForm idea={editing} onClose={() => setEditing(null)} />}
-      {rendering && <RenderDialog room={room} onClose={() => setRendering(false)} />}
+      {rendering && <RenderDialog room={room} tour={rendering === "tour"} onClose={() => setRendering(null)} />}
+      {touring && <Tour startRoom={touring.room} startRender={touring.render} onClose={() => setTouring(null)} />}
     </section>
   );
 }
