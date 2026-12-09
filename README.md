@@ -80,7 +80,15 @@ same data as the app.
 
 What Claude can do: an overview of the whole project; find and search; add or update rooms, ideas,
 to-dos, spending, interior designers (including dated contact-log entries) and contacts; save links to
-the inbox; update home details; delete items (it asks first). Photos are added in the app.
+the inbox; update home details; add photos; delete items (it asks first).
+
+Photos: send Claude a photo of a quotation or an inspiration picture and it saves the details, then
+gives you an upload link for that item (an idea, an ID's quotation, an inbox post, or the home's plans
+and floor plan). Tap it and pick the same photos on your phone; they're saved straight onto the item.
+Claude can't pass on photos attached in the chat itself, which is why it's a link. Links work for a day,
+need no sign-in (the link itself is the permission, so don't forward it), and stop working if the
+person who asked for it is removed from `ALLOWED_EMAILS`. Pictures already on the web (a product page)
+Claude can save directly from their address, where the site allows it.
 
 Removing someone from `ALLOWED_EMAILS` cuts off their Claude connection too. Changing `SESSION_SECRET`
 disconnects everyone (reconnect from Claude's connector settings).
@@ -133,7 +141,8 @@ database, photo bucket and workflows under `.wrangler/`. For hot reload while wo
   serves the app for everything else, and runs renders as a Workflow (`RenderWorkflow`).
 - `server/api.mts` – the whole JSON API under `/api/*` (auth, data, images, inbox, import, renders).
 - `server/mcp.mts` – the Claude connector: MCP at `/mcp`, plus the OAuth sign-in it uses
-  (`/oauth/*`, `/.well-known/*`). Its tools are in `server/lib/tools.mts`.
+  (`/oauth/*`, `/.well-known/*`). Its tools are in `server/lib/tools.mts`; `server/lib/photos.mts` has
+  its photo upload links and the page they open (`/api/photos/<link>`).
 - `server/lib/` – storage (`store.mts`: one D1 row per item, merged inside the database, so two people
   saving at once can't overwrite each other; photos in R2), auth (Google ID token → signed session
   cookie), Gemini client, render brief builder.

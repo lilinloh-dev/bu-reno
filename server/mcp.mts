@@ -257,12 +257,12 @@ async function mcp(req: Request, origin: string) {
   const body = await req.json().catch(() => null);
   if (!body) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400, cors());
   const msgs: Rpc[] = Array.isArray(body) ? body : [body];
-  const replies = (await Promise.all(msgs.map((m) => handle(m, { email: t.email, name: t.name })))).filter(Boolean);
+  const replies = (await Promise.all(msgs.map((m) => handle(m, { email: t.email, name: t.name, origin })))).filter(Boolean);
   if (!replies.length) return new Response(null, { status: 202, headers: cors() });
   return json(Array.isArray(body) ? replies : replies[0], 200, cors());
 }
 
-async function handle(m: Rpc, who: Who) {
+async function handle(m: Rpc, who: Who & { origin: string }) {
   if (m.id === undefined || m.id === null) return null; // notifications need no reply
   const ok = (result: unknown) => ({ jsonrpc: "2.0", id: m.id, result });
   const err = (code: number, message: string) => ({ jsonrpc: "2.0", id: m.id, error: { code, message } });
@@ -278,6 +278,7 @@ async function handle(m: Rpc, who: Who) {
           "Call get_overview first for rooms, sections, totals and today's date. Use find to look things up and get ids before updating.",
           "save_* tools create when no id is given and otherwise change only the fields sent. Resolve relative dates against today's date.",
           "When the person says they contacted, met or got a quote from an interior designer, check find (collection designers) for the firm first, then save_designer with the details and a log entry describing what happened; set nextStep and followUp when there is one.",
+          "To add photos (an idea's inspiration pictures, an ID's quotation, inbox screenshots, home plans), use add_photos. Photos attached in this chat can't be passed through: give the person the upload link it returns so they can pick the same photos on their phone. Photos already on the web can be passed as https URLs.",
           "Confirm before delete_item. Reply with a short summary of what was saved.",
         ].join("\n"),
       });

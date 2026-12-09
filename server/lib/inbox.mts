@@ -11,7 +11,7 @@ async function fetchWithTimeout(u: string, ms = 6000) {
   return fetch(u, { signal: AbortSignal.timeout(ms), headers: { "User-Agent": "Mozilla/5.0 (compatible; link-preview)" } });
 }
 
-async function storeRemoteImage(u: string): Promise<string | undefined> {
+export async function storeRemoteImage(u: string): Promise<string | undefined> {
   try {
     const r = await fetchWithTimeout(u);
     const type = (r.headers.get("content-type") || "").split(";")[0];

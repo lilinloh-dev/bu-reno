@@ -3,6 +3,7 @@ import * as db from "./lib/store.mts";
 import { buildPrompt, startRender } from "./lib/render.mts";
 import { addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES } from "./lib/inbox.mts";
 import { generateJson, hasGemini, imageModel, type Part } from "./lib/gemini.mts";
+import { handlePhotos } from "./lib/photos.mts";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
@@ -58,6 +59,9 @@ export default async (req: Request) => {
       if (!user && !auth.hasIngestToken(req)) return fail(401, "Unauthorized");
       return json(await addToInbox((await req.json()) as Record<string, string>, user?.name || "Shared"));
     }
+
+    // ---- photo upload links from the Claude connector: the signed link is the permission ----
+    if (parts[0] === "photos" && parts[1] && parts.length === 2) return await handlePhotos(req, parts[1]);
 
     if (!user) return fail(401, "Unauthorized");
 

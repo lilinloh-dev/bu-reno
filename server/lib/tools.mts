@@ -1,10 +1,11 @@
 import * as db from "./store.mts";
 import { addToInbox } from "./inbox.mts";
+import { addFromUrls, PHOTO_TARGETS, PhotoError, uploadLink, type Grant } from "./photos.mts";
 
 /** The Claude connector's tools: the same data and rules as the web app. */
 
 type Args = Record<string, unknown>;
-type Who = { name: string; email: string };
+type Who = { name: string; email: string; origin?: string };
 type Schema = Record<string, unknown>;
 export type Tool = { name: string; title: string; description: string; inputSchema: Schema; annotations?: Record<string, boolean>; run: (a: Args, who: Who) => Promise<unknown> };
 
@@ -35,7 +36,7 @@ const ID_CRITERIA: Record<string, string> = {
 const FINDABLE = ["ideas", "todos", "expenses", "designers", "contacts", "inbox", "rooms"] as const;
 
 class UserError extends Error {}
-export const isUserError = (e: unknown): e is Error => e instanceof UserError;
+export const isUserError = (e: unknown): e is Error => e instanceof UserError || e instanceof PhotoError;
 const need = (ok: unknown, msg: string) => { if (!ok) throw new UserError(msg); };
 
 /** Copy only the listed fields that were actually sent; "" clears a text field. */
@@ -335,6 +336,39 @@ export const TOOLS: Tool[] = [
       } catch (e) {
         throw new UserError(e instanceof Error ? e.message : "Couldn't save that link");
       }
+    },
+  },
+  {
+    name: "add_photos",
+    title: "Add photos",
+    description: "Add photos to an idea (its inspiration pictures), an interior designer (photos of their quotation), an inbox post (screenshots) or the home (floor plan, site plan, spec sheets). Photos the person attached in the chat can't be passed to this tool: call it without urls and give the person the upload link it returns (as a link they can tap), so they pick the same photos on their phone; the link works for a day. Photos already on the web (a product or supplier page) can be passed as https image URLs and are fetched directly.",
+    inputSchema: obj({
+      target: oneOf(PHOTO_TARGETS, "What the photos are for: idea, designer (quotation photos), inbox (screenshots) or home (plans and documents)"),
+      id: str("Id of the idea, designer or inbox post, from find. Not needed for home."),
+      urls: { type: "array", maxItems: 10, items: { type: "string" }, description: "Direct https links to images on the web. Leave out to get an upload link instead." },
+      title: str("home only: name for the document, e.g. Floor plan, Electrical layout"),
+      floorPlan: bool("home only: use this photo as the floor plan for room renders"),
+    }, ["target"]),
+    async run(a, who) {
+      const target = String(a.target) as Grant["target"];
+      need((PHOTO_TARGETS as readonly string[]).includes(target), `target must be one of ${PHOTO_TARGETS.join(", ")}`);
+      const g: Grant = { target, email: who.email, name: who.name };
+      if (target !== "home") g.id = String(a.id || "");
+      else {
+        if (String(a.title || "").trim()) g.title = String(a.title).trim().slice(0, 120);
+        if (a.floorPlan) g.floorPlan = true;
+      }
+      const urls = Array.isArray(a.urls) ? a.urls.map(String).filter((u) => u.trim()) : [];
+      if (urls.length) {
+        const r = await addFromUrls(g, urls);
+        return {
+          ...r,
+          note: r.failed.length ? "Some links weren't images this server could fetch (many sites block it). Ask the person to save those pictures and use an upload link instead." : undefined,
+        };
+      }
+      need(who.origin, "Upload links aren't available here");
+      const link = await uploadLink(who.origin!, g);
+      return { ...link, tell: "Give the person this link to tap; it opens a page where they choose the photos and they're saved straight onto this item." };
     },
   },
   {

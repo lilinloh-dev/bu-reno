@@ -98,3 +98,28 @@ export async function getImage(id: string): Promise<{ bytes: ArrayBuffer; type: 
 export async function deleteImage(id: string) {
   await images().delete(id);
 }
+
+/**
+ * Append one value to a list field of an item (e.g. a photo id to an idea's images), inside the
+ * database, so photos arriving at the same moment never overwrite each other. Null if no such item.
+ */
+export async function appendToItemList(col: Collection, id: string, field: string, value: unknown): Promise<Item | null> {
+  await schema();
+  const path = `$.${field}`;
+  const row = await db()
+    .prepare("UPDATE items SET data = json_set(data, ?3, json_insert(COALESCE(json_extract(data, ?3), json('[]')), '$[#]', json(?4)), '$.updatedAt', ?5) WHERE col = ?1 AND id = ?2 RETURNING data")
+    .bind(col, id, path, JSON.stringify(value), Date.now())
+    .first<{ data: string }>();
+  return row ? (JSON.parse(row.data) as Item) : null;
+}
+
+/** Append one entry to a list in the home details (e.g. a plan to docs), inside the database. */
+export async function appendToHomeList(field: string, value: unknown): Promise<Record<string, unknown>> {
+  await schema();
+  const path = `$.${field}`;
+  const row = await db()
+    .prepare("INSERT INTO meta (key, value) VALUES ('home', json_object(?1, json_array(json(?2)), 'updatedAt', ?3)) ON CONFLICT (key) DO UPDATE SET value = json_set(meta.value, ?4, json_insert(COALESCE(json_extract(meta.value, ?4), json('[]')), '$[#]', json(?2)), '$.updatedAt', ?3) RETURNING value")
+    .bind(field, JSON.stringify(value), Date.now(), path)
+    .first<{ value: string }>();
+  return JSON.parse(row!.value) as Record<string, unknown>;
+}
