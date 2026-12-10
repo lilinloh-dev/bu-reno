@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, imgUrl, load, remove, reportError, save, uid, useApp } from "../store";
 import type { Idea, IdeaStatus, Render, Room, Worry } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal, when } from "../ui";
-import { hasTour, TOUR_SOURCE, tourViews } from "../tour";
+import { hasTour, needsMirror, TOUR_SOURCE, tourViews } from "../tour";
 import Tour from "./Tour";
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
@@ -247,7 +247,7 @@ function RenderCard({ render, onOpenTour }: { render: Render; onOpenTour: () => 
     <article className="card render">
       {render.status === "done" && render.faces?.[0] && (
         <div className="render-360" onClick={onOpenTour}>
-          <img className="render-img" src={imgUrl(render.faces[0])} alt="360° render, front view" loading="lazy" />
+          <img className={`render-img${needsMirror(render) ? " mirrored" : ""}`} src={imgUrl(render.faces[0])} alt="360° render, front view" loading="lazy" />
           <span className="badge">360° · open tour</span>
         </div>
       )}

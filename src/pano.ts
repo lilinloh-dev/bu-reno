@@ -2,6 +2,7 @@
  * A small WebGL 360° viewer for rooms stored as six square photos (front, right, back, left, up,
  * down), each covering `faceFov` degrees from the same spot. Where photos overlap, they are blended
  * with soft weights, which hides seams between photos that were edited separately (360° renders).
+ * `mirror` shows the room flipped left-right (for 360° renders made before the tour photos were mirrored).
  */
 
 const VERT = `attribute vec2 p; varying vec2 v; void main() { v = p; gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -21,7 +22,7 @@ precision highp float;
 varying vec2 v;
 uniform sampler2D t0, t1, t2, t3, t4, t5;
 uniform vec3 fw, rt, up;
-uniform float th, asp, tf;
+uniform float th, asp, tf, mir;
 vec4 acc = vec4(0.);
 void face(sampler2D t, vec3 ray, vec3 D, vec3 R, vec3 U) {
   float dz = dot(ray, D);
@@ -34,6 +35,7 @@ void face(sampler2D t, vec3 ray, vec3 D, vec3 R, vec3 U) {
 }
 void main() {
   vec3 ray = normalize(fw + rt * v.x * th * asp + up * v.y * th);
+  ray.x *= mir;
   ${FACE_AXES.map(([d, r, u], i) => `face(t${i}, ray, ${d}, ${r}, ${u});`).join("\n  ")}
   gl_FragColor = vec4(acc.rgb / max(acc.a, 1e-4), 1.);
 }`;
@@ -84,6 +86,7 @@ export class Pano {
   private frame = 0;
   private token = 0;
   faceFov = 110;
+  mirror = false;
 
   constructor(private canvas: HTMLCanvasElement, private getView: () => View) {
     const gl = canvas.getContext("webgl", { antialias: false, preserveDrawingBuffer: false });
@@ -123,7 +126,7 @@ export class Pano {
   }
 
   /** Loads six photos; resolves once they're showing. A newer call wins over an older one still loading. */
-  async show(urls: string[], faceFov: number) {
+  async show(urls: string[], faceFov: number, mirror = false) {
     const token = ++this.token;
     const imgs = await Promise.all(urls.map(loadImage));
     if (token !== this.token) return false;
@@ -143,6 +146,7 @@ export class Pano {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
     });
     this.faceFov = faceFov;
+    this.mirror = mirror;
     this.loaded = true;
     this.draw();
     return true;
@@ -172,6 +176,7 @@ export class Pano {
     gl.uniform1f(gl.getUniformLocation(prog, "th"), Math.tan(rad(view.fov) / 2));
     gl.uniform1f(gl.getUniformLocation(prog, "asp"), w / h);
     gl.uniform1f(gl.getUniformLocation(prog, "tf"), Math.tan(rad(this.faceFov) / 2));
+    gl.uniform1f(gl.getUniformLocation(prog, "mir"), this.mirror ? -1 : 1);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 

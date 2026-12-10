@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { imgUrl, useApp } from "../store";
-import { arrivalYaw, baseFaces, FACE_FOV, TOUR, TOUR_ROOMS } from "../tour";
+import { arrivalYaw, baseFaces, FACE_FOV, needsMirror, TOUR, TOUR_ROOMS } from "../tour";
 import { Pano, project, type View } from "../pano";
 import type { Render } from "../types";
 import { when } from "../ui";
@@ -88,7 +88,8 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
   const chosen = done.find((r) => r.id === picked[roomId]) || done[0];
   const showing = design && chosen ? chosen : null;
   const urls = showing ? showing.faces!.map(imgUrl) : baseFaces(roomId);
-  const key = urls.join("|");
+  const mirror = !!showing && needsMirror(showing);
+  const key = urls.join("|") + (mirror ? "|m" : "");
 
   const redraw = () => { pano.current?.draw(); setTick((t) => t + 1); };
 
@@ -107,7 +108,7 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
   useEffect(() => {
     if (!pano.current) return;
     setLoading(true);
-    pano.current.show(urls, showing ? showing.fov || FACE_FOV : FACE_FOV)
+    pano.current.show(urls, showing ? showing.fov || FACE_FOV : FACE_FOV, mirror)
       .then((ok) => { if (ok) { setLoading(false); setError(""); redraw(); } })
       .catch((e) => { setLoading(false); setError(e instanceof Error ? e.message : "Couldn't load this room"); });
   }, [key]);

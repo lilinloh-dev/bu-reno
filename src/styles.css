@@ -347,3 +347,6 @@ li.done .todo-text > span { text-decoration: line-through; color: var(--muted); 
 .plan-overall text { font-size: 280px; fill: #7b7067; }
 .tour-plan-note { margin: .4rem 0 0; font-size: .75rem; color: #7b7067; line-height: 1.35; }
 @media (max-width: 600px) { .tour-plan { bottom: 4.8rem; width: calc(100vw - 1.6rem); max-height: 45%; } }
+
+/* 360° renders made before the tour photos were mirrored to match our unit */
+.render-img.mirrored { transform: scaleX(-1); }
