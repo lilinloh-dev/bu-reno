@@ -4,6 +4,55 @@ import { arrivalYaw, baseFaces, FACE_FOV, TOUR, TOUR_ROOMS } from "../tour";
 import { Pano, project, type View } from "../pano";
 import type { Render } from "../types";
 import { when } from "../ui";
+import { area, m, metres, PLAN_OTHER, PLAN_ROOMS, PLAN_SIZE, PLAN_SOURCE } from "../plan";
+
+const PAD = 500;
+const centre = (poly: [number, number][]) => [poly.reduce((n, p) => n + p[0], 0) / poly.length, poly.reduce((n, p) => n + p[1], 0) / poly.length];
+const pts = (poly: [number, number][]) => poly.map((p) => p.join(",")).join(" ");
+
+/** The floor plan with dimensions; the room you're in is highlighted with its width and depth. Tap a room to walk there. */
+function PlanPanel({ roomId, onGo, onClose }: { roomId: string; onGo: (id: string) => void; onClose: () => void }) {
+  const here = PLAN_ROOMS[roomId];
+  return (
+    <aside className="tour-plan" aria-label="Floor plan with dimensions">
+      <div className="tour-plan-head">
+        <b>{here ? here.label : "Floor plan"}</b>
+        <span className="grow" />
+        <button className="icon" onClick={onClose} aria-label="Hide floor plan">✕</button>
+      </div>
+      {here && (
+        <p className="tour-plan-size">
+          {here.approx ? "≈ " : ""}{here.w.toLocaleString()} × {here.d.toLocaleString()} mm <span>({metres(here.w, here.d)} · about {area(here.poly)} m²)</span>
+        </p>
+      )}
+      <svg viewBox={`${-PAD} ${-PAD} ${PLAN_SIZE.w + PAD * 2} ${PLAN_SIZE.h + PAD * 2}`} role="img" aria-label="Floor plan">
+        {PLAN_OTHER.map((o) => {
+          const [cx, cy] = centre(o.poly);
+          return <g key={o.label} className="plan-other"><polygon points={pts(o.poly)} /><text x={cx} y={cy}>{o.label}</text></g>;
+        })}
+        {Object.entries(PLAN_ROOMS).map(([id, r]) => {
+          const [cx, cy] = id === "r_living_dining" ? [2880, 4100] : id === "r_master_bedroom" ? [13190, 2000] : centre(r.poly);
+          const on = id === roomId;
+          return (
+            <g key={id} className={`plan-room${on ? " on" : ""}`} onClick={() => !on && onGo(id)}>
+              <polygon points={pts(r.poly)} />
+              <text x={cx} y={cy - 120}>{r.label}</text>
+              <text className="dim" x={cx} y={cy + 380}>{r.approx ? "≈" : ""}{m(r.w)}×{m(r.d)}</text>
+            </g>
+          );
+        })}
+        <g className="plan-overall">
+          <line x1={0} y1={-260} x2={PLAN_SIZE.w} y2={-260} />
+          <text x={PLAN_SIZE.w / 2} y={-330}>14.82 m</text>
+          <line x1={PLAN_SIZE.w + 260} y1={0} x2={PLAN_SIZE.w + 260} y2={PLAN_SIZE.h} />
+          <text x={PLAN_SIZE.w + 330} y={PLAN_SIZE.h / 2} transform={`rotate(90 ${PLAN_SIZE.w + 330} ${PLAN_SIZE.h / 2})`}>9.60 m</text>
+        </g>
+      </svg>
+      {here?.note && <p className="tour-plan-note">{here.note}</p>}
+      <p className="tour-plan-note">Wall centre-line sizes from the {PLAN_SOURCE}; inside a room is about 100 mm less. ≈ = scaled off the drawing. Check on site before ordering anything.</p>
+    </aside>
+  );
+}
 
 /** The newest finished 360° render of each room comes first. */
 export function tourRenders(renders: Render[], roomId: string) {
@@ -22,6 +71,8 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
   const [design, setDesign] = useState(true);
   const [picked, setPicked] = useState<Record<string, string>>(() => (startRender ? { [startRoom]: startRender } : {}));
   const [loading, setLoading] = useState(true);
+  const [showPlan, setShowPlan] = useState(() => localStorage.getItem("reno.tourPlan") !== "off");
+  useEffect(() => { localStorage.setItem("reno.tourPlan", showPlan ? "on" : "off"); }, [showPlan]);
   const [error, setError] = useState("");
   const [, setTick] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -152,7 +203,9 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
             {done.map((r, i) => <option key={r.id} value={r.id}>{i === 0 ? "Latest" : "Earlier"} · {when(r.createdAt)}{r.note ? ` · ${r.note.slice(0, 30)}` : ""}</option>)}
           </select>
         )}
+        {PLAN_ROOMS[roomId] && <span className="tour-size">{PLAN_ROOMS[roomId].approx ? "≈ " : ""}{metres(PLAN_ROOMS[roomId].w, PLAN_ROOMS[roomId].d)}</span>}
         <span className="grow" />
+        <button className={`tour-plan-btn${showPlan ? " on" : ""}`} onClick={() => setShowPlan(!showPlan)} aria-pressed={showPlan}>📐 Plan</button>
         <button className="icon tour-close" onClick={onClose} aria-label="Close tour">✕</button>
       </header>
 
@@ -162,6 +215,8 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
           : <span>As handed over (HDB show flat)</span>}
         <span className="muted">Drag to look around · tap the arrows to walk</span>
       </footer>
+
+      {showPlan && <PlanPanel roomId={roomId} onGo={(id) => goTo(id, TOUR[id].start)} onClose={() => setShowPlan(false)} />}
 
       {loading && !error && <div className="tour-wait"><span className="spinner big" /></div>}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
