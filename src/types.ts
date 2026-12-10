@@ -14,6 +14,12 @@ export type Idea = {
   id: string; roomId: string; title: string; details?: string; motivation?: string; worries?: string; pending?: string;
   status: IdeaStatus; images: string[]; sourceUrl?: string; by?: string; createdAt: number;
 };
+export type WorryStatus = "open" | "sorted";
+/** A worry about one part of a room (bed, floor, wardrobe…), with the answer or fixes found, e.g. from a Claude chat. */
+export type Worry = {
+  id: string; roomId: string; part: string; worry: string; answer?: string; status: WorryStatus;
+  ideaId?: string; sourceUrl?: string; by?: string; createdAt: number;
+};
 export type Todo = { id: string; title: string; group: string; done: boolean; due?: string; assignee?: string; notes?: string; order: number; createdAt: number };
 export type Expense = { id: string; item: string; category: string; roomId?: string; vendor?: string; amount: number; paid: number; date?: string; paidBy?: string; notes?: string; createdAt: number };
 export type Render = {
@@ -65,8 +71,8 @@ export type Designer = {
   log: DesignerLog[]; by?: string; createdAt: number;
 };
 
-export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[] };
+export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[] };
 export type CollectionName = keyof Collections;
 export type AppState = Collections & { user: User; home: Home; ai: { ready: boolean; imageModel: string } };
 
-export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers"];
+export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries"];

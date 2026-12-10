@@ -32,7 +32,8 @@ const ID_CRITERIA: Record<string, string> = {
   management: "Manages the site personally (visits, updates, defects)",
   rapport: "Easy to work with for months",
 };
-const FINDABLE = ["ideas", "todos", "expenses", "designers", "contacts", "inbox", "rooms"] as const;
+const WORRY_STATUS = ["open", "sorted"] as const;
+const FINDABLE = ["ideas", "worries", "todos", "expenses", "designers", "contacts", "inbox", "rooms"] as const;
 
 class UserError extends Error {}
 export const isUserError = (e: unknown): e is Error => e instanceof UserError;
@@ -90,6 +91,15 @@ const ideaFields = {
   pending: str("Things still to decide"),
   status: oneOf(IDEA_STATUS, "considering (default), decided, or rejected (shown as Dropped)"),
   sourceUrl: str("Link the idea came from"),
+};
+const worryFields = {
+  room: str("Room name, as listed by get_overview"),
+  part: str("Which part of the room it's about, e.g. Bed, Floor, Wardrobe, Window, Ceiling, Lighting. Reuse a part name the room already has where one fits (find with collection worries)"),
+  worry: str("The worry, in the person's words, e.g. Kicked the bed frame leg while walking; a frame flush to the floor is hard to clean under"),
+  answer: str("What we found out: answers, options and fixes, e.g. a summary of the advice from a Claude chat. Send the full text; it replaces what's there"),
+  status: oneOf(WORRY_STATUS, "open (default) or sorted (we're happy with the answer)"),
+  idea: str("Optional: id of the idea this worry is about (from find), to link them"),
+  sourceUrl: str("Link to where the answer came from, e.g. the Claude chat or an article"),
 };
 const todoFields = {
   title: str("The to-do"),
@@ -165,6 +175,8 @@ export const TOOLS: Tool[] = [
           id: r.id, name: r.name,
           ideas: s.ideas.filter((i) => i.roomId === r.id).length,
           decided: s.ideas.filter((i) => i.roomId === r.id && i.status === "decided").length,
+          openWorries: s.worries.filter((w) => w.roomId === r.id && w.status !== "sorted").length,
+          parts: [...new Set(s.worries.filter((w) => w.roomId === r.id).map((w) => String(w.part)))],
         })),
         todos: {
           open: open.length, done: s.todos.length - open.length,
@@ -186,12 +198,12 @@ export const TOOLS: Tool[] = [
   {
     name: "find",
     title: "Find items",
-    description: "List or search ideas, to-dos, spending (expenses), interior designers (designers), contacts, inbox posts or rooms. Returns ids to use with the save_* and delete tools.",
+    description: "List or search ideas, worries (per part of a room), to-dos, spending (expenses), interior designers (designers), contacts, inbox posts or rooms. Returns ids to use with the save_* and delete tools.",
     inputSchema: obj({
       collection: oneOf(FINDABLE, "What to look in"),
       query: str("Words to match anywhere in the item (optional)"),
-      room: str("Only this room (ideas and expenses)"),
-      status: str("Only this status. ideas: considering/decided/rejected. todos: open/done. expenses: paid/unpaid. designers: contacted/meeting/quoted/shortlisted/engaged/dropped. inbox: new/converted/archived"),
+      room: str("Only this room (ideas, worries and expenses)"),
+      status: str("Only this status. ideas: considering/decided/rejected. worries: open/sorted. todos: open/done. expenses: paid/unpaid. designers: contacted/meeting/quoted/shortlisted/engaged/dropped. inbox: new/converted/archived"),
       limit: { type: "integer", minimum: 1, maximum: 200, description: "Most items to return (default 50)" },
     }, ["collection"]),
     annotations: { readOnlyHint: true },
@@ -256,6 +268,28 @@ export const TOOLS: Tool[] = [
         return { status: "considering", images: [], by: who.name };
       });
       return present("ideas", saved, await roomNames());
+    },
+  },
+  {
+    name: "save_worry",
+    title: "Add or update a worry about part of a room",
+    description: "Note a worry about one part of a room (the bed, floor, wardrobe, window…) and what we found out about it, or update one (with its id), e.g. to add the answer from this chat or mark it sorted. Before adding, use find with collection worries and the room to see if it's already there. Only the fields you send change.",
+    inputSchema: obj(withId(worryFields, "worry")),
+    async run(a, who) {
+      const f = pick(a, ["part", "worry", "answer", "status", "sourceUrl"]);
+      if (a.room !== undefined) f.roomId = await roomIdFor(a.room);
+      if (f.part === "") f.part = "Whole room";
+      if (a.idea !== undefined) {
+        const idea = String(a.idea).trim();
+        if (idea) need(db.validId(idea) && (await db.getItem("ideas", idea)), "No idea with that id. Use find with collection ideas.");
+        f.ideaId = idea;
+      }
+      const saved = await upsert("worries", a.id, f, () => {
+        need(f.worry, "What's the worry? (worry)");
+        need(f.roomId, "Say which room it's in (room)");
+        return { part: "Whole room", status: "open", by: who.name };
+      });
+      return present("worries", saved, await roomNames());
     },
   },
   {
@@ -340,7 +374,7 @@ export const TOOLS: Tool[] = [
   {
     name: "delete_item",
     title: "Delete an item",
-    description: "Permanently delete an idea, to-do, expense, interior designer, contact, inbox post or room. Confirm with the person first. A room can only be deleted once it has no ideas.",
+    description: "Permanently delete an idea, worry, to-do, expense, interior designer, contact, inbox post or room. Confirm with the person first. A room can only be deleted once it has no ideas or worries.",
     inputSchema: obj({ collection: oneOf(FINDABLE, "What kind of item"), id: str("The item's id, from find") }, ["collection", "id"]),
     annotations: { destructiveHint: true },
     async run(a) {
@@ -349,8 +383,9 @@ export const TOOLS: Tool[] = [
       const item = await db.getItem(col, a.id as string);
       need(item, "Nothing with that id");
       if (col === "rooms") need(!(await db.getCollection("ideas")).some((i) => i.roomId === a.id), "Move or delete this room's ideas first");
+      if (col === "rooms") need(!(await db.getCollection("worries")).some((i) => i.roomId === a.id), "Move or delete this room's worries first");
       await db.remove(col, a.id as string);
-      return { deleted: true, collection: col, id: a.id, was: item!.title || item!.name || item!.item || item!.firm || item!.url };
+      return { deleted: true, collection: col, id: a.id, was: item!.title || item!.worry || item!.name || item!.item || item!.firm || item!.url };
     },
   },
 ];

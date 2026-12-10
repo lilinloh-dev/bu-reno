@@ -13,7 +13,7 @@ personal is kept in this repository.
 | Tab | What it does |
 | --- | --- |
 | **Home** | Address, flat type, floor area, key facts, links, contacts, plans and documents. Pick which image is the floor plan used for renders. Backup download / import lives here too. |
-| **Rooms** | Ideas grouped by room, each with photos, details, motivation, worries, things still to decide, a status (considering / decided / dropped) and a source link. **Render room** turns the chosen ideas, their photos and the floor plan into an image, which you can then refine with follow-up instructions. Each room also shows the HDB show-flat virtual tour, and **Walk through in 360°** opens a 360° walk-through of the flat (drag to look around, arrows to walk between rooms). **Render 360°** redesigns a room's six 360° photos with the chosen ideas, and the walk-through then shows your design, with a switch back to the room as handed over. Tour photos live in `public/tour/<room id>/`; room links and the photo layout are in `src/tour.ts`. |
+| **Rooms** | Ideas grouped by room, each with photos, details, motivation, worries, things still to decide, a status (considering / decided / dropped) and a source link. **Worries** sit under each room's ideas, grouped by part of the room (Bed, Floor, Wardrobe…): the worry, the answer and fixes you found (e.g. from a Claude chat), open or sorted, and optionally the idea it's about. **Render room** turns the chosen ideas, their photos and the floor plan into an image, which you can then refine with follow-up instructions. Each room also shows the HDB show-flat virtual tour, and **Walk through in 360°** opens a 360° walk-through of the flat (drag to look around, arrows to walk between rooms). **Render 360°** redesigns a room's six 360° photos with the chosen ideas, and the walk-through then shows your design, with a switch back to the room as handed over. Tour photos live in `public/tour/<room id>/`; room links and the photo layout are in `src/tour.ts`. |
 | **To-do** | Checklist in sections, with due dates, owner and notes. |
 | **IDs** | Log every interior designer you contact: date and channel, how you found them, meetings, quote (with photos of the quotation), scope, timeline, payment terms, warranty, CaseTrust / HDB licence, rating, pros and cons, next step with a follow-up date, and a dated log of each conversation. Quotes are compared side by side. |
 | **Spend** | Budget, committed vs paid, breakdown by category, per-item records with deposits. |
@@ -79,7 +79,7 @@ same data as the app.
    approve the connection. Each of you connects with your own account, so entries show who added them.
 
 What Claude can do: an overview of the whole project; find and search; add or update rooms, ideas,
-to-dos, spending, interior designers (including dated contact-log entries) and contacts; save links to
+worries about each part of a room (e.g. "save this to the Master Bedroom worries under Bed"), to-dos, spending, interior designers (including dated contact-log entries) and contacts; save links to
 the inbox; update home details; delete items (it asks first). Photos are added in the app.
 
 Removing someone from `ALLOWED_EMAILS` cuts off their Claude connection too. Changing `SESSION_SECRET`
