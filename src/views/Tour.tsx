@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { imgUrl, useApp } from "../store";
 import { arrivalYaw, baseFaces, FACE_FOV, needsMirror, TOUR, TOUR_ROOMS } from "../tour";
-import { Pano, project, type View } from "../pano";
+import { Pano, project, type FloorDecal, type View } from "../pano";
 import { floorDecal, gridDecal, hasFloorSizes } from "../floor";
 import type { Render } from "../types";
 import { when } from "../ui";
@@ -61,6 +61,29 @@ export function tourRenders(renders: Render[], roomId: string) {
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 /**
+ * Compare mode: the 360° render on its own canvas laid over the room as handed over, turning with it.
+ * "Fade" shows it see-through; "Split" shows the design to the right of a line you drag.
+ */
+function DesignLayer({ render, panoRef, getView, decal, style, onReady }: {
+  render: Render; panoRef: { current: Pano | null }; getView: () => View; decal: FloorDecal | null;
+  style: CSSProperties; onReady: () => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const ready = useRef(onReady);
+  ready.current = onReady;
+  useEffect(() => {
+    let p: Pano | null = null;
+    try { p = panoRef.current = new Pano(canvas.current!, getView); } catch { /* the main viewer shows the error */ }
+    return () => { p?.destroy(); if (panoRef.current === p) panoRef.current = null; };
+  }, []);
+  useEffect(() => {
+    panoRef.current?.show(render.faces!.map(imgUrl), render.fov || FACE_FOV, needsMirror(render)).then((ok) => ok && ready.current()).catch(() => ready.current());
+  }, [render.id]);
+  useEffect(() => { panoRef.current?.setDecal(decal); }, [decal]);
+  return <canvas ref={canvas} className="tour-canvas tour-layer" style={style} aria-hidden />;
+}
+
+/**
  * Full-screen 360° walk-through. Shows each room's newest 360° render when there is one ("Our
  * design"), or HDB's photos of the room as handed over. Arrows on the floor walk to the next room.
  */
@@ -68,6 +91,12 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
   const { rooms, renders } = useApp();
   const [roomId, setRoomId] = useState(TOUR[startRoom] ? startRoom : TOUR_ROOMS[0]);
   const [design, setDesign] = useState(true);
+  const [compare, setCompare] = useState(false);
+  const [cmpMode, setCmpMode] = useState<"fade" | "split">(() => (localStorage.getItem("reno.tourCompare") === "split" ? "split" : "fade"));
+  useEffect(() => { localStorage.setItem("reno.tourCompare", cmpMode); }, [cmpMode]);
+  const [mix, setMix] = useState(0.5);
+  const [layerLoading, setLayerLoading] = useState(false);
+  const layer = useRef<Pano | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>(() => (startRender ? { [startRoom]: startRender } : {}));
   const [loading, setLoading] = useState(true);
   const [showPlan, setShowPlan] = useState(() => localStorage.getItem("reno.tourPlan") !== "off");
@@ -87,12 +116,14 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
   const done = all.filter((r) => r.status === "done" && r.faces?.length === 6);
   const pending = all.find((r) => r.status === "pending");
   const chosen = done.find((r) => r.id === picked[roomId]) || done[0];
-  const showing = design && chosen ? chosen : null;
+  // Comparing: the room as handed over underneath, the design laid over it (DesignLayer).
+  const comparing = compare && !!chosen;
+  const showing = !comparing && design && chosen ? chosen : null;
   const urls = showing ? showing.faces!.map(imgUrl) : baseFaces(roomId);
   const mirror = !!showing && needsMirror(showing);
   const key = urls.join("|") + (mirror ? "|m" : "");
 
-  const redraw = () => { pano.current?.draw(); setTick((t) => t + 1); };
+  const redraw = () => { pano.current?.draw(); layer.current?.draw(); setTick((t) => t + 1); };
 
   useEffect(() => {
     try {
@@ -107,10 +138,12 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
   }, []);
 
   // Length and breadth drawn on the floor.
-  useEffect(() => {
+  const decal = useMemo(() => {
     const debug = localStorage.getItem("reno.floorDebug"); // calibration only: an angle in degrees
-    pano.current?.setDecal(debug ? gridDecal(Number(debug)) : showDims ? floorDecal(roomId, view.current.yaw) : null);
+    return debug ? gridDecal(Number(debug)) : showDims ? floorDecal(roomId, view.current.yaw) : null;
   }, [roomId, showDims]);
+  useEffect(() => { pano.current?.setDecal(decal); }, [decal]);
+  useEffect(() => { if (comparing) setLayerLoading(true); }, [comparing, chosen?.id]);
 
   useEffect(() => {
     if (!pano.current) return;
@@ -178,12 +211,38 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
     redraw();
   };
 
+  // Drag the split line.
+  const dragSplit = (e: ReactPointerEvent) => {
+    const el = e.currentTarget as Element;
+    if (e.type === "pointerdown") el.setPointerCapture(e.pointerId);
+    else if (!el.hasPointerCapture(e.pointerId)) return;
+    setMix(clamp(e.clientX / window.innerWidth, 0, 1));
+  };
+
   const el = canvas.current;
   const aspect = el ? el.clientWidth / Math.max(1, el.clientHeight) : 1;
 
   return (
     <div className="tour" role="dialog" aria-modal="true" aria-label={`360° tour: ${name(roomId)}`}>
       <canvas ref={canvas} className="tour-canvas" />
+      {comparing && (
+        <DesignLayer
+          key={chosen.id}
+          render={chosen}
+          panoRef={layer}
+          getView={() => view.current}
+          decal={decal}
+          onReady={() => { setLayerLoading(false); redraw(); }}
+          style={cmpMode === "fade" ? { opacity: mix } : { clipPath: `inset(0 0 0 ${mix * 100}%)` }}
+        />
+      )}
+      {comparing && cmpMode === "split" && (
+        <div className="tour-split" style={{ left: `${mix * 100}%` }} onPointerDown={dragSplit} onPointerMove={dragSplit}
+          role="slider" aria-label="Split between as handed over and our design" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(mix * 100)}
+          tabIndex={0} onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.stopPropagation(); setMix(clamp(mix + (e.key === "ArrowLeft" ? -0.05 : 0.05), 0, 1)); } }}>
+          <span className="tour-split-knob" aria-hidden>‹ ›</span>
+        </div>
+      )}
 
       {!loading && TOUR[roomId].links.map((l) => {
         const at = project(view.current, aspect, l.yaw, l.pitch);
@@ -202,12 +261,13 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
         </select>
         {done.length > 0 && (
           <div className="seg" role="group" aria-label="What to show">
-            <button className={showing ? "" : "on"} onClick={() => setDesign(false)}>As handed over</button>
-            <button className={showing ? "on" : ""} onClick={() => setDesign(true)}>Our design</button>
+            <button className={!comparing && !showing ? "on" : ""} onClick={() => { setCompare(false); setDesign(false); }}>As handed over</button>
+            <button className={showing ? "on" : ""} onClick={() => { setCompare(false); setDesign(true); }}>Our design</button>
+            <button className={comparing ? "on" : ""} onClick={() => setCompare(true)}>Compare</button>
           </div>
         )}
-        {showing && done.length > 1 && (
-          <select value={showing.id} onChange={(e) => setPicked({ ...picked, [roomId]: e.target.value })} aria-label="Version">
+        {(showing || comparing) && done.length > 1 && (
+          <select value={chosen!.id} onChange={(e) => setPicked({ ...picked, [roomId]: e.target.value })} aria-label="Version">
             {done.map((r, i) => <option key={r.id} value={r.id}>{i === 0 ? "Latest" : "Earlier"} · {when(r.createdAt)}{r.note ? ` · ${r.note.slice(0, 30)}` : ""}</option>)}
           </select>
         )}
@@ -216,10 +276,27 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
         {hasFloorSizes(roomId) && <button className={`tour-plan-btn${showDims ? " on" : ""}`} onClick={() => setShowDims(!showDims)} aria-pressed={showDims}>📏 Sizes</button>}
         <button className={`tour-plan-btn${showPlan ? " on" : ""}`} onClick={() => setShowPlan(!showPlan)} aria-pressed={showPlan}>📐 Plan</button>
         <button className="icon tour-close" onClick={onClose} aria-label="Close tour">✕</button>
+        {comparing && (
+          <div className="tour-compare">
+            <div className="seg" role="group" aria-label="How to compare">
+              <button className={cmpMode === "fade" ? "on" : ""} onClick={() => setCmpMode("fade")}>Fade</button>
+              <button className={cmpMode === "split" ? "on" : ""} onClick={() => setCmpMode("split")}>Split</button>
+            </div>
+            {cmpMode === "fade" ? (
+              <label className="tour-mix">
+                <span>Handed over</span>
+                <input type="range" min={0} max={100} value={Math.round(mix * 100)} onChange={(e) => setMix(Number(e.target.value) / 100)} aria-label="How much of our design to show" />
+                <span>Our design</span>
+              </label>
+            ) : <span className="tour-mix">Drag the line · left handed over, right our design</span>}
+            {layerLoading && <span className="spinner" />}
+          </div>
+        )}
       </header>
 
       <footer className="tour-foot">
         {pending ? <span><span className="spinner" /> Rendering a new 360° design… {pending.progress || 0} of 6 views done</span>
+          : comparing ? <span>Comparing our design ({when(chosen!.createdAt)}) with the room as handed over</span>
           : showing ? <span>Our design · {when(showing.createdAt)}{showing.by ? ` · ${showing.by}` : ""}</span>
           : <span>As handed over (HDB show flat)</span>}
         <span className="muted">Drag to look around · tap the arrows to walk</span>
