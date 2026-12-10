@@ -5,7 +5,8 @@ export type Home = {
   budget?: number; floorPlanImageId?: string;
   facts?: { k: string; v: string }[];
   links?: { label: string; url: string }[];
-  docs?: { imageId: string; title: string }[];
+  /** Plans and documents: an image, or a PDF (`pdf`) with a JPEG of its first page (`previewId`). */
+  docs?: { imageId: string; title: string; pdf?: boolean; previewId?: string }[];
 };
 
 export type Room = { id: string; name: string; order: number };

@@ -1,7 +1,7 @@
 import * as auth from "./lib/auth.mts";
 import * as db from "./lib/store.mts";
 import { buildPrompt, buildTourPrompt, hasTourPhotos, startRender } from "./lib/render.mts";
-import { addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES } from "./lib/inbox.mts";
+import { addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_PDF_BYTES } from "./lib/inbox.mts";
 import { generateJson, hasGemini, imageModel, type Part } from "./lib/gemini.mts";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -85,9 +85,11 @@ export default async (req: Request) => {
     if (parts[0] === "img") {
       if (req.method === "POST") {
         const type = (req.headers.get("content-type") || "").split(";")[0];
-        if (!IMAGE_TYPES.includes(type)) return fail(415, "Only JPEG, PNG, WebP or GIF images");
+        const pdf = type === "application/pdf";
+        if (!IMAGE_TYPES.includes(type) && !pdf) return fail(415, "Only JPEG, PNG, WebP or GIF images, or PDFs");
         const bytes = await req.arrayBuffer();
-        if (!bytes.byteLength || bytes.byteLength > MAX_IMAGE_BYTES) return fail(413, "Image is empty or too large");
+        if (pdf && new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") return fail(415, "That file isn't a PDF");
+        if (!bytes.byteLength || bytes.byteLength > (pdf ? MAX_PDF_BYTES : MAX_IMAGE_BYTES)) return fail(413, pdf ? "PDF is empty or over 30 MB" : "Image is empty or too large");
         const wanted = url.searchParams.get("id");
         const id = db.validId(wanted) ? wanted : db.newId();
         await db.putImage(id, bytes, type);
@@ -98,7 +100,10 @@ export default async (req: Request) => {
           const img = await db.getImage(parts[1]);
           if (!img) return fail(404, "Not found");
           return new Response(img.bytes, {
-            headers: { "Content-Type": img.type, "Cache-Control": "private, max-age=31536000, immutable" },
+            headers: {
+              "Content-Type": img.type, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
+              ...(img.type === "application/pdf" ? { "Content-Disposition": "inline" } : {}),
+            },
           });
         }
         if (req.method === "DELETE") {

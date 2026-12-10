@@ -2,6 +2,8 @@ import * as db from "./store.mts";
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 export const MAX_IMAGE_BYTES = 5.5 * 1024 * 1024;
+/** Plans and documents can also be PDFs. */
+export const MAX_PDF_BYTES = 30 * 1024 * 1024;
 
 
 const platformOf = (host: string) =>

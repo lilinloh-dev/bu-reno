@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { imgUrl, useApp } from "../store";
 import { arrivalYaw, baseFaces, FACE_FOV, needsMirror, TOUR, TOUR_ROOMS } from "../tour";
 import { Pano, project, type View } from "../pano";
+import { floorDecal, gridDecal, hasFloorSizes } from "../floor";
 import type { Render } from "../types";
 import { when } from "../ui";
-import { area, m, metres, PLAN_OTHER, PLAN_ROOMS, PLAN_SIZE, PLAN_SOURCE } from "../plan";
+import { area, m, metres, PLAN_OTHER, PLAN_ROOMS, PLAN_SIZE } from "../plan";
 
 const PAD = 500;
 const centre = (poly: [number, number][]) => [poly.reduce((n, p) => n + p[0], 0) / poly.length, poly.reduce((n, p) => n + p[1], 0) / poly.length];
@@ -48,8 +49,6 @@ function PlanPanel({ roomId, onGo, onClose }: { roomId: string; onGo: (id: strin
           <text x={PLAN_SIZE.w + 330} y={PLAN_SIZE.h / 2} transform={`rotate(90 ${PLAN_SIZE.w + 330} ${PLAN_SIZE.h / 2})`}>9.60 m</text>
         </g>
       </svg>
-      {here?.note && <p className="tour-plan-note">{here.note}</p>}
-      <p className="tour-plan-note">Wall centre-line sizes from the {PLAN_SOURCE}; inside a room is about 100 mm less. ≈ = scaled off the drawing. Check on site before ordering anything.</p>
     </aside>
   );
 }
@@ -73,6 +72,8 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
   const [loading, setLoading] = useState(true);
   const [showPlan, setShowPlan] = useState(() => localStorage.getItem("reno.tourPlan") !== "off");
   useEffect(() => { localStorage.setItem("reno.tourPlan", showPlan ? "on" : "off"); }, [showPlan]);
+  const [showDims, setShowDims] = useState(() => localStorage.getItem("reno.tourDims") !== "off");
+  useEffect(() => { localStorage.setItem("reno.tourDims", showDims ? "on" : "off"); }, [showDims]);
   const [error, setError] = useState("");
   const [, setTick] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -104,6 +105,12 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("resize", onResize); document.body.style.overflow = ""; pano.current?.destroy(); };
   }, []);
+
+  // Length and breadth drawn on the floor.
+  useEffect(() => {
+    const debug = localStorage.getItem("reno.floorDebug"); // calibration only: an angle in degrees
+    pano.current?.setDecal(debug ? gridDecal(Number(debug)) : showDims ? floorDecal(roomId, view.current.yaw) : null);
+  }, [roomId, showDims]);
 
   useEffect(() => {
     if (!pano.current) return;
@@ -206,6 +213,7 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
         )}
         {PLAN_ROOMS[roomId] && <span className="tour-size">{PLAN_ROOMS[roomId].approx ? "≈ " : ""}{metres(PLAN_ROOMS[roomId].w, PLAN_ROOMS[roomId].d)}</span>}
         <span className="grow" />
+        {hasFloorSizes(roomId) && <button className={`tour-plan-btn${showDims ? " on" : ""}`} onClick={() => setShowDims(!showDims)} aria-pressed={showDims}>📏 Sizes</button>}
         <button className={`tour-plan-btn${showPlan ? " on" : ""}`} onClick={() => setShowPlan(!showPlan)} aria-pressed={showPlan}>📐 Plan</button>
         <button className="icon tour-close" onClick={onClose} aria-label="Close tour">✕</button>
       </header>

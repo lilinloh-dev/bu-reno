@@ -38,8 +38,8 @@ export const PLAN_ROOMS: Record<string, PlanRoom> = {
   r_master_bedroom: {
     label: "Master bedroom",
     poly: [[11565, 0], [14815, 0], [14815, 4795], [10900, 4795], [10900, 3645], [11565, 3645]],
-    w: 3250, d: 3995,
-    note: "Main sleeping area 3250 × 3995, plus the strip in front of the master bathroom (2340 + 1325 wide).",
+    w: 3250, d: 4795,
+    note: "3250 wide; 4795 deep from the window to the master bath door (the sleeping area alone is 3995).",
   },
   r_master_bathroom: { label: "Master bath", poly: rect(10900, 4795, 13240, 6895), w: 2340, d: 2100, approx: true, note: "Width 2340 from the plan; depth scaled." },
   r_common_bathroom: { label: "Common bath", poly: rect(8600, 4795, 10900, 6895), w: 2300, d: 2100, approx: true, note: "Width 2300 from the plan; depth scaled." },

@@ -94,8 +94,9 @@ export async function shrinkImage(file: Blob, max = 1800): Promise<Blob> {
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Could not read that image"))), "image/jpeg", 0.85));
 }
 
+/** Uploads a photo (shrunk first) or a PDF (as is). */
 export async function uploadImage(file: Blob, id?: string): Promise<string> {
-  const blob = await shrinkImage(file);
+  const blob = file.type === "application/pdf" ? file : await shrinkImage(file);
   const r = await api<{ id: string }>(`/api/img${id ? `?id=${id}` : ""}`, { method: "POST", body: blob, headers: { "Content-Type": blob.type } });
   return r.id;
 }
