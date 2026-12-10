@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { pdfPreview } from "../pdf";
 import { api, imgUrl, load, money, remove, reportError, save, saveHome, uid, unsortedInbox, uploadImage, useApp } from "../store";
 import { COLLECTION_NAMES, type Contact, type Home as HomeT } from "../types";
 import { confirmDelete, Field, Lightbox, Modal } from "../ui";
@@ -93,7 +94,7 @@ function Backup() {
       app.inbox.forEach((i) => i.images.forEach((x) => ids.add(x)));
       app.renders.forEach((r) => r.imageId && ids.add(r.imageId));
       app.designers.forEach((d) => (d.quoteImages || []).forEach((x) => ids.add(x)));
-      (app.home.docs || []).forEach((d) => ids.add(d.imageId));
+      (app.home.docs || []).forEach((d) => { ids.add(d.imageId); if (d.previewId) ids.add(d.previewId); });
       const images: Record<string, { type: string; data: string }> = {};
       let n = 0;
       for (const id of ids) {
@@ -174,6 +175,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const docs = home.docs || [];
+  const pictures = docs.filter((d) => !d.pdf);
   const committed = expenses.reduce((s, e) => s + e.amount, 0);
   const open = todos.filter((t) => !t.done).length;
 
@@ -181,8 +183,17 @@ export default function Home({ go }: { go: (tab: string) => void }) {
     if (!files?.length) return;
     setBusy(true);
     try {
-      const added = [];
-      for (const f of Array.from(files)) added.push({ imageId: await uploadImage(f, undefined), title: f.name.replace(/\.[^.]+$/, "") });
+      const added: NonNullable<typeof home.docs> = [];
+      for (const f of Array.from(files)) {
+        const title = f.name.replace(/\.[^.]+$/, "");
+        if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+          const pdf = new Blob([f], { type: "application/pdf" });
+          const preview = await pdfPreview(pdf).catch(() => null);
+          added.push({ imageId: await uploadImage(pdf), title, pdf: true, previewId: preview ? await uploadImage(preview) : undefined });
+        } else {
+          added.push({ imageId: await uploadImage(f), title });
+        }
+      }
       saveHome({ docs: [...docs, ...added] });
     } catch (e) {
       reportError(e instanceof Error ? e.message : "Upload failed");
@@ -238,23 +249,33 @@ export default function Home({ go }: { go: (tab: string) => void }) {
 
       <div className="bar">
         <h2>Plans & documents</h2><span className="grow" />
-        <button disabled={busy} onClick={() => file.current?.click()}>{busy ? "Uploading…" : "+ Add image"}</button>
-        <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => addDocs(e.target.files)} />
+        <button disabled={busy} onClick={() => file.current?.click()}>{busy ? "Uploading…" : "+ Add image or PDF"}</button>
+        <input ref={file} type="file" accept="image/*,application/pdf,.pdf" multiple hidden onChange={(e) => { addDocs(e.target.files); e.target.value = ""; }} />
       </div>
-      {docs.length === 0 ? <p className="muted">Upload your floor plan, site plan and spec sheets (as images or screenshots).</p> : (
+      {docs.length === 0 ? <p className="muted">Upload your floor plan, site plan and spec sheets, as images or PDFs.</p> : (
         <div className="docs">
-          {docs.map((d, i) => (
-            <figure key={d.imageId} className={home.floorPlanImageId === d.imageId ? "plan" : ""}>
-              <img src={imgUrl(d.imageId)} alt={d.title} loading="lazy" onClick={() => setDoc(i)} />
+          {docs.map((d) => {
+            // A PDF feeds renders through the image of its first page.
+            const planId = d.pdf ? d.previewId : d.imageId;
+            const isPlan = !!planId && home.floorPlanImageId === planId;
+            return (
+            <figure key={d.imageId} className={isPlan ? "plan" : ""}>
+              {d.pdf ? (
+                <a className="doc-pdf" href={imgUrl(d.imageId)} target="_blank" rel="noreferrer" title="Open PDF">
+                  {d.previewId ? <img src={imgUrl(d.previewId)} alt={d.title} loading="lazy" /> : <span className="doc-pdf-blank">PDF</span>}
+                  <span className="doc-pdf-badge">PDF ↗</span>
+                </a>
+              ) : <img src={imgUrl(d.imageId)} alt={d.title} loading="lazy" onClick={() => setDoc(pictures.findIndex((p) => p.imageId === d.imageId))} />}
               <figcaption>
                 <input defaultValue={d.title} aria-label="Title" onBlur={(e) => e.target.value !== d.title && saveHome({ docs: docs.map((x) => (x.imageId === d.imageId ? { ...x, title: e.target.value } : x)) })} />
                 <div>
-                  <button className="link" onClick={() => saveHome({ floorPlanImageId: home.floorPlanImageId === d.imageId ? "" : d.imageId })}>{home.floorPlanImageId === d.imageId ? "★ Floor plan for renders" : "☆ Use as floor plan"}</button>
+                  {planId ? <button className="link" onClick={() => saveHome({ floorPlanImageId: isPlan ? "" : planId })}>{isPlan ? "★ Floor plan for renders" : "☆ Use as floor plan"}</button> : <span />}
                   <button className="link danger" onClick={() => confirmDelete(`"${d.title}"`) && saveHome({ docs: docs.filter((x) => x.imageId !== d.imageId) })}>Remove</button>
                 </div>
               </figcaption>
             </figure>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -271,7 +292,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
 
       {editing && <HomeForm onClose={() => setEditing(false)} />}
       {contact && <ContactForm contact={contact} onClose={() => setContact(null)} />}
-      {doc !== null && <Lightbox ids={docs.map((d) => d.imageId)} start={doc} onClose={() => setDoc(null)} />}
+      {doc !== null && doc >= 0 && <Lightbox ids={pictures.map((d) => d.imageId)} start={doc} onClose={() => setDoc(null)} />}
     </section>
   );
 }

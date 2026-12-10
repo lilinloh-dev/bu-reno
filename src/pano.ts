@@ -20,9 +20,11 @@ const FACE_AXES = [
 const FRAG = `
 precision highp float;
 varying vec2 v;
-uniform sampler2D t0, t1, t2, t3, t4, t5;
+uniform sampler2D t0, t1, t2, t3, t4, t5, dec;
 uniform vec3 fw, rt, up;
-uniform float th, asp, tf, mir;
+uniform float th, asp, tf, mir, hasDec;
+uniform vec4 drect; // floor overlay: u0, v0, u1, v1, in camera heights
+uniform vec2 drot;  // cos, sin of the room's angle
 vec4 acc = vec4(0.);
 void face(sampler2D t, vec3 ray, vec3 D, vec3 R, vec3 U) {
   float dz = dot(ray, D);
@@ -35,12 +37,31 @@ void face(sampler2D t, vec3 ray, vec3 D, vec3 R, vec3 U) {
 }
 void main() {
   vec3 ray = normalize(fw + rt * v.x * th * asp + up * v.y * th);
+  vec3 look = ray;
   ray.x *= mir;
   ${FACE_AXES.map(([d, r, u], i) => `face(t${i}, ray, ${d}, ${r}, ${u});`).join("\n  ")}
-  gl_FragColor = vec4(acc.rgb / max(acc.a, 1e-4), 1.);
+  vec3 col = acc.rgb / max(acc.a, 1e-4);
+  // Dimensions painted on the floor: where this ray meets the floor (one camera height down).
+  if (hasDec > 0.5 && look.y < -0.02) {
+    vec2 P = look.xz / -look.y;
+    float u = P.x * drot.x + P.y * drot.y, w = -P.x * drot.y + P.y * drot.x;
+    vec2 tc = vec2((u - drect.x) / (drect.z - drect.x), (drect.w - w) / (drect.w - drect.y));
+    if (tc.x > 0. && tc.x < 1. && tc.y > 0. && tc.y < 1.) {
+      vec4 d = texture2D(dec, tc);
+      col = mix(col, d.rgb, d.a);
+    }
+  }
+  gl_FragColor = vec4(col, 1.);
 }`;
 
 export type View = { yaw: number; pitch: number; fov: number };
+
+/**
+ * A picture laid on the floor (dimension lines), in camera-height units: the room's floor rectangle
+ * [u0, u1] × [v0, v1] in axes turned `theta` degrees from the camera's axes (x = right of the front photo,
+ * z = front). The canvas covers that rectangle, its top edge at v1.
+ */
+export type FloorDecal = { canvas: HTMLCanvasElement; theta: number; u: [number, number]; v: [number, number] };
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -87,6 +108,8 @@ export class Pano {
   private token = 0;
   faceFov = 110;
   mirror = false;
+  private decal: FloorDecal | null = null;
+  private decTex: WebGLTexture;
 
   constructor(private canvas: HTMLCanvasElement, private getView: () => View) {
     const gl = canvas.getContext("webgl", { antialias: false, preserveDrawingBuffer: false });
@@ -123,6 +146,27 @@ export class Pano {
       gl.uniform1i(gl.getUniformLocation(prog, `t${i}`), i);
       this.tex.push(t);
     }
+    this.decTex = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, this.decTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(gl.getUniformLocation(prog, "dec"), 6);
+  }
+
+  /** Lays a picture on the floor (or removes it with null). */
+  setDecal(decal: FloorDecal | null) {
+    this.decal = decal;
+    if (decal) {
+      const gl = this.gl;
+      gl.activeTexture(gl.TEXTURE6);
+      gl.bindTexture(gl.TEXTURE_2D, this.decTex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, decal.canvas);
+    }
+    this.draw();
   }
 
   /** Loads six photos; resolves once they're showing. A newer call wins over an older one still loading. */
@@ -177,6 +221,12 @@ export class Pano {
     gl.uniform1f(gl.getUniformLocation(prog, "asp"), w / h);
     gl.uniform1f(gl.getUniformLocation(prog, "tf"), Math.tan(rad(this.faceFov) / 2));
     gl.uniform1f(gl.getUniformLocation(prog, "mir"), this.mirror ? -1 : 1);
+    const d = this.decal;
+    gl.uniform1f(gl.getUniformLocation(prog, "hasDec"), d ? 1 : 0);
+    if (d) {
+      gl.uniform4f(gl.getUniformLocation(prog, "drect"), d.u[0], d.v[0], d.u[1], d.v[1]);
+      gl.uniform2f(gl.getUniformLocation(prog, "drot"), Math.cos(rad(d.theta)), Math.sin(rad(d.theta)));
+    }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
