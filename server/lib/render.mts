@@ -1,6 +1,6 @@
-import { getCollection, getHome, getItem, getImage, putImage, deleteImage, upsert, newId, type Item } from "./store.mts";
+import { getCollection, getHome, getItem, getImage, putImage, deleteImage, upsert, newId, validId, type Item } from "./store.mts";
 import { env } from "cloudflare:workers";
-import { generateImage, type Part } from "./gemini.mts";
+import { generateImage, hasGemini, type Part } from "./gemini.mts";
 
 type Idea = Item & { title?: string; details?: string; motivation?: string; images?: string[] };
 
@@ -70,6 +70,37 @@ export async function runRender(renderId: string) {
   } catch (e) {
     await upsert("renders", { id: renderId, status: "error", error: e instanceof Error ? e.message : String(e) });
   }
+}
+
+export class RenderError extends Error {}
+
+/**
+ * Creates a render and starts it (the app's Render buttons and the connector both use this).
+ * kind "tour" redesigns the room's six 360° photos; otherwise one image from the brief.
+ */
+export async function createRender(b: Record<string, unknown>, by: string) {
+  if (!validId(b.roomId)) throw new RenderError("Pick a room");
+  const render: Item = {
+    id: newId(),
+    roomId: b.roomId,
+    ideaIds: Array.isArray(b.ideaIds) ? b.ideaIds.filter(validId) : [],
+    note: String(b.note || "").slice(0, 1000),
+    aspect: ["16:9", "4:3", "1:1", "3:4", "9:16"].includes(String(b.aspect)) ? b.aspect : "16:9",
+    parentImageId: validId(b.parentImageId) ? b.parentImageId : undefined,
+    status: hasGemini() ? "pending" : "error",
+    error: hasGemini() ? "" : "Image generation isn't switched on yet: add GEMINI_API_KEY in Cloudflare. The brief below can be pasted into any image tool meanwhile.",
+    by,
+    createdAt: Date.now(),
+  };
+  if (b.kind === "tour") {
+    if (!(await hasTourPhotos(String(b.roomId)))) throw new RenderError("This room has no 360° photos to start from");
+    Object.assign(render, { kind: "tour", orient: "unit", aspect: "1:1", parentImageId: undefined, faces: [], progress: 0 });
+  }
+  render.prompt = render.kind === "tour" ? await buildTourPrompt(render) : b.parentPrompt ? String(b.parentPrompt).slice(0, 6000) : await buildPrompt(render);
+  const saved = await upsert("renders", render);
+  // Image generation can take a minute or more: hand it to a background workflow.
+  if (render.status === "pending") await startRender(render.id);
+  return saved;
 }
 
 /** Starts the background workflow that runs a render (see RenderWorkflow in server/index.ts). */
