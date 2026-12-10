@@ -80,7 +80,7 @@ same data as the app.
 
 What Claude can do: an overview of the whole project; find and search; add or update rooms, ideas,
 worries about each part of a room (e.g. "save this to the Master Bedroom worries under Bed"), to-dos, spending, interior designers (including dated contact-log entries) and contacts; save links to
-the inbox; update home details; delete items (it asks first). Photos are added in the app.
+the inbox; update home details; delete items (it asks first); attach photos to an idea from an inbox post or a public image link; start a render of a room (360° or a single image) and check on it. Claude can't take an image pasted into the chat, so share the picture to Reno HQ from your phone first (below): "add the laundry screenshot I just shared to the laundry wall idea and render the service yard in 360°".
 
 Removing someone from `ALLOWED_EMAILS` cuts off their Claude connection too. Changing `SESSION_SECRET`
 disconnects everyone (reconnect from Claude's connector settings).
@@ -96,6 +96,11 @@ disconnects everyone (reconnect from Claude's connector settings).
      Method **POST**, Header `Authorization` = `Bearer <your INGEST_TOKEN>`, Request Body **JSON**
      with a field `text` set to **Shortcut Input**.
   4. In TikTok / Instagram: **Share → Save to Reno**.
+- **Photos and screenshots (iPhone):** make a second Shortcut, "Save photo to Reno": **Show in Share Sheet**
+  accepting **Images**; action **Convert Image** to JPEG; action **Get Contents of URL** with URL
+  `https://bu-reno.you.workers.dev/api/inbox`, Method **POST**, Header `Authorization` = `Bearer <your INGEST_TOKEN>`,
+  Request Body **File** set to the **Converted Image**. In Photos: **Share → Save photo to Reno**. It arrives in the
+  Inbox as a "Photo" post, which you (or Claude) can make into an idea or add to one.
 - Or just paste the link into the Inbox tab.
 
 What the app can see from a link: TikTok and YouTube publish the caption and cover image for public

@@ -1,7 +1,7 @@
 import * as auth from "./lib/auth.mts";
 import * as db from "./lib/store.mts";
-import { buildPrompt, buildTourPrompt, hasTourPhotos, startRender } from "./lib/render.mts";
-import { addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_PDF_BYTES } from "./lib/inbox.mts";
+import { createRender, RenderError } from "./lib/render.mts";
+import { addPhotoToInbox, addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_PDF_BYTES } from "./lib/inbox.mts";
 import { generateJson, hasGemini, imageModel, type Part } from "./lib/gemini.mts";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -56,6 +56,14 @@ export default async (req: Request) => {
     const user = auth.getUser(req);
     if (route === "POST inbox" && parts.length === 1) {
       if (!user && !auth.hasIngestToken(req)) return fail(401, "Unauthorized");
+      // A photo shared straight from the phone (the share shortcut sends the file as the body).
+      const type = (req.headers.get("content-type") || "").split(";")[0];
+      if (type.startsWith("image/")) {
+        if (!IMAGE_TYPES.includes(type)) return fail(415, "Only JPEG, PNG, WebP or GIF images");
+        const bytes = await req.arrayBuffer();
+        if (!bytes.byteLength || bytes.byteLength > MAX_IMAGE_BYTES) return fail(413, "Image is empty or too large");
+        return json(await addPhotoToInbox(bytes, type, user?.name || "Shared", url.searchParams.get("note") || ""));
+      }
       return json(await addToInbox((await req.json()) as Record<string, string>, user?.name || "Shared"));
     }
 
@@ -114,29 +122,12 @@ export default async (req: Request) => {
     }
 
     if (route === "POST render") {
-      const b = (await req.json()) as Record<string, unknown>;
-      if (!db.validId(b.roomId)) return fail(400, "Pick a room");
-      const render: db.Item = {
-        id: db.newId(),
-        roomId: b.roomId,
-        ideaIds: Array.isArray(b.ideaIds) ? b.ideaIds.filter(db.validId) : [],
-        note: String(b.note || "").slice(0, 1000),
-        aspect: ["16:9", "4:3", "1:1", "3:4", "9:16"].includes(String(b.aspect)) ? b.aspect : "16:9",
-        parentImageId: db.validId(b.parentImageId) ? b.parentImageId : undefined,
-        status: hasGemini() ? "pending" : "error",
-        error: hasGemini() ? "" : "Image generation isn't switched on yet: add GEMINI_API_KEY in Cloudflare. The brief below can be pasted into any image tool meanwhile.",
-        by: user.name,
-        createdAt: Date.now(),
-      };
-      if (b.kind === "tour") {
-        if (!(await hasTourPhotos(b.roomId))) return fail(400, "This room has no 360° photos to start from");
-        Object.assign(render, { kind: "tour", orient: "unit", aspect: "1:1", parentImageId: undefined, faces: [], progress: 0 });
+      try {
+        return json(await createRender((await req.json()) as Record<string, unknown>, user.name));
+      } catch (e) {
+        if (e instanceof RenderError) return fail(400, e.message);
+        throw e;
       }
-      render.prompt = render.kind === "tour" ? await buildTourPrompt(render) : b.parentPrompt ? String(b.parentPrompt).slice(0, 6000) : await buildPrompt(render);
-      const saved = await db.upsert("renders", render);
-      // Image generation can take a minute or more: hand it to a background workflow.
-      if (render.status === "pending") await startRender(render.id);
-      return json(saved);
     }
 
     if (route === "POST inbox" && parts[2] === "analyze" && db.validId(parts[1])) {

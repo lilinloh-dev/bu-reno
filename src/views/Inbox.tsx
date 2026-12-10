@@ -4,7 +4,7 @@ import type { Idea, InboxItem } from "../types";
 import { confirmDelete, Empty, Images, when } from "../ui";
 import { IdeaForm } from "./Rooms";
 
-const PLATFORM: Record<string, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", xiaohongshu: "Xiaohongshu", web: "Link" };
+const PLATFORM: Record<string, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", xiaohongshu: "Xiaohongshu", web: "Link", photo: "Photo" };
 
 export async function addLink(body: { url?: string; text?: string; title?: string; note?: string }) {
   await api("/api/inbox", { method: "POST", body: JSON.stringify(body) });
@@ -33,7 +33,7 @@ function Item({ item }: { item: InboxItem }) {
     if (!room) return reportError("Add a room first");
     setDraft({
       id: uid(), roomId: room.id, title: s?.title || "", details: s?.details || item.title || "", motivation: s?.motivation || item.note || "",
-      worries: s?.worries || "", pending: s?.pending || "", status: "considering", images: item.images, sourceUrl: item.url, createdAt: Date.now(),
+      worries: s?.worries || "", pending: s?.pending || "", status: "considering", images: item.images, sourceUrl: item.url || undefined, createdAt: Date.now(),
     });
   };
 
@@ -46,7 +46,7 @@ function Item({ item }: { item: InboxItem }) {
         {item.status === "converted" && <span className="pill decided">Idea made</span>}
       </div>
       {item.title && <p className="pre clamp">{item.title}</p>}
-      <a href={item.url} target="_blank" rel="noreferrer" className="inbox-link">{item.url}</a>
+      {item.url && <a href={item.url} target="_blank" rel="noreferrer" className="inbox-link">{item.url}</a>}
       <textarea rows={2} defaultValue={item.note || ""} placeholder="What do you like about it? (helps the idea suggestion)" onBlur={(e) => e.target.value !== (item.note || "") && save("inbox", { ...item, note: e.target.value })} />
       <Images ids={item.images} onChange={(images) => save("inbox", { ...item, images })} />
       <small className="muted">Add screenshots of the key moments: that's what the idea suggestion and renders can actually see.</small>

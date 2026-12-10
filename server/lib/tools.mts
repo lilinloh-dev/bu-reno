@@ -1,5 +1,6 @@
 import * as db from "./store.mts";
-import { addToInbox } from "./inbox.mts";
+import { addToInbox, storeRemoteImage } from "./inbox.mts";
+import { createRender, RenderError } from "./render.mts";
 
 /** The Claude connector's tools: the same data and rules as the web app. */
 
@@ -369,6 +370,86 @@ export const TOOLS: Tool[] = [
       } catch (e) {
         throw new UserError(e instanceof Error ? e.message : "Couldn't save that link");
       }
+    },
+  },
+  {
+    name: "add_idea_photo",
+    title: "Add a photo to an idea",
+    description: "Attach a photo to an idea, so renders can copy its look. Take the photos of an inbox post (inboxPost: its id from find with collection inbox; photos shared from the phone arrive there as \"photo\" posts), or download one from a public image link (imageUrl). Photos sent in this chat can't be passed here: ask the person to share the picture to Reno HQ from their phone first, then use its inbox post.",
+    inputSchema: obj({
+      idea: str("Id of the idea (from find)"),
+      inboxPost: str("Id of an inbox post whose photos to add"),
+      imageUrl: str("Link to a public JPEG, PNG, WebP or GIF image"),
+    }, ["idea"]),
+    async run(a) {
+      need(db.validId(a.idea), "Give the idea's id (from find)");
+      const idea = await db.getItem("ideas", a.idea as string);
+      need(idea, "No idea with that id. Use find with collection ideas.");
+      need(a.inboxPost || a.imageUrl, "Give inboxPost or imageUrl");
+      const add: string[] = [];
+      let post: db.Item | null = null;
+      if (a.inboxPost) {
+        need(db.validId(a.inboxPost), "That inbox id doesn't look right");
+        post = await db.getItem("inbox", a.inboxPost as string);
+        need(post, "No inbox post with that id. Use find with collection inbox.");
+        const imgs = (post!.images as string[] | undefined) || [];
+        need(imgs.length, "That inbox post has no photos");
+        add.push(...imgs);
+      }
+      if (a.imageUrl) {
+        const u = String(a.imageUrl).trim();
+        need(/^https?:\/\//i.test(u), "imageUrl must be an http(s) link");
+        const id = await storeRemoteImage(u);
+        need(id, "Couldn't download an image from that link (it must be a public JPEG, PNG, WebP or GIF under 5.5 MB)");
+        add.push(id!);
+      }
+      const before = (idea!.images as string[] | undefined) || [];
+      const images = [...before, ...add.filter((id) => !before.includes(id))];
+      const saved = await db.upsert("ideas", { id: idea!.id, images });
+      if (post && post.status === "new") await db.upsert("inbox", { id: post.id, status: "converted" });
+      return { ...present("ideas", saved, await roomNames()), added: images.length - before.length };
+    },
+  },
+  {
+    name: "render_room",
+    title: "Render a room",
+    description: "Start an AI render of a room from chosen ideas (their details and photos). kind \"360\" (default where the room has 360° photos) redesigns the room in the app's 360° walk-through, six views, a few minutes; kind \"image\" makes one picture. It runs in the background: check it with render_status. Renders cost Gemini credits, so start one only when asked.",
+    inputSchema: obj({
+      room: str("Room name, as listed by get_overview"),
+      ideas: { type: "array", items: { type: "string" }, description: "Ids of the ideas to show (from find)" },
+      kind: oneOf(["360", "image"], "360 (walk-through) or image"),
+      note: str("Extra direction, e.g. put the laundry wall on the wall opposite the window"),
+    }, ["room"]),
+    async run(a, who) {
+      const roomId = await roomIdFor(a.room);
+      const ids = Array.isArray(a.ideas) ? a.ideas.map(String) : [];
+      for (const id of ids) need(db.validId(id) && (await db.getItem("ideas", id)), `No idea with id ${id}. Use find with collection ideas.`);
+      try {
+        const r = await createRender({ roomId, ideaIds: ids, note: a.note, kind: a.kind === "image" ? "flat" : "tour" }, who.name);
+        return { id: r.id, status: r.status, kind: r.kind === "tour" ? "360" : "image", error: r.error || undefined, room: (await roomNames()).get(roomId!) };
+      } catch (e) {
+        if (e instanceof RenderError) throw new UserError(`${e.message}${a.kind === "image" ? "" : ". Try kind \"image\"."}`);
+        throw e;
+      }
+    },
+  },
+  {
+    name: "render_status",
+    title: "Check renders",
+    description: "The latest renders of a room (or of the whole home): pending (with how many of the six 360° views are done), done or error, with the ideas used. Finished renders are seen in the app: Rooms tab, or Walk through in 360° → Our design / Compare.",
+    inputSchema: obj({ room: str("Only this room (optional)"), limit: { type: "integer", minimum: 1, maximum: 20, description: "Most renders to return (default 5)" } }),
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      const rid = a.room ? await roomIdFor(a.room) : undefined;
+      const [renders, ideas, rooms] = await Promise.all([db.getCollection("renders"), db.getCollection("ideas"), roomNames()]);
+      const title = new Map(ideas.map((i) => [i.id, String(i.title)]));
+      return renders.filter((r) => !rid || r.roomId === rid).sort((x, y) => Number(y.createdAt) - Number(x.createdAt)).slice(0, Math.min(Number(a.limit) || 5, 20)).map((r) => ({
+        id: r.id, room: rooms.get(String(r.roomId)), kind: r.kind === "tour" ? "360" : "image", status: r.status,
+        ...(r.kind === "tour" && r.status === "pending" ? { viewsDone: `${Number(r.progress) || 0} of 6` } : {}),
+        ...(r.error ? { error: r.error } : {}),
+        ideas: ((r.ideaIds as string[]) || []).map((id) => title.get(id) || "(deleted idea)"),
+        note: r.note || undefined, by: r.by, createdAt: new Date(Number(r.createdAt)).toISOString().slice(0, 16).replace("T", " ") + " UTC",
+      }));
     },
   },
   {
