@@ -125,7 +125,7 @@ export default async (req: Request) => {
       };
       if (b.kind === "tour") {
         if (!(await hasTourPhotos(b.roomId))) return fail(400, "This room has no 360° photos to start from");
-        Object.assign(render, { kind: "tour", aspect: "1:1", parentImageId: undefined, faces: [], progress: 0 });
+        Object.assign(render, { kind: "tour", orient: "unit", aspect: "1:1", parentImageId: undefined, faces: [], progress: 0 });
       }
       render.prompt = render.kind === "tour" ? await buildTourPrompt(render) : b.parentPrompt ? String(b.parentPrompt).slice(0, 6000) : await buildPrompt(render);
       const saved = await db.upsert("renders", render);

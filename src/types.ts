@@ -27,6 +27,8 @@ export type Render = {
   status: "pending" | "done" | "error"; imageId?: string; error?: string; parentImageId?: string; by?: string; createdAt: number;
   /** "tour": a 360° render, stored as six photos (see src/tour.ts) in `faces`, `progress` of 6 done so far. */
   kind?: "tour"; faces?: string[]; fov?: number; progress?: number;
+  /** "unit": made from the tour photos mirrored to match our unit's floor plan. Older 360° renders are mirrored when shown. */
+  orient?: "unit";
 };
 export type Suggestion = { room?: string; title?: string; details?: string; motivation?: string; worries?: string; pending?: string };
 export type InboxItem = {
