@@ -315,3 +315,12 @@ li.done .todo-text > span { text-decoration: line-through; color: var(--muted); 
 .render-360 { position: relative; cursor: pointer; }
 .render-360 .badge { left: .5rem; right: auto; }
 .render-360 .render-img { aspect-ratio: 16 / 9; object-fit: cover; width: 100%; }
+
+/* Worries, grouped by part of the room */
+.worry-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; align-items: start; }
+.worry-part { padding: .8rem .9rem; }
+.worry-part .idea-head { margin-bottom: .2rem; }
+.worry-item { cursor: pointer; padding-bottom: .5rem; }
+.worry-item + .worry-item { border-top: 1px solid var(--line, #e6ded4); padding-top: .3rem; }
+.worry-item.sorted .note.worry { background: var(--bg); } .worry-item.sorted .note.worry b { color: var(--muted); }
+.worry-meta { font-size: .78rem; margin: .35rem 0 0; }
