@@ -34,7 +34,9 @@ const ID_CRITERIA: Record<string, string> = {
   rapport: "Easy to work with for months",
 };
 const WORRY_STATUS = ["open", "sorted"] as const;
-const FINDABLE = ["ideas", "worries", "todos", "expenses", "designers", "contacts", "inbox", "rooms"] as const;
+const PRODUCT_STATUS = ["considering", "decided", "ordered", "delivered", "dropped"] as const;
+const PRODUCT_KINDS = ["Furniture", "Appliance", "Lighting", "Electronics", "Soft furnishing", "Decor", "Other"] as const;
+const FINDABLE = ["ideas", "worries", "todos", "expenses", "designers", "contacts", "inbox", "rooms", "products"] as const;
 
 class UserError extends Error {}
 export const isUserError = (e: unknown): e is Error => e instanceof UserError;
@@ -78,7 +80,7 @@ function present(col: string, item: db.Item, rooms: Map<string, string>) {
   if (Array.isArray(images)) out.photos = images.length;
   if (Array.isArray(quoteImages)) out.quotePhotos = quoteImages.length;
   if (typeof item.roomId === "string") { out.room = rooms.get(item.roomId) || "(deleted room)"; delete out.roomId; }
-  if (col === "expenses" && !item.roomId) out.room = "Whole home";
+  if ((col === "expenses" || col === "products") && !item.roomId) out.room = "Whole home";
   if (typeof item.createdAt === "number") out.createdAt = new Date(item.createdAt).toISOString().slice(0, 10);
   return out;
 }
@@ -150,13 +152,29 @@ const designerFields = {
   log: obj({ date: date("When (defaults to today)"), kind: oneOf(LOG_KINDS, "Type of contact"), note: str("What was discussed, promised or sent") }, ["note"]),
 };
 
+const productFields = {
+  name: str("What it is, e.g. Fridge, 3-seater sofa"),
+  kind: oneOf(PRODUCT_KINDS, "Type (default Furniture)"),
+  room: str('Room name, or "Whole home" (default)'),
+  status: oneOf(PRODUCT_STATUS, "considering, decided (default for a new item), ordered, delivered, dropped"),
+  necessity: oneOf(["need", "nice"], "need (a necessity) or nice (optional)"),
+  brand: str("Brand"), model: str("Model name or number"),
+  supplier: str("Shop or supplier, e.g. Courts, Gain City, IKEA"), link: str("Product page link"),
+  priceLow: num("Lowest price seen, S$ each"), priceHigh: num("Highest price seen, S$ each"), price: num("Actual price we pay, S$ each"),
+  qty: { type: "integer", minimum: 1, description: "How many (default 1)" },
+  specs: str("Specs and features, one per line. Send the full list; it replaces what's there"),
+  size: str("Dimensions, e.g. 220 × 95 × 85 cm"), colour: str("Colour / finish"), warranty: str("Warranty"),
+  deliveryOn: date("Delivery date"), dislikes: str("What we don't like about it"), notes: str("Notes"),
+  imageUrl: str("Optional: link to a public JPEG, PNG, WebP or GIF photo of it, to add to its photos"),
+};
+
 const withId = (fields: Schema, what: string) => ({ id: str(`Id of the ${what} to update. Leave out to add a new one.`), ...fields });
 
 export const TOOLS: Tool[] = [
   {
     name: "get_overview",
     title: "Renovation overview",
-    description: "Start here. Home details, budget and spending totals, rooms with idea counts, open and overdue to-dos, interior designers (IDs) with follow-ups due, unsorted inbox count and today's date in Singapore.",
+    description: "Start here. Home details, budget and spending totals, rooms with idea counts, open and overdue to-dos, interior designers (IDs) with follow-ups due, the furniture & appliance buy list, unsorted inbox count and today's date in Singapore.",
     inputSchema: obj({}),
     annotations: { readOnlyHint: true },
     async run() {
@@ -191,6 +209,15 @@ export const TOOLS: Tool[] = [
           followUpsDue: active.filter((d) => d.followUp && String(d.followUp) <= t).map((d) => ({ id: d.id, firm: d.firm, followUp: d.followUp, nextStep: d.nextStep })),
           quotes: s.designers.filter((d) => d.quote && d.status !== "dropped").map((d) => ({ id: d.id, firm: d.firm, quote: d.quote })).sort((a, b) => Number(a.quote) - Number(b.quote)),
         },
+        buyList: (() => {
+          const cost = (p: db.Item) => (Number(p.price ?? p.priceHigh ?? p.priceLow) || 0) * Math.max(1, Number(p.qty) || 1);
+          const chosen = s.products.filter((p) => ["decided", "ordered", "delivered"].includes(String(p.status)));
+          return {
+            byStatus: Object.fromEntries(PRODUCT_STATUS.map((st) => [st, s.products.filter((p) => p.status === st).length])),
+            decidedTotal: chosen.reduce((n, p) => n + cost(p), 0),
+            necessitiesToDecide: s.products.filter((p) => p.status === "considering" && p.necessity === "need").map((p) => p.name),
+          };
+        })(),
         inbox: { unsorted: s.inbox.filter((i) => i.status === "new" && !usedUrls.has(i.url)).length },
         contacts: s.contacts.length,
       };
@@ -199,12 +226,12 @@ export const TOOLS: Tool[] = [
   {
     name: "find",
     title: "Find items",
-    description: "List or search ideas, worries (per part of a room), to-dos, spending (expenses), interior designers (designers), contacts, inbox posts or rooms. Returns ids to use with the save_* and delete tools.",
+    description: "List or search ideas, worries (per part of a room), to-dos, spending (expenses), interior designers (designers), contacts, inbox posts, rooms or the furniture & appliance buy list (products). Returns ids to use with the save_* and delete tools.",
     inputSchema: obj({
       collection: oneOf(FINDABLE, "What to look in"),
       query: str("Words to match anywhere in the item (optional)"),
-      room: str("Only this room (ideas, worries and expenses)"),
-      status: str("Only this status. ideas: considering/decided/rejected. worries: open/sorted. todos: open/done. expenses: paid/unpaid. designers: contacted/meeting/quoted/shortlisted/engaged/dropped. inbox: new/converted/archived"),
+      room: str("Only this room (ideas, worries, expenses and products)"),
+      status: str("Only this status. ideas: considering/decided/rejected. worries: open/sorted. todos: open/done. expenses: paid/unpaid. designers: contacted/meeting/quoted/shortlisted/engaged/dropped. inbox: new/converted/archived. products: considering/decided/ordered/delivered/dropped"),
       limit: { type: "integer", minimum: 1, maximum: 200, description: "Most items to return (default 50)" },
     }, ["collection"]),
     annotations: { readOnlyHint: true },
@@ -213,7 +240,7 @@ export const TOOLS: Tool[] = [
       need((FINDABLE as readonly string[]).includes(col), `collection must be one of ${FINDABLE.join(", ")}`);
       let items = await db.getCollection(col);
       const rooms = await roomNames();
-      if (a.room) { const rid = await roomIdFor(a.room, col === "expenses"); items = items.filter((i) => (i.roomId || undefined) === rid); }
+      if (a.room) { const rid = await roomIdFor(a.room, col === "expenses" || col === "products"); items = items.filter((i) => (i.roomId || undefined) === rid); }
       const st = String(a.status || "").toLowerCase();
       if (st) items = items.filter((i) =>
         col === "todos" ? (st === "done") === !!i.done
@@ -349,6 +376,32 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "save_product",
+    title: "Add or update furniture or an appliance",
+    description: "Add an item to the buy list (furniture, appliances, lighting… we're buying), or update one (with its id from find, collection products): brand, model, specs, supplier, price range seen, actual price, status, room. Only the fields you send change. Before adding, use find with collection products to avoid duplicates.",
+    inputSchema: obj(withId(productFields, "item")),
+    async run(a, who) {
+      const f = pick(a, ["name", "kind", "status", "necessity", "brand", "model", "supplier", "link", "priceLow", "priceHigh", "price", "qty", "specs", "size", "colour", "warranty", "deliveryOn", "dislikes", "notes"]);
+      if (a.room !== undefined) f.roomId = (await roomIdFor(a.room, true)) || "";
+      let photo: string | undefined;
+      if (a.imageUrl) {
+        const u = String(a.imageUrl).trim();
+        need(/^https?:\/\//i.test(u), "imageUrl must be an http(s) link");
+        photo = (await storeRemoteImage(u)) || undefined;
+        need(photo, "Couldn't download an image from that link (it must be a public JPEG, PNG, WebP or GIF under 5.5 MB)");
+      }
+      if (photo && a.id && db.validId(a.id)) {
+        const prior = ((await db.getItem("products", a.id as string))?.images as string[] | undefined) || [];
+        f.images = [...prior, photo];
+      }
+      const saved = await upsert("products", a.id, f, () => {
+        need(f.name, "What is it? (name)");
+        return { kind: "Furniture", status: "decided", images: photo ? [photo] : [], by: who.name };
+      });
+      return present("products", saved, await roomNames());
+    },
+  },
+  {
     name: "save_contact",
     title: "Add or update a contact",
     description: "Add a contact (contractor, supplier, aircon…), or update one (with its id). Interior designers go in save_designer instead.",
@@ -455,7 +508,7 @@ export const TOOLS: Tool[] = [
   {
     name: "delete_item",
     title: "Delete an item",
-    description: "Permanently delete an idea, worry, to-do, expense, interior designer, contact, inbox post or room. Confirm with the person first. A room can only be deleted once it has no ideas or worries.",
+    description: "Permanently delete an idea, worry, to-do, expense, interior designer, contact, inbox post, buy-list item (products) or room. Confirm with the person first. A room can only be deleted once it has no ideas or worries.",
     inputSchema: obj({ collection: oneOf(FINDABLE, "What kind of item"), id: str("The item's id, from find") }, ["collection", "id"]),
     annotations: { destructiveHint: true },
     async run(a) {
