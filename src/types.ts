@@ -74,8 +74,21 @@ export type Designer = {
   log: DesignerLog[]; by?: string; createdAt: number;
 };
 
-export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[] };
+export type ProductStatus = "considering" | "decided" | "ordered" | "delivered" | "dropped";
+/** A piece of furniture, an appliance or anything else we're buying for the home. */
+export type Product = {
+  id: string; name: string; kind: string; roomId?: string; status: ProductStatus; necessity?: "need" | "nice";
+  brand?: string; model?: string; supplier?: string; link?: string;
+  /** Price range seen while shopping around, and the price we actually pay (each, in S$). */
+  priceLow?: number; priceHigh?: number; price?: number; qty?: number;
+  specs?: string; size?: string; colour?: string; warranty?: string; deliveryOn?: string;
+  dislikes?: string; notes?: string; images: string[];
+  /** The Spend record made from this item, if any. */
+  expenseId?: string; by?: string; createdAt: number;
+};
+
+export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[]; products: Product[] };
 export type CollectionName = keyof Collections;
 export type AppState = Collections & { user: User; home: Home; ai: { ready: boolean; imageModel: string } };
 
-export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries"];
+export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries", "products"];

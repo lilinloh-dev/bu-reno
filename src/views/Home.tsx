@@ -94,6 +94,7 @@ function Backup() {
       app.inbox.forEach((i) => i.images.forEach((x) => ids.add(x)));
       app.renders.forEach((r) => r.imageId && ids.add(r.imageId));
       app.designers.forEach((d) => (d.quoteImages || []).forEach((x) => ids.add(x)));
+      app.products.forEach((p) => (p.images || []).forEach((x) => ids.add(x)));
       (app.home.docs || []).forEach((d) => { ids.add(d.imageId); if (d.previewId) ids.add(d.previewId); });
       const images: Record<string, { type: string; data: string }> = {};
       let n = 0;
