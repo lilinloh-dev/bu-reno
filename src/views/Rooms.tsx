@@ -146,7 +146,7 @@ function WorriesSection({ room, onEdit }: { room: Room; onEdit: (w: Worry) => vo
   const parts = [...byPart.keys()].sort((a, b) => (a === "Whole room" ? -1 : b === "Whole room" ? 1 : a.localeCompare(b)));
   return (
     <>
-      <div className="bar tour-head">
+      <div className="bar tour-head" data-tour="worries">
         <h2 className="section">Worries</h2>
         <span className="grow" />
         {sortedCount > 0 && <button className="link" onClick={() => setShowSorted(!showSorted)}>{showSorted ? "Hide" : "Show"} {sortedCount} sorted</button>}
@@ -293,7 +293,7 @@ function TourSection({ roomId, onWalk, onRender }: { roomId: string; onWalk: () 
   if (!views.length) return null;
   return (
     <>
-      <div className="bar tour-head">
+      <div className="bar tour-head" data-tour="tour360">
         <h2 className="section">Virtual tour</h2>
         <span className="grow" />
         <button onClick={onRender}>✦ Render 360°</button>
@@ -372,12 +372,12 @@ export default function Rooms() {
         <select className="compact" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter ideas">
           <option value="all">All ideas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <button onClick={() => setRendering("flat")}>✦ Render room</button>
+        <button data-tour="render" onClick={() => setRendering("flat")}>✦ Render room</button>
         <button className="primary" onClick={() => setEditing(blankIdea(room.id))}>+ Idea</button>
       </div>
 
       {roomIdeas.length === 0 ? <Empty>No ideas here yet.</Empty> : (
-        <div className="grid">{roomIdeas.map((i) => <IdeaCard key={i.id} idea={i} onEdit={() => setEditing(i)} />)}</div>
+        <div className="grid" data-tour="ideas">{roomIdeas.map((i) => <IdeaCard key={i.id} idea={i} onEdit={() => setEditing(i)} />)}</div>
       )}
 
       <WorriesSection room={room} onEdit={setEditingWorry} />

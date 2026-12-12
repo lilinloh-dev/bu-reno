@@ -249,7 +249,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
         </div>
       </div>
 
-      <div className="bar">
+      <div className="bar" data-tour="docs">
         <h2>Plans & documents</h2><span className="grow" />
         <button disabled={busy} onClick={() => file.current?.click()}>{busy ? "Uploading…" : "+ Add image or PDF"}</button>
         <input ref={file} type="file" accept="image/*,application/pdf,.pdf" multiple hidden onChange={(e) => { addDocs(e.target.files); e.target.value = ""; }} />
@@ -290,6 +290,13 @@ export default function Home({ go }: { go: (tab: string) => void }) {
           <button onClick={logout}>Sign out</button>
         </div>
         <Backup />
+      </div>
+      <div className="card demo-card" id="live-demo">
+        <div>
+          <h3>Live demo</h3>
+          <p className="muted">A 2-minute guided tour of everything Reno HQ does, on your own data. It plays by itself; pause or step through any time.</p>
+        </div>
+        <button className="primary" onClick={() => window.dispatchEvent(new Event("reno:demo"))}>▶ Play live demo</button>
       </div>
       <FeatureLog />
 

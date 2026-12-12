@@ -20,7 +20,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 13 | 13 | 0 |
-| Frontend — UI & Interactions | 39 | 39 | 0 |
+| Frontend — UI & Interactions | 40 | 40 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **155** | **154** | **1** |
+| **Total** | **156** | **155** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -113,6 +113,8 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/views/Inbox.tsx` · Added 2026-11-16
 - **Interior designer records** (`live`, user) — Firm, designer, contacts, source, channel, status, meeting, site visit, quote with quotation photos, scope, timeline, payment terms, warranty, CaseTrust / HDB licence, experience, rating, pros/cons, next step and follow-up date.
   Files: `src/views/Designers.tsx`, `src/types.ts` · Added 2026-12-04
+- **Live demo (guided tour)** (`live`, user) — Settings → Live demo plays a 25-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.
+  Files: `src/views/LiveDemo.tsx`, `src/views/Home.tsx`, `src/App.tsx`, `src/styles.css` · Added 2026-12-12
 - **Modal dialogs** (`live`, user) — Shared modal with Escape to close, click-outside to close, body scroll lock, and a bottom sheet layout on narrow screens.
   Files: `src/ui.tsx`, `src/styles.css` · Added 2026-11-16
 - **Photo lightbox** (`live`, user) — Full-screen photo viewer: click or arrow keys to step through, Escape to close, with an n / total counter.
@@ -383,6 +385,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-12 — Live demo in Settings: a guided tour of every feature, like the Portfolio demos.
 - 2026-12-12 — To-do timeline is now an interactive Gantt chart: drag to reschedule, zoom, collapsible sections, details card and Shift dates.
 - 2026-12-12 — To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start.
 - 2026-12-12 — Buy list: filter by necessity, cost, brand, supplier and more; sortable table columns.

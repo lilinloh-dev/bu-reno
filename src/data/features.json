@@ -523,6 +523,22 @@
       "addedOn": "2026-12-04"
     },
     {
+      "id": "live-demo",
+      "name": "Live demo (guided tour)",
+      "category": "Frontend — UI & Interactions",
+      "description": "Settings → Live demo plays a 25-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/LiveDemo.tsx",
+        "src/views/Home.tsx",
+        "src/App.tsx",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-12"
+    },
+    {
       "id": "ui-modal",
       "name": "Modal dialogs",
       "category": "Frontend — UI & Interactions",
@@ -2262,6 +2278,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-12",
+      "summary": "Live demo in Settings: a guided tour of every feature, like the Portfolio demos."
+    },
     {
       "date": "2026-12-12",
       "summary": "To-do timeline is now an interactive Gantt chart: drag to reschedule, zoom, collapsible sections, details card and Shift dates."

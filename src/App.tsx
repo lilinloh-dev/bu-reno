@@ -3,6 +3,7 @@ import { api, load, setErrorHandler, unsortedInbox, useApp } from "./store";
 import Home from "./views/Home";
 import Rooms from "./views/Rooms";
 import Todos from "./views/Todos";
+import LiveDemo from "./views/LiveDemo";
 import Spend from "./views/Spend";
 import Inbox, { addLink } from "./views/Inbox";
 import Designers from "./views/Designers";
@@ -110,6 +111,7 @@ function Shell() {
         {tab === "spend" && <Spend />}
         {tab === "inbox" && <Inbox />}
       </main>
+      <LiveDemo tab={tab} go={go} />
     </div>
   );
 }

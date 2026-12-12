@@ -157,7 +157,7 @@ code { background: var(--accent-soft); padding: 0 .3em; border-radius: 4px; font
 .todo-more.on { background: var(--accent); color: var(--accent-ink); }
 .todo-open { margin: .4rem 0 .2rem; padding: .55rem .75rem; background: var(--bg); border-radius: 10px; font-size: .9rem; }
 .todo-details p { margin: 0 0 .35rem; }
-.todo-details ul { margin: 0 0 .35rem; padding-left: 1.1rem; }
+.todo-details ul, .todo-group .todo-details ul { margin: 0 0 .35rem; padding-left: 1.1rem; list-style: disc; }
 .todo-group .todo-details li { display: list-item; border: 0; padding: .1rem 0; }
 .todo-open small { display: flex; gap: .8rem; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: .8rem; }
 .todo-open small .link { margin-left: auto; font-size: .8rem; }
@@ -496,3 +496,34 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .th-sort:hover { color: var(--ink); }
 .compare th[aria-sort] .th-sort { color: var(--ink); }
 .row-open { background: none; border: 0; padding: 0; min-height: 0; text-align: left; font: inherit; color: inherit; }
+
+/* Live demo (guided tour; same player as the Portfolio demos) */
+.demo-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; background: linear-gradient(135deg, #fffdf9, #f3e6d6); }
+.demo-card h3 { margin-top: 0; }
+.demo-card p { margin: .2rem 0 0; max-width: 46ch; }
+.dt-spot { position: fixed; z-index: 1000; border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 3px var(--accent), 0 0 0 9999px rgba(30, 22, 16, .55); transition: all .35s ease; }
+.dt-spot.dt-none { box-shadow: 0 0 0 9999px rgba(30, 22, 16, .55); width: 0; height: 0; left: 50%; top: 50%; }
+.dt-card { position: fixed; z-index: 1001; width: min(340px, calc(100vw - 24px)); background: var(--surface); color: var(--ink); border-radius: 14px; box-shadow: 0 16px 48px rgba(0,0,0,.35); overflow: hidden; transition: left .35s ease, top .35s ease; }
+.dt-bar { height: 3px; background: var(--line); }
+.dt-bar i { display: block; height: 100%; width: 0; background: var(--accent); animation: dt-fill linear forwards; }
+@keyframes dt-fill { to { width: 100%; } }
+.dt-body { padding: 14px 16px 10px; }
+.dt-step { font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.dt-title { font-size: 17px; font-weight: 700; margin: 0 0 4px; }
+.dt-text { margin: 0; color: var(--muted); }
+.dt-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dt-tags span { font-size: 11px; font-weight: 650; padding: 3px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.dt-ctrl { display: flex; align-items: center; gap: 6px; padding: 8px 10px 10px 12px; border-top: 1px solid var(--line); }
+.dt-ctrl button { min-height: 32px; height: 32px; min-width: 32px; padding: 0 10px; font-size: 13px; font-weight: 650; }
+.dt-ctrl .dt-play { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.dt-ctrl .dt-speed { min-width: 40px; font-variant-numeric: tabular-nums; }
+.dt-ctrl .dt-speed[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.dt-dots { display: flex; gap: 3px; flex-wrap: wrap; max-width: 90px; }
+.dt-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
+.dt-dots i.seen { background: #d6b79d; } .dt-dots i.on { background: var(--accent); }
+.dt-ctrl .dt-x { border: 0; background: none; color: var(--muted); min-width: 28px; padding: 0; }
+@media (max-width: 760px) {
+  .dt-card { left: 12px !important; right: 12px; top: auto !important; bottom: calc(72px + env(safe-area-inset-bottom)); width: auto; }
+  .dt-dots { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .dt-spot, .dt-card { transition: none; } }
