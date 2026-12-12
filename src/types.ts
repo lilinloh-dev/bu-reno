@@ -21,7 +21,7 @@ export type Worry = {
   id: string; roomId: string; part: string; worry: string; answer?: string; status: WorryStatus;
   ideaId?: string; sourceUrl?: string; by?: string; createdAt: number;
 };
-export type Todo = { id: string; title: string; group: string; done: boolean; due?: string; assignee?: string; notes?: string; order: number; createdAt: number };
+export type Todo = { id: string; title: string; group: string; done: boolean; /** Start date (YYYY-MM-DD): with `due`, the to-do's bar on the timeline. */ start?: string; due?: string; assignee?: string; notes?: string; order: number; createdAt: number };
 export type Expense = { id: string; item: string; category: string; roomId?: string; vendor?: string; amount: number; paid: number; date?: string; paidBy?: string; notes?: string; createdAt: number };
 export type Render = {
   id: string; roomId: string; ideaIds: string[]; note?: string; prompt: string; aspect: string;

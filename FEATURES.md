@@ -20,7 +20,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 13 | 13 | 0 |
-| Frontend — UI & Interactions | 37 | 37 | 0 |
+| Frontend — UI & Interactions | 38 | 38 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **153** | **152** | **1** |
+| **Total** | **154** | **153** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -61,7 +61,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/App.tsx` · Added 2026-11-16
 - **Spending tab** (`live`, user) — Budget, committed and paid tiles, category breakdown bars (click to filter) and the list of spending records.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
-- **To-do tab** (`live`, user) — Checklist grouped into sections with a progress bar, hide-done toggle, inline add per section and new sections.
+- **To-do tab** (`live`, user) — Checklist grouped into sections with a progress bar, hide-done toggle, inline add per section and new sections, and a List / Timeline switch (remembered on the device).
   Files: `src/views/Todos.tsx` · Added 2026-11-16
 - **Unsorted inbox badge** (`live`, user) — The Inbox tab shows how many saved posts haven't been turned into an idea or archived.
   Files: `src/App.tsx`, `src/store.ts` · Added 2026-11-16
@@ -133,7 +133,9 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/views/Inbox.tsx`, `server/lib/inbox.mts` · Added 2026-11-16
 - **Spending records** (`live`, user) — Item, total cost, paid so far (with Mark fully paid), category, room, vendor, date, paid by and notes; status Not paid / Part paid / Paid.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
-- **To-dos with due dates and owners** (`live`, user) — Tick off, edit title, section, due date, who and notes; overdue dates are highlighted.
+- **To-do timeline** (`live`, user) — Gantt-style view of dated to-dos: one bar per to-do from start to due (a diamond for single-day ones), grouped by section in date order, month gridlines, a line for today, overdue bars in red, done ones faded; tap a bar to edit. Counts open to-dos with no date.
+  Files: `src/views/Todos.tsx`, `src/styles.css` · Added 2026-12-12
+- **To-dos with details, dates and owners** (`live`, user) — Short titles with a + that opens the details (steps as a bulleted list), who and when; edit title, section, start and due dates, who and details; overdue dates are highlighted.
   Files: `src/views/Todos.tsx` · Added 2026-11-16
 - **Tour mirrored to our unit** (`live`, internal) — Tour photos are mirrored to match the unit's floor plan; 360° renders made before the flip are mirrored when shown.
   Files: `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
@@ -235,7 +237,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/lib/tools.mts` · Added 2026-12-11
 - **Tool: save_room** (`live`, user) — Add or rename a room. Inputs: id?, name.
   Files: `server/lib/tools.mts` · Added 2026-12-04
-- **Tool: save_todo** (`live`, user) — Add or update a to-do. Inputs: id?, title, group, done, due, assignee, notes.
+- **Tool: save_todo** (`live`, user) — Add or update a to-do. Inputs: id?, title (short), group, done, start, due, assignee, notes (details).
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: save_worry** (`live`, user) — Add or update a worry about part of a room. Inputs: id?, room, part, worry, answer, status, idea, sourceUrl.
   Files: `server/lib/tools.mts` · Added 2026-12-10
@@ -379,6 +381,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-12 — To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start.
 - 2026-12-12 — Added the Feature Log (Settings), FEATURES.md and its generator.
 - 2026-12-11 — Buy list: furniture & appliances with photos, specs, supplier and prices.
 - 2026-12-10 — Connector: attach photos to ideas and start renders; share photos to the inbox.

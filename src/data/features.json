@@ -186,7 +186,7 @@
       "id": "page-todos",
       "name": "To-do tab",
       "category": "Frontend — Pages & Navigation",
-      "description": "Checklist grouped into sections with a progress bar, hide-done toggle, inline add per section and new sections.",
+      "description": "Checklist grouped into sections with a progress bar, hide-done toggle, inline add per section and new sections, and a List / Timeline switch (remembered on the device).",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -659,10 +659,24 @@
       "addedOn": "2026-11-16"
     },
     {
-      "id": "todo-items",
-      "name": "To-dos with due dates and owners",
+      "id": "todo-timeline",
+      "name": "To-do timeline",
       "category": "Frontend — UI & Interactions",
-      "description": "Tick off, edit title, section, due date, who and notes; overdue dates are highlighted.",
+      "description": "Gantt-style view of dated to-dos: one bar per to-do from start to due (a diamond for single-day ones), grouped by section in date order, month gridlines, a line for today, overdue bars in red, done ones faded; tap a bar to edit. Counts open to-dos with no date.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Todos.tsx",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-12"
+    },
+    {
+      "id": "todo-items",
+      "name": "To-dos with details, dates and owners",
+      "category": "Frontend — UI & Interactions",
+      "description": "Short titles with a + that opens the details (steps as a bulleted list), who and when; edit title, section, start and due dates, who and details; overdue dates are highlighted.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -1328,7 +1342,7 @@
       "id": "mcp-save-todo",
       "name": "Tool: save_todo",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Add or update a to-do. Inputs: id?, title, group, done, due, assignee, notes.",
+      "description": "Add or update a to-do. Inputs: id?, title (short), group, done, start, due, assignee, notes (details).",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -2232,6 +2246,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-12",
+      "summary": "To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start."
+    },
     {
       "date": "2026-12-12",
       "summary": "Added the Feature Log (Settings), FEATURES.md and its generator."

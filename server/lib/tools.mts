@@ -105,12 +105,13 @@ const worryFields = {
   sourceUrl: str("Link to where the answer came from, e.g. the Claude chat or an article"),
 };
 const todoFields = {
-  title: str("The to-do"),
+  title: str("The to-do, short (a few words, e.g. \"Book defect inspection\"); details go in notes"),
   group: str("Section, e.g. Before key collection. Reuse an existing section where one fits"),
   done: bool("Ticked off"),
+  start: date("Start date, for to-dos that take a while (shown as a bar from start to due on the timeline)"),
   due: date("Due date"),
   assignee: str("Who's doing it"),
-  notes: str("Notes"),
+  notes: str("Details: the steps, tips and why. Keep the title short; put the detail here (one step per line)"),
 };
 const expenseFields = {
   item: str("What it's for, e.g. Kitchen carpentry"),
@@ -326,7 +327,7 @@ export const TOOLS: Tool[] = [
     description: "Add a to-do, or update one (with its id), e.g. to tick it off with done: true. Only the fields you send change.",
     inputSchema: obj(withId(todoFields, "to-do")),
     async run(a) {
-      const f = pick(a, ["title", "group", "done", "due", "assignee", "notes"]);
+      const f = pick(a, ["title", "group", "done", "start", "due", "assignee", "notes"]);
       if (f.group === "") f.group = "General";
       const todos = await db.getCollection("todos");
       const saved = await upsert("todos", a.id, f, () => {
