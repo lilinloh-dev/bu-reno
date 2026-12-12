@@ -145,12 +145,15 @@ const designerFields = {
   hdbLicensed: bool("HDB-licensed renovator"),
   experience: str("Years, portfolio, similar projects"),
   rating: { type: "integer", minimum: 0, maximum: 5, description: "Our rating, 1–5 (0 clears it)" },
+  confidence: { type: "integer", minimum: 0, maximum: 10, description: "How sure we are we'd go with this ID, out of 10 (0 clears it)" },
+  offer: str("A promo or deal they offered, e.g. GST waived if we commit by end Jan; $500 booking fee offset against the contract"),
+  offerBy: date("Date we must commit by to get the offer"),
   scores: obj(Object.fromEntries(Object.entries(ID_CRITERIA).map(([k, label]) => [k, { type: "integer", minimum: 0, maximum: 5, description: `${label}: 1–5 (0 clears it)` }]))),
   scoreNotes: str("Scorecard notes: what stood out in the meeting"),
   pros: str("Pros"), cons: str("Cons / red flags"), notes: str("Notes"),
   nextStep: str("Next step, e.g. Chase revised quote"),
   followUp: date("Follow up by"),
-  log: obj({ date: date("When (defaults to today)"), kind: oneOf(LOG_KINDS, "Type of contact"), note: str("What was discussed, promised or sent") }, ["note"]),
+  log: obj({ date: date("When (defaults to today)"), kind: oneOf(LOG_KINDS, "Type of contact"), note: str("What was discussed, promised or sent. Full meeting notes are fine: \"### Heading\" lines and \"- \" bullets are shown formatted") }, ["note"]),
 };
 
 const productFields = {
@@ -208,6 +211,8 @@ export const TOOLS: Tool[] = [
           total: s.designers.length,
           byStatus: Object.fromEntries(ID_STATUS.map((st) => [st, s.designers.filter((d) => d.status === st).length])),
           followUpsDue: active.filter((d) => d.followUp && String(d.followUp) <= t).map((d) => ({ id: d.id, firm: d.firm, followUp: d.followUp, nextStep: d.nextStep })),
+          offers: active.filter((d) => d.offer).map((d) => ({ id: d.id, firm: d.firm, offer: d.offer, commitBy: d.offerBy })),
+          howSure: active.filter((d) => Number(d.confidence) > 0).map((d) => ({ id: d.id, firm: d.firm, outOf10: d.confidence })),
           quotes: s.designers.filter((d) => d.quote && d.status !== "dropped").map((d) => ({ id: d.id, firm: d.firm, quote: d.quote })).sort((a, b) => Number(a.quote) - Number(b.quote)),
         },
         buyList: (() => {
@@ -359,7 +364,7 @@ export const TOOLS: Tool[] = [
     description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, scorecard (each criterion 1–5, after meeting them), pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…). Only the fields you send change. Use find with collection designers to check they aren't logged already.",
     inputSchema: obj(withId(designerFields, "ID")),
     async run(a, who) {
-      const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "pros", "cons", "notes", "scoreNotes", "nextStep", "followUp"]);
+      const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "confidence", "offer", "offerBy", "pros", "cons", "notes", "scoreNotes", "nextStep", "followUp"]);
       // Only the criteria sent change (saves merge); 0 clears one.
       if (a.scores && typeof a.scores === "object") f.scores = Object.fromEntries(Object.entries(a.scores as Args).filter(([k]) => k in ID_CRITERIA).map(([k, v]) => [k, Number(v) > 0 ? Number(v) : null]));
       const entry = a.log as Args | undefined;

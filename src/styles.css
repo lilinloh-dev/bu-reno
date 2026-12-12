@@ -286,7 +286,7 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 /* interior designers */
 .id-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
 /* each card spans 5 rows of the grid and shares them (subgrid), so the same field sits at the same height in every card */
-.id-card { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: .7rem; align-content: start; }
+.id-card { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: .7rem; align-content: start; }
 @supports not (grid-template-rows: subgrid) { .id-card { grid-row: auto; display: flex; flex-direction: column; } }
 .id-card.dropped { opacity: .62; }
 .id-card .id-head, .id-card .id-rows, .id-card .note, .id-last { cursor: pointer; }
@@ -527,3 +527,21 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
   .dt-dots { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .dt-spot, .dt-card { transition: none; } }
+
+/* IDs: how sure we are (out of 10), offers with a commit-by date, formatted meeting notes */
+.sure { font-size: .9rem; white-space: nowrap; } .sure b { font-size: 1.05rem; }
+.sure.shi b { color: var(--green); } .sure.smid b { color: var(--amber); } .sure.slo b { color: var(--red); }
+.sure-pick { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.sure-pick button { min-width: 34px; min-height: 34px; padding: 0; border-radius: 8px; font-weight: 650; }
+.sure-pick button.fill { background: var(--accent-soft); border-color: var(--accent-soft); }
+.sure-pick button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.note.offer { background: var(--blue-soft); } .note.offer b { color: #3b5a8f; }
+.note.offer.ended { opacity: .6; }
+small.due { color: var(--red); font-weight: 650; }
+.log-note { font-size: .9rem; }
+.log-note h4 { margin: .6rem 0 .15rem; font-size: .85rem; }
+.log-note h4:first-child { margin-top: .1rem; }
+.log-note p { margin: .15rem 0; }
+.log-note ul { margin: .1rem 0 .3rem; padding-left: 1.1rem; list-style: disc; }
+.id-log .log-note li { position: static; border: 0; padding: .05rem 0; }
+.log-note .link { padding-left: 0; }

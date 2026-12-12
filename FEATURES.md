@@ -19,7 +19,7 @@ Version 0.1.0 · Last updated 2026-12-12
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 13 | 13 | 0 |
+| Frontend — Pages & Navigation | 14 | 14 | 0 |
 | Frontend — UI & Interactions | 40 | 40 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **156** | **155** | **1** |
+| **Total** | **157** | **156** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -49,9 +49,11 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/App.tsx` · Added 2026-11-16
 - **Home tab** (`live`, user) — Home details hero (name, type, address with Google Maps link, area), summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.
   Files: `src/views/Home.tsx` · Added 2026-11-16
+- **ID confidence, offers and meeting notes** (`live`, user) — Each ID gets a 'how sure are we' rating out of 10 (shown as a badge, a Front-runner tile and a column in the cards, table and quote comparison), an offer/promo with a commit-by date and days left, and meeting notes in the contact log that keep their headings and bullet points, folding long notes behind 'Show all'.
+  Files: `src/views/Designers.tsx`, `src/types.ts`, `server/lib/tools.mts`, `src/styles.css` · Added 2026-12-12
 - **Inbox tab** (`live`, user) — Saved social posts and photos, newest first, with paste-a-link box, archive toggle and per-post actions.
   Files: `src/views/Inbox.tsx` · Added 2026-11-16
-- **Interior designers (IDs) tab** (`live`, user) — Log of every interior designer contacted: summary tiles, status filter, cards or table view and a quote comparison table.
+- **Interior designers (IDs) tab** (`live`, user) — Log of every interior designer contacted: summary tiles (incl. front-runner), status filter, cards or table view and a quote comparison table.
   Files: `src/views/Designers.tsx` · Added 2026-12-04
 - **Rooms & ideas tab** (`live`, user) — Room chips (with idea counts), the room's ideas, worries, HDB virtual tour and renders. Add, rename and delete rooms (deletion blocked while it has ideas or worries).
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
@@ -231,7 +233,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/lib/tools.mts` · Added 2026-12-10
 - **Tool: save_contact** (`live`, user) — Add or update a contact. Inputs: id?, name, role, phone, email, link, notes.
   Files: `server/lib/tools.mts` · Added 2026-12-04
-- **Tool: save_designer** (`live`, user) — Log or update an interior designer, including scorecard scores and a dated contact-log entry (log: date, kind, note).
+- **Tool: save_designer** (`live`, user) — Log or update an interior designer, including scorecard scores, how sure we are we'd go with them (confidence 0–10), their current offer and its commit-by date, and a dated contact-log entry (log: date, kind, note; notes can use ### headings and - bullets).
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: save_expense** (`live`, user) — Record or update spending in S$. Inputs: id?, item, amount, paid, category, room, vendor, date, paidBy, notes.
   Files: `server/lib/tools.mts` · Added 2026-12-04
@@ -385,6 +387,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-12 — IDs: how sure we are (/10), offers with commit-by dates, and formatted meeting notes.
 - 2026-12-12 — To-do sections are listed soonest first.
 - 2026-12-12 — Live demo in Settings: a guided tour of every feature, like the Portfolio demos.
 - 2026-12-12 — To-do timeline is now an interactive Gantt chart: drag to reschedule, zoom, collapsible sections, details card and Shift dates.

@@ -69,6 +69,10 @@ export type Designer = {
   timeline?: string; paymentTerms?: string; warranty?: string;
   caseTrust?: boolean; hdbLicensed?: boolean; experience?: string;
   rating?: number; pros?: string; cons?: string; notes?: string;
+  /** How sure we are we'd go with them, 0–10. */
+  confidence?: number;
+  /** A promo or deal (e.g. GST waived) and the date we must commit by to get it. */
+  offer?: string; offerBy?: string;
   scores?: Scores; scoreNotes?: string;
   nextStep?: string; followUp?: string;
   log: DesignerLog[]; by?: string; createdAt: number;

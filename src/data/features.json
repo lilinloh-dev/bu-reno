@@ -104,6 +104,22 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "id-confidence-offer",
+      "name": "ID confidence, offers and meeting notes",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Each ID gets a 'how sure are we' rating out of 10 (shown as a badge, a Front-runner tile and a column in the cards, table and quote comparison), an offer/promo with a commit-by date and days left, and meeting notes in the contact log that keep their headings and bullet points, folding long notes behind 'Show all'.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Designers.tsx",
+        "src/types.ts",
+        "server/lib/tools.mts",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-12"
+    },
+    {
       "id": "page-inbox",
       "name": "Inbox tab",
       "category": "Frontend — Pages & Navigation",
@@ -120,7 +136,7 @@
       "id": "page-designers",
       "name": "Interior designers (IDs) tab",
       "category": "Frontend — Pages & Navigation",
-      "description": "Log of every interior designer contacted: summary tiles, status filter, cards or table view and a quote comparison table.",
+      "description": "Log of every interior designer contacted: summary tiles (incl. front-runner), status filter, cards or table view and a quote comparison table.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -1309,7 +1325,7 @@
       "id": "mcp-save-designer",
       "name": "Tool: save_designer",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Log or update an interior designer, including scorecard scores and a dated contact-log entry (log: date, kind, note).",
+      "description": "Log or update an interior designer, including scorecard scores, how sure we are we'd go with them (confidence 0–10), their current offer and its commit-by date, and a dated contact-log entry (log: date, kind, note; notes can use ### headings and - bullets).",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -2278,6 +2294,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-12",
+      "summary": "IDs: how sure we are (/10), offers with commit-by dates, and formatted meeting notes."
+    },
     {
       "date": "2026-12-12",
       "summary": "To-do sections are listed soonest first."

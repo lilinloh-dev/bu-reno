@@ -33,6 +33,54 @@ function Stars({ value, onChange }: { value?: number; onChange?: (n: number) => 
   );
 }
 
+/** How sure we are we'd go with them, out of 10: a 1–10 picker, or a badge. */
+function Sure({ value, onChange }: { value?: number; onChange?: (n: number) => void }) {
+  if (!onChange) return value ? <span className={`sure s${value >= 8 ? "hi" : value >= 5 ? "mid" : "lo"}`} title="How sure we are we'd go with them"><b>{value}</b>/10</span> : dash;
+  return (
+    <span className="sure-pick" role="radiogroup" aria-label="How sure, out of 10">
+      {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+        <button key={n} type="button" className={n === value ? "on" : n < (value || 0) ? "fill" : ""} aria-pressed={n === value} onClick={() => onChange(n === value ? 0 : n)}>{n}</button>
+      ))}
+    </span>
+  );
+}
+
+const daysLeft = (d: string) => Math.round((new Date(d + "T00:00:00").getTime() - new Date(today() + "T00:00:00").getTime()) / 86400000);
+/** A promo and how long is left to commit. */
+function Offer({ d, compact }: { d: Designer; compact?: boolean }) {
+  if (!d.offer) return compact ? dash : null;
+  const left = d.offerBy ? daysLeft(d.offerBy) : undefined;
+  const when = d.offerBy ? `${day(d.offerBy)}${left! < 0 ? " · ended" : left === 0 ? " · today" : ` · ${left} day${left === 1 ? "" : "s"} left`}` : "";
+  return compact
+    ? <span title={d.offer}><span className="clamp">{d.offer}</span>{when && <><br /><small className={left! <= 14 ? "due" : "muted"}>Commit by {when}</small></>}</span>
+    : <div className={`note offer${left !== undefined && left < 0 ? " ended" : ""}`}><b>Offer{when ? ` · commit by ${when}` : ""}</b><p className="clamp" title={d.offer}>{d.offer}</p></div>;
+}
+
+/** Log notes: "### Heading" lines and "- " bullets are shown formatted; long notes fold. */
+function LogNote({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const lines = text.split("\n");
+  const long = lines.length > 8 || text.length > 600;
+  const shown = long && !open ? lines.slice(0, 6) : lines;
+  const out: JSX.Element[] = [];
+  let bullets: string[] = [];
+  const flush = () => { if (bullets.length) out.push(<ul key={out.length}>{bullets.map((b, i) => <li key={i}>{b}</li>)}</ul>); bullets = []; };
+  shown.forEach((raw) => {
+    const l = raw.trim();
+    if (!l) { flush(); return; }
+    if (/^#{1,4}\s+/.test(l)) { flush(); out.push(<h4 key={out.length}>{l.replace(/^#+\s+/, "")}</h4>); }
+    else if (/^[-•*]\s+/.test(l)) bullets.push(l.replace(/^[-•*]\s+/, ""));
+    else { flush(); out.push(<p key={out.length}>{l}</p>); }
+  });
+  flush();
+  return (
+    <div className="log-note">
+      {out}
+      {long && <button type="button" className="link" onClick={() => setOpen(!open)}>{open ? "Show less" : `Show all (${lines.filter((l) => l.trim()).length} lines)`}</button>}
+    </div>
+  );
+}
+
 function LogEditor({ log, onChange, by }: { log: DesignerLog[]; onChange: (l: DesignerLog[]) => void; by: string }) {
   const [entry, setEntry] = useState({ date: today(), kind: "Message", note: "" });
   const add = () => {
@@ -46,7 +94,7 @@ function LogEditor({ log, onChange, by }: { log: DesignerLog[]; onChange: (l: De
       <div className="log-add">
         <input type="date" value={entry.date} onChange={(e) => setEntry({ ...entry, date: e.target.value })} aria-label="Date" />
         <select value={entry.kind} onChange={(e) => setEntry({ ...entry, kind: e.target.value })} aria-label="Type">{LOG_KINDS.map((k) => <option key={k}>{k}</option>)}</select>
-        <textarea rows={2} value={entry.note} onChange={(e) => setEntry({ ...entry, note: e.target.value })} placeholder="What was discussed, promised or sent" aria-label="Note" />
+        <textarea rows={entry.kind === "Meeting" ? 6 : 2} value={entry.note} onChange={(e) => setEntry({ ...entry, note: e.target.value })} placeholder={entry.kind === "Meeting" ? "Meeting notes. Paste them in: \"### Heading\" lines and \"- \" bullets are kept" : "What was discussed, promised or sent"} aria-label="Note" />
         <button type="button" onClick={add} disabled={!entry.note.trim()}>Add to log</button>
       </div>
       {sorted.length > 0 && (
@@ -54,7 +102,7 @@ function LogEditor({ log, onChange, by }: { log: DesignerLog[]; onChange: (l: De
           {sorted.map((l) => (
             <li key={l.id}>
               <small><b>{day(l.date)}</b> · {l.kind}{l.by ? ` · ${l.by}` : ""}</small>
-              <p className="pre">{l.note}</p>
+              <LogNote text={l.note} />
               <button type="button" className="icon" aria-label="Remove entry" onClick={() => onChange(log.filter((x) => x.id !== l.id))}>✕</button>
             </li>
           ))}
@@ -147,6 +195,10 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
         <Field label="Payment terms"><input value={d.paymentTerms || ""} onChange={(e) => up({ paymentTerms: e.target.value })} placeholder="e.g. 10/40/45/5" /></Field>
       </div>
       <Field label="Warranty"><input value={d.warranty || ""} onChange={(e) => up({ warranty: e.target.value })} placeholder="e.g. 1 year workmanship, 5 years carpentry" /></Field>
+      <div className="row">
+        <Field label="Offer / promo"><textarea rows={2} value={d.offer || ""} onChange={(e) => up({ offer: e.target.value })} placeholder="e.g. GST waived if we commit by end Jan; $500 booking fee" /></Field>
+        <Field label="Commit by"><input type="date" value={d.offerBy || ""} onChange={(e) => up({ offerBy: e.target.value })} /></Field>
+      </div>
       <Field label="Quotation photos / PDFs as screenshots"><Images ids={d.quoteImages} onChange={(quoteImages) => up({ quoteImages })} /></Field>
 
       <h3>Credentials & impressions</h3>
@@ -158,6 +210,7 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
         <Field label="Experience / portfolio"><input value={d.experience || ""} onChange={(e) => up({ experience: e.target.value })} placeholder="Years, similar projects seen" /></Field>
         <Field label="Our rating"><Stars value={d.rating} onChange={(rating) => up({ rating })} /></Field>
       </div>
+      <Field label="How sure are we we'd go with them?" hint="Out of 10. Tap again to clear."><Sure value={d.confidence} onChange={(confidence) => up({ confidence: confidence || undefined })} /></Field>
       <div className="row">
         <Field label="Pros"><textarea rows={2} value={d.pros || ""} onChange={(e) => up({ pros: e.target.value })} /></Field>
         <Field label="Cons / red flags"><textarea rows={2} value={d.cons || ""} onChange={(e) => up({ cons: e.target.value })} /></Field>
@@ -215,13 +268,15 @@ function DesignerCard({ d, onEdit }: { d: Designer; onEdit: () => void }) {
         <dt>Warranty</dt><dd title={d.warranty}>{d.warranty ? <span className="clamp">{d.warranty}</span> : dash}</dd>
         <dt>Credentials</dt><dd><Credentials d={d} /></dd>
         <dt>Our score</dt><dd><ScoreBadge scores={d.scores} /></dd>
+        <dt>How sure</dt><dd><Sure value={d.confidence} /></dd>
       </dl>
+      {d.offer ? <div onClick={onEdit}><Offer d={d} /></div> : <div />}
       <div className={`note ${due ? "worry" : d.nextStep || d.followUp ? "pending" : "empty"}`} onClick={onEdit}>
         <b>{due ? "Follow-up due" : "Next"}{d.followUp ? ` · ${day(d.followUp)}` : ""}</b>
         <p className="clamp" title={d.nextStep}>{d.nextStep || "Nothing planned"}</p>
       </div>
       <p className="id-last" onClick={onEdit}>
-        {last ? <><b>Last · {day(last.date)} · {last.kind}</b><span className="clamp">{last.note}</span></> : <span className="muted">No contact logged</span>}
+        {last ? <><b>Last · {day(last.date)} · {last.kind}</b><span className="clamp">{last.note.replace(/^#+\s+/gm, "").replace(/^[-•*]\s+/gm, "· ")}</span></> : <span className="muted">No contact logged</span>}
       </p>
       <div className="id-actions">
         {d.phone && <a href={waLink(d.phone)} target="_blank" rel="noreferrer">WhatsApp</a>}
@@ -240,7 +295,7 @@ function DesignerTable({ list, onEdit }: { list: Designer[]; onEdit: (d: Designe
   return (
     <div className="card compare id-table">
       <table>
-        <thead><tr><th>Firm</th><th>Status</th><th>Ask for</th><th>Contacted</th><th>Quote</th><th>Timeline</th><th>Warranty</th><th>Credentials</th><th>Score</th><th>Next step</th><th>Follow up</th></tr></thead>
+        <thead><tr><th>Firm</th><th>Status</th><th>Ask for</th><th>Contacted</th><th>Quote</th><th>Timeline</th><th>Warranty</th><th>Credentials</th><th>Score</th><th>How sure</th><th>Offer</th><th>Next step</th><th>Follow up</th></tr></thead>
         <tbody>
           {list.map((d) => (
             <tr key={d.id} onClick={() => onEdit(d)}>
@@ -253,6 +308,8 @@ function DesignerTable({ list, onEdit }: { list: Designer[]; onEdit: (d: Designe
               <td><span className="clamp">{d.warranty || "—"}</span></td>
               <td><Credentials d={d} /></td>
               <td className="nowrap"><ScoreBadge scores={d.scores} /></td>
+              <td className="nowrap"><Sure value={d.confidence} /></td>
+              <td><Offer d={d} compact /></td>
               <td><span className="clamp">{d.nextStep || "—"}</span></td>
               <td className={`nowrap${isDue(d, t) ? " due" : ""}`}>{d.followUp ? day(d.followUp) : "—"}</td>
             </tr>
@@ -276,6 +333,8 @@ export default function Designers() {
     .sort((a, b) => (b.contactedOn || "").localeCompare(a.contactedOn || "") || b.createdAt - a.createdAt), [designers, filter]);
   const quoted = designers.filter((d) => d.quote && d.status !== "dropped").sort((a, b) => a.quote! - b.quote!);
   const due = designers.filter((d) => d.followUp && d.followUp <= t && !["engaged", "dropped"].includes(d.status));
+  const front = designers.filter((d) => d.confidence && d.status !== "dropped").sort((a, b) => b.confidence! - a.confidence!)[0];
+  const offers = designers.filter((d) => d.offer && d.status !== "dropped" && (!d.offerBy || d.offerBy >= t));
 
   return (
     <section>
@@ -285,6 +344,7 @@ export default function Designers() {
       <div className="tiles">
         <div className="tile"><span>Contacted</span><b>{designers.length}</b><small>{designers.filter((d) => d.status === "dropped").length} dropped</small></div>
         <div className="tile"><span>Quotes in</span><b>{quoted.length}</b><small>{quoted.length ? `${money(quoted[0].quote!)} – ${money(quoted[quoted.length - 1].quote!)}` : "None yet"}</small></div>
+        {front && <div className="tile"><span>Front-runner</span><b>{front.confidence}/10</b><small>{front.firm}{offers.length ? ` · ${offers.length} offer${offers.length > 1 ? "s" : ""} to decide on` : ""}</small></div>}
         <div className={`tile${due.length ? " bad" : ""}`}><span>Follow-ups due</span><b>{due.length}</b><small>{due.length ? due.map((d) => d.firm).join(", ") : "All caught up"}</small></div>
       </div>
 
@@ -313,12 +373,12 @@ export default function Designers() {
         <h2 className="section">Compare quotes</h2>
         <div className="card compare">
           <table>
-            <thead><tr><th>ID</th><th>Quote</th><th>Timeline</th><th>Payment</th><th>Warranty</th><th>Rating</th></tr></thead>
+            <thead><tr><th>ID</th><th>Quote</th><th>Timeline</th><th>Payment</th><th>Warranty</th><th>Offer</th><th>How sure</th><th>Rating</th></tr></thead>
             <tbody>
               {quoted.map((d) => (
                 <tr key={d.id} onClick={() => setEditing(d)}>
                   <td><b>{d.firm}</b><br /><small className="muted">{ID_STATUS[d.status]}</small></td>
-                  <td className="num">{money(d.quote!)}</td><td>{d.timeline || "—"}</td><td>{d.paymentTerms || "—"}</td><td>{d.warranty || "—"}</td>
+                  <td className="num">{money(d.quote!)}</td><td>{d.timeline || "—"}</td><td>{d.paymentTerms || "—"}</td><td>{d.warranty || "—"}</td><td><Offer d={d} compact /></td><td><Sure value={d.confidence} /></td>
                   <td>{d.rating ? <Stars value={d.rating} /> : "—"}</td>
                 </tr>
               ))}
