@@ -365,6 +365,8 @@ export const TOOLS: Tool[] = [
     inputSchema: obj(withId(designerFields, "ID")),
     async run(a, who) {
       const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "confidence", "offer", "offerBy", "pros", "cons", "notes", "scoreNotes", "nextStep", "followUp"]);
+      // Numbers can arrive as text from some clients; 0 clears how sure we are.
+      if (f.confidence !== undefined) f.confidence = Number(f.confidence) > 0 ? Math.min(10, Math.round(Number(f.confidence))) : null;
       // Only the criteria sent change (saves merge); 0 clears one.
       if (a.scores && typeof a.scores === "object") f.scores = Object.fromEntries(Object.entries(a.scores as Args).filter(([k]) => k in ID_CRITERIA).map(([k, v]) => [k, Number(v) > 0 ? Number(v) : null]));
       const entry = a.log as Args | undefined;
