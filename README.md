@@ -32,7 +32,7 @@ personal is kept in this repository.
      and the render workflow; the database tables are created on first use. The site is then at
      `https://bu-reno.<your-subdomain>.workers.dev` (shown on the project page).
 4. In the project's **Settings → Build → Branch control**, set the production branch to the branch
-   you merge into (currently `claude/exciting-thompson-ey783s`), so every merge goes live.
+   you merge into (currently `main`), so every merge goes live.
 5. Create a Google sign-in client (free):
    - Go to <https://console.cloud.google.com/apis/credentials> → **Create credentials → OAuth client ID**
      → type **Web application** (or edit the one you already have).
