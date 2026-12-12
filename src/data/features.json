@@ -186,7 +186,7 @@
       "id": "page-todos",
       "name": "To-do tab",
       "category": "Frontend — Pages & Navigation",
-      "description": "Checklist grouped into sections with a progress bar, hide-done toggle, inline add per section and new sections, and a List / Timeline switch (remembered on the device).",
+      "description": "Checklist grouped into sections (the section with the soonest open to-do first) with a progress bar, hide-done toggle, inline add per section and new sections, and a List / Timeline switch (remembered on the device).",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2278,6 +2278,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-12",
+      "summary": "To-do sections are listed soonest first."
+    },
     {
       "date": "2026-12-12",
       "summary": "Live demo in Settings: a guided tour of every feature, like the Portfolio demos."

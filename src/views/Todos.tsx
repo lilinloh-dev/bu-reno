@@ -63,7 +63,9 @@ export default function Todos() {
   const groups = useMemo(() => {
     const order: string[] = [];
     [...todos].sort((a, b) => a.order - b.order).forEach((t) => { if (!order.includes(t.group)) order.push(t.group); });
-    return order;
+    // Sections with the soonest open to-do first; sections with no open dated to-dos keep their order at the end.
+    const next = (g: string) => todos.filter((t) => t.group === g && !t.done).map((t) => t.start || t.due || "").filter(Boolean).sort()[0] || "9999";
+    return order.map((g, i) => ({ g, i, n: next(g) })).sort((a, b) => a.n.localeCompare(b.n) || a.i - b.i).map((x) => x.g);
   }, [todos]);
   const done = todos.filter((t) => t.done).length;
   const today = todayStr();

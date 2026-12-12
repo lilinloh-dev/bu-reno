@@ -61,7 +61,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/App.tsx` · Added 2026-11-16
 - **Spending tab** (`live`, user) — Budget, committed and paid tiles, category breakdown bars (click to filter) and the list of spending records.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
-- **To-do tab** (`live`, user) — Checklist grouped into sections with a progress bar, hide-done toggle, inline add per section and new sections, and a List / Timeline switch (remembered on the device).
+- **To-do tab** (`live`, user) — Checklist grouped into sections (the section with the soonest open to-do first) with a progress bar, hide-done toggle, inline add per section and new sections, and a List / Timeline switch (remembered on the device).
   Files: `src/views/Todos.tsx` · Added 2026-11-16
 - **Unsorted inbox badge** (`live`, user) — The Inbox tab shows how many saved posts haven't been turned into an idea or archived.
   Files: `src/App.tsx`, `src/store.ts` · Added 2026-11-16
@@ -385,6 +385,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-12 — To-do sections are listed soonest first.
 - 2026-12-12 — Live demo in Settings: a guided tour of every feature, like the Portfolio demos.
 - 2026-12-12 — To-do timeline is now an interactive Gantt chart: drag to reschedule, zoom, collapsible sections, details card and Shift dates.
 - 2026-12-12 — To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start.
