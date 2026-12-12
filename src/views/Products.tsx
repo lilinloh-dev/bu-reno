@@ -154,6 +154,71 @@ function ProductForm({ product, onClose }: { product: Product; onClose: () => vo
   );
 }
 
+
+/** Everything the buy list can be filtered by. Kept in localStorage so the list opens the way you left it. */
+type Filters = {
+  q: string; kind: string; room: string; necessity: "" | "need" | "nice" | "unset";
+  supplier: string; brand: string; min: string; max: string;
+  priced: "" | "actual" | "estimate" | "none"; spend: "" | "yes" | "no"; delivery: "" | "set" | "unset";
+};
+const NO_FILTERS: Filters = { q: "", kind: "", room: "", necessity: "", supplier: "", brand: "", min: "", max: "", priced: "", spend: "", delivery: "" };
+const FILTERS_KEY = "buyFilters";
+const loadFilters = (): Filters => {
+  try { return { ...NO_FILTERS, ...JSON.parse(localStorage.getItem(FILTERS_KEY) || "{}") }; } catch { return NO_FILTERS; }
+};
+const money0 = (s: string) => { const n = Number(s.replace(/[,$\s]/g, "")); return s.trim() && Number.isFinite(n) ? n : null; };
+const norm = (s?: string) => (s || "").trim().toLowerCase();
+
+function matches(p: Product, f: Filters) {
+  const q = norm(f.q);
+  if (q && ![p.name, p.kind, p.brand, p.model, p.supplier, p.specs, p.size, p.colour, p.warranty, p.notes, p.dislikes].some((x) => norm(x).includes(q))) return false;
+  if (f.kind && p.kind !== f.kind) return false;
+  if (f.room && (p.roomId || "home") !== f.room) return false;
+  if (f.necessity && (f.necessity === "unset" ? !!p.necessity : p.necessity !== f.necessity)) return false;
+  if (f.supplier && norm(p.supplier) !== norm(f.supplier)) return false;
+  if (f.brand && norm(p.brand) !== norm(f.brand)) return false;
+  const lo = money0(f.min), hi = money0(f.max);
+  if (lo !== null || hi !== null) {
+    if (!p.price && !p.priceLow && !p.priceHigh) return false;
+    // A price range matches when any part of it falls inside the filter (all for the quantity wanted).
+    const low = (p.price ?? p.priceLow ?? p.priceHigh ?? 0) * qty(p), high = (p.price ?? p.priceHigh ?? p.priceLow ?? 0) * qty(p);
+    if ((lo !== null && high < lo) || (hi !== null && low > hi)) return false;
+  }
+  const priced = p.price ? "actual" : p.priceLow || p.priceHigh ? "estimate" : "none";
+  if (f.priced && priced !== f.priced) return false;
+  if (f.spend && (f.spend === "yes") !== !!p.expenseId) return false;
+  if (f.delivery && (f.delivery === "set") !== !!p.deliveryOn) return false;
+  return true;
+}
+
+function FilterPanel({ f, set, products, rooms }: { f: Filters; set: (f: Filters) => void; products: Product[]; rooms: { id: string; name: string }[] }) {
+  const up = (p: Partial<Filters>) => set({ ...f, ...p });
+  const distinct = (get: (p: Product) => string | undefined) =>
+    [...new Map(products.map((p) => get(p)?.trim()).filter((x): x is string => !!x).map((x) => [x.toLowerCase(), x])).values()].sort((a, b) => a.localeCompare(b));
+  const kinds = KINDS.filter((k) => products.some((p) => p.kind === k));
+  return (
+    <div className="card buy-filters">
+      <Field label="Search"><input type="search" value={f.q} onChange={(e) => up({ q: e.target.value })} placeholder="Name, brand, specs, notes…" /></Field>
+      <Field label="Need it?">
+        <select value={f.necessity} onChange={(e) => up({ necessity: e.target.value as Filters["necessity"] })}>
+          <option value="">Any</option><option value="need">Necessity</option><option value="nice">Optional</option><option value="unset">Not set</option>
+        </select>
+      </Field>
+      <Field label="Type"><select value={f.kind} onChange={(e) => up({ kind: e.target.value })}><option value="">All types</option>{kinds.map((k) => <option key={k}>{k}</option>)}</select></Field>
+      <Field label="Room"><select value={f.room} onChange={(e) => up({ room: e.target.value })}><option value="">All rooms</option><option value="home">Whole home</option>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+      <Field label="Total cost from (S$)"><input inputMode="decimal" value={f.min} onChange={(e) => up({ min: e.target.value })} placeholder="0" /></Field>
+      <Field label="Total cost up to (S$)"><input inputMode="decimal" value={f.max} onChange={(e) => up({ max: e.target.value })} placeholder="Any" /></Field>
+      <Field label="Price"><select value={f.priced} onChange={(e) => up({ priced: e.target.value as Filters["priced"] })}><option value="">Any</option><option value="actual">Actual price set</option><option value="estimate">Estimate only</option><option value="none">No price yet</option></select></Field>
+      <Field label="Brand"><select value={f.brand} onChange={(e) => up({ brand: e.target.value })}><option value="">All brands</option>{distinct((p) => p.brand).map((b) => <option key={b}>{b}</option>)}</select></Field>
+      <Field label="Supplier"><select value={f.supplier} onChange={(e) => up({ supplier: e.target.value })}><option value="">All suppliers</option>{distinct((p) => p.supplier).map((b) => <option key={b}>{b}</option>)}</select></Field>
+      <Field label="In Spending"><select value={f.spend} onChange={(e) => up({ spend: e.target.value as Filters["spend"] })}><option value="">Any</option><option value="yes">Added</option><option value="no">Not added</option></select></Field>
+      <Field label="Delivery"><select value={f.delivery} onChange={(e) => up({ delivery: e.target.value as Filters["delivery"] })}><option value="">Any</option><option value="set">Date set</option><option value="unset">No date</option></select></Field>
+    </div>
+  );
+}
+
+type SortKey = "name" | "brand" | "supplier" | "room" | "cost" | "need" | "status" | "delivery";
+
 function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const specs = specLines(p.specs);
@@ -183,17 +248,25 @@ function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: (
   );
 }
 
-function ProductTable({ list, roomName, onEdit }: { list: Product[]; roomName: (id?: string) => string; onEdit: (p: Product) => void }) {
+function ProductTable({ list, roomName, onEdit, sort, onSort }: {
+  list: Product[]; roomName: (id?: string) => string; onEdit: (p: Product) => void;
+  sort: { key: SortKey; dir: 1 | -1 }; onSort: (k: SortKey) => void;
+}) {
   const total = list.filter((p) => p.status !== "dropped").reduce((s, p) => s + cost(p), 0);
+  const Th = ({ k, children }: { k: SortKey; children: string }) => (
+    <th aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+      <button type="button" className="th-sort" onClick={() => onSort(k)}>{children}<span aria-hidden>{sort.key === k ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</span></button>
+    </th>
+  );
   return (
     <div className="card compare buy-table">
       <table>
-        <thead><tr><th /><th>Item</th><th>Brand / model</th><th>Specs</th><th>Supplier</th><th>Room</th><th>Price</th><th>Need</th><th>Status</th></tr></thead>
+        <thead><tr><th /><Th k="name">Item</Th><Th k="brand">Brand / model</Th><th>Specs</th><Th k="supplier">Supplier</Th><Th k="room">Room</Th><Th k="cost">Price</Th><Th k="need">Need</Th><Th k="status">Status</Th><Th k="delivery">Delivery</Th></tr></thead>
         <tbody>
           {list.map((p) => (
             <tr key={p.id} onClick={() => onEdit(p)}>
               <td className="thumbcell">{p.images[0] ? <img src={imgUrl(p.images[0])} alt="" loading="lazy" /> : <span aria-hidden>{ICON[p.kind] || "📦"}</span>}</td>
-              <td><b>{p.name}</b>{p.qty && p.qty > 1 ? <small className="muted"> × {p.qty}</small> : null}<br /><small className="muted">{p.kind}</small></td>
+              <td><button type="button" className="row-open" onClick={(e) => { e.stopPropagation(); onEdit(p); }}><b>{p.name}</b></button>{p.qty && p.qty > 1 ? <small className="muted"> × {p.qty}</small> : null}<br /><small className="muted">{p.kind}</small></td>
               <td>{[p.brand, p.model].filter(Boolean).join(" ") || "—"}</td>
               <td><span className="clamp">{specLines(p.specs).join(" · ") || "—"}</span></td>
               <td>{p.supplier || "—"}</td>
@@ -201,10 +274,11 @@ function ProductTable({ list, roomName, onEdit }: { list: Product[]; roomName: (
               <td className="num"><PriceText p={p} /></td>
               <td>{p.necessity ? <span className={`pill ${p.necessity}`}>{p.necessity === "need" ? "Necessity" : "Optional"}</span> : "—"}</td>
               <td><span className={`pill buy-${p.status}`}>{PRODUCT_STATUS[p.status]}</span></td>
+              <td className="nowrap">{day(p.deliveryOn) || "—"}</td>
             </tr>
           ))}
         </tbody>
-        <tfoot><tr><td /><td colSpan={5}>Total (actual price, else top of range)</td><td className="num">{money(total)}</td><td colSpan={2} /></tr></tfoot>
+        <tfoot><tr><td /><td colSpan={5}>{list.length} item{list.length === 1 ? "" : "s"} · total (actual price, else top of range; dropped not counted)</td><td className="num">{money(total)}</td><td colSpan={3} /></tr></tfoot>
       </table>
     </div>
   );
@@ -228,16 +302,35 @@ export default function Products() {
   const { products, rooms, user } = useApp();
   const [editing, setEditing] = useState<Product | null>(null);
   const [status, setStatus] = useState<"active" | ProductStatus>("active");
-  const [kind, setKind] = useState("");
-  const [room, setRoom] = useState("");
+  const [filters, setFiltersState] = useState<Filters>(loadFilters);
+  const setFilters = (f: Filters) => { setFiltersState(f); localStorage.setItem(FILTERS_KEY, JSON.stringify(f)); };
+  const [showFilters, setShowFilters] = useState(false);
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "status", dir: 1 });
+  const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "cost" ? -1 : 1 }));
   const [view, setView] = useState<"cards" | "table">(() => (localStorage.getItem("buyView") === "table" ? "table" : "cards"));
   const pickView = (v: "cards" | "table") => { setView(v); localStorage.setItem("buyView", v); };
   const roomName = (id?: string) => rooms.find((r) => r.id === id)?.name || "Whole home";
 
-  const list = useMemo(() => products
-    .filter((p) => (status === "active" ? p.status !== "dropped" : p.status === status) && (!kind || p.kind === kind) && (!room || (p.roomId || "home") === room))
-    .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || (a.necessity === "need" ? 0 : 1) - (b.necessity === "need" ? 0 : 1) || a.name.localeCompare(b.name)),
-  [products, status, kind, room]);
+  const byDefault = (a: Product, b: Product) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || (a.necessity === "need" ? 0 : 1) - (b.necessity === "need" ? 0 : 1) || a.name.localeCompare(b.name);
+  const list = useMemo(() => {
+    const text = (x?: string) => (x || "").toLowerCase();
+    // Empty values always sort last, whichever way.
+    const cmpText = (a: string, b: string) => (!a && !b ? 0 : !a ? 1 : !b ? -1 : a.localeCompare(b) * sort.dir);
+    const by: Record<SortKey, (a: Product, b: Product) => number> = {
+      name: (a, b) => a.name.localeCompare(b.name) * sort.dir,
+      brand: (a, b) => cmpText(text([a.brand, a.model].filter(Boolean).join(" ")), text([b.brand, b.model].filter(Boolean).join(" "))),
+      supplier: (a, b) => cmpText(text(a.supplier), text(b.supplier)),
+      room: (a, b) => roomName(a.roomId).localeCompare(roomName(b.roomId)) * sort.dir,
+      cost: (a, b) => { const x = cost(a), y = cost(b); return !x && !y ? 0 : !x ? 1 : !y ? -1 : (x - y) * sort.dir; },
+      need: (a, b) => { const r = (p: Product) => (p.necessity === "need" ? 0 : p.necessity === "nice" ? 1 : 2); return r(a) === 2 || r(b) === 2 ? r(a) - r(b) : (r(a) - r(b)) * sort.dir; },
+      status: (a, b) => (STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)) * sort.dir,
+      delivery: (a, b) => cmpText(a.deliveryOn || "", b.deliveryOn || ""),
+    };
+    return products
+      .filter((p) => (status === "active" ? p.status !== "dropped" : p.status === status) && matches(p, filters))
+      .sort((a, b) => by[sort.key](a, b) || byDefault(a, b));
+  }, [products, rooms, status, filters, sort]);
+  const active = (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter((k) => filters[k] !== NO_FILTERS[k]).length;
 
   const chosen = products.filter(isChosen);
   const chosenTotal = chosen.reduce((s, p) => s + cost(p), 0);
@@ -254,7 +347,6 @@ export default function Products() {
     const t = Date.now();
     missingStarter.forEach(([name, k, necessity, extra], i) => save("products", { id: uid(), name, kind: k, necessity, status: "considering", images: [], by: user.name, createdAt: t + i, ...extra }));
   };
-  const usedKinds = KINDS.filter((k) => products.some((p) => p.kind === k));
 
   return (
     <section>
@@ -276,10 +368,10 @@ export default function Products() {
         ))}
       </div>
       <div className="bar">
-        <div className="filters">
-          <select className="compact" value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Type"><option value="">All types</option>{usedKinds.map((k) => <option key={k}>{k}</option>)}</select>
-          <select className="compact" value={room} onChange={(e) => setRoom(e.target.value)} aria-label="Room"><option value="">All rooms</option><option value="home">Whole home</option>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-        </div>
+        <button type="button" className={active ? "on-filter" : ""} aria-expanded={showFilters} aria-controls="buy-filters" onClick={() => setShowFilters(!showFilters)}>
+          Filters{active ? ` (${active})` : ""} {showFilters ? "▴" : "▾"}
+        </button>
+        {active > 0 && <button type="button" className="link" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>}
         <div className="seg" role="group" aria-label="View">
           <button className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => pickView("cards")}>Cards</button>
           <button className={view === "table" ? "on" : ""} aria-pressed={view === "table"} onClick={() => pickView("table")}>Table</button>
@@ -289,6 +381,9 @@ export default function Products() {
         <button className="primary" onClick={() => setEditing(blankProduct())}>+ Add item</button>
       </div>
 
+      {showFilters && <div id="buy-filters"><FilterPanel f={filters} set={setFilters} products={products} rooms={rooms} /></div>}
+      {products.length > 0 && (active > 0 || status !== "active") && <p className="muted buy-count" role="status">Showing {list.length} of {products.length} items.</p>}
+
       {list.length === 0 ? (
         <Empty>
           {products.length ? "Nothing matches these filters." : <>Nothing here yet. Add the furniture and appliances you've decided on, with photos, price, supplier and specs.<br />
@@ -296,7 +391,7 @@ export default function Products() {
             <button onClick={importStarter}>Import our appliance list ({STARTER.length})</button></>}
         </Empty>
       ) : view === "table"
-        ? <ProductTable list={list} roomName={roomName} onEdit={setEditing} />
+        ? <ProductTable list={list} roomName={roomName} onEdit={setEditing} sort={sort} onSort={onSort} />
         : <div className="buy-grid">{list.map((p) => <ProductCard key={p.id} p={p} room={p.roomId ? roomName(p.roomId) : undefined} onEdit={() => setEditing(p)} />)}</div>}
 
       {editing && <ProductForm product={editing} onClose={() => setEditing(null)} />}
