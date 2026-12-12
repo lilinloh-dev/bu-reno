@@ -97,7 +97,9 @@ function Shell() {
             <i aria-hidden>{t.icon}</i><span>{t.label}</span>{t.id === "inbox" && fresh > 0 && <em>{fresh}</em>}
           </button>
         ))}
-        <div className="who">{user.name}</div>
+        <button className="who" title="Settings" onClick={() => { go("home"); requestAnimationFrame(() => document.getElementById("settings")?.scrollIntoView()); }}>
+          <i aria-hidden>⚙</i><span>{user.name}</span>
+        </button>
       </nav>
       <main className="main">
         {tab === "home" && <Home go={go} />}

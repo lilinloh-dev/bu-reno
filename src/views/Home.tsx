@@ -3,6 +3,7 @@ import { pdfPreview } from "../pdf";
 import { api, imgUrl, load, money, remove, reportError, save, saveHome, uid, unsortedInbox, uploadImage, useApp } from "../store";
 import { COLLECTION_NAMES, type Contact, type Home as HomeT } from "../types";
 import { confirmDelete, Field, Lightbox, Modal } from "../ui";
+import FeatureLog from "./FeatureLog";
 
 function HomeForm({ onClose }: { onClose: () => void }) {
   const { home } = useApp();
@@ -280,7 +281,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
         </div>
       )}
 
-      <h2 className="section">Settings</h2>
+      <h2 className="section" id="settings">Settings</h2>
       <div className="two">
         <div className="card">
           <h3>Account</h3>
@@ -290,6 +291,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
         </div>
         <Backup />
       </div>
+      <FeatureLog />
 
       {editing && <HomeForm onClose={() => setEditing(false)} />}
       {contact && <ContactForm contact={contact} onClose={() => setContact(null)} />}

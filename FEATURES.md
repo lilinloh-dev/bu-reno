@@ -1,0 +1,396 @@
+# Reno HQ — Feature Log
+Version 0.1.0 · Last updated 2026-12-12
+
+<!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
+
+## Stack
+- Framework: React 18 + Vite 5 (TypeScript)
+- Language: TypeScript
+- Package manager: npm
+- Backend: Cloudflare Worker (single entry, server/index.ts)
+- Database: Cloudflare D1 (SQLite), JSON item rows
+- File storage: Cloudflare R2
+- Background jobs: Cloudflare Workflows
+- Hosting: Cloudflare Workers (static assets + Worker)
+- Auth: Google Identity Services + signed cookies; own OAuth server for the connector
+- AI: Google Gemini (Interactions API)
+- Styling: Plain CSS with custom properties (src/styles.css)
+
+## Summary
+| Category | Count | Live | Partial/Planned |
+|---|---|---|---|
+| Frontend — Pages & Navigation | 13 | 13 | 0 |
+| Frontend — UI & Interactions | 37 | 37 | 0 |
+| Frontend — State & Client Storage | 8 | 8 | 0 |
+| Authentication & Authorisation | 10 | 10 | 0 |
+| Backend — API & Server Logic | 10 | 10 | 0 |
+| Backend — MCP / Agent Tools | 18 | 18 | 0 |
+| Data & Database | 8 | 8 | 0 |
+| Integrations & Third-party Services | 8 | 8 | 0 |
+| AI / ML | 4 | 4 | 0 |
+| Notifications & Messaging | 4 | 4 | 0 |
+| Security & Privacy | 9 | 9 | 0 |
+| Performance & Offline | 5 | 5 | 0 |
+| Accessibility & Localisation | 5 | 5 | 0 |
+| Analytics & Logging | 2 | 2 | 0 |
+| Infrastructure & Deployment | 4 | 4 | 0 |
+| Developer Tooling & Testing | 7 | 7 | 0 |
+| Planned / Partial | 1 | 0 | 1 |
+| **Total** | **153** | **152** | **1** |
+
+## Frontend — Pages & Navigation
+- **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
+  Files: `src/views/Tour.tsx`, `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
+- **App shell with tab navigation** (`live`, user) — Seven tabs (Home, Rooms, To-do, IDs, Buy list, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px.
+  Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
+- **Buy list tab** (`live`, user) — Furniture and appliances being bought: summary tiles, status chips with counts, type and room filters, cards or table view.
+  Files: `src/views/Products.tsx` · Added 2026-12-11
+- **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #buy…) via history.replaceState, so reloads and bookmarks land on the same tab.
+  Files: `src/App.tsx` · Added 2026-11-16
+- **Home tab** (`live`, user) — Home details hero (name, type, address with Google Maps link, area), summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.
+  Files: `src/views/Home.tsx` · Added 2026-11-16
+- **Inbox tab** (`live`, user) — Saved social posts and photos, newest first, with paste-a-link box, archive toggle and per-post actions.
+  Files: `src/views/Inbox.tsx` · Added 2026-11-16
+- **Interior designers (IDs) tab** (`live`, user) — Log of every interior designer contacted: summary tiles, status filter, cards or table view and a quote comparison table.
+  Files: `src/views/Designers.tsx` · Added 2026-12-04
+- **Rooms & ideas tab** (`live`, user) — Room chips (with idea counts), the room's ideas, worries, HDB virtual tour and renders. Add, rename and delete rooms (deletion blocked while it has ideas or worries).
+  Files: `src/views/Rooms.tsx` · Added 2026-11-16
+- **Settings section** (`live`, user) — Settings on the Home tab: account, render status, sign out, backup, and the Feature Log. Reachable from the user's name in the sidebar.
+  Files: `src/views/Home.tsx`, `src/App.tsx` · Added 2026-11-16
+- **Sign-in screen** (`live`, user) — Shown when /api/state returns 401: Google button, setup hint when sign-in isn't configured, local dev sign-in button, and sign-in errors passed back in ?signin_error.
+  Files: `src/App.tsx` · Added 2026-11-16
+- **Spending tab** (`live`, user) — Budget, committed and paid tiles, category breakdown bars (click to filter) and the list of spending records.
+  Files: `src/views/Spend.tsx` · Added 2026-11-16
+- **To-do tab** (`live`, user) — Checklist grouped into sections with a progress bar, hide-done toggle, inline add per section and new sections.
+  Files: `src/views/Todos.tsx` · Added 2026-11-16
+- **Unsorted inbox badge** (`live`, user) — The Inbox tab shows how many saved posts haven't been turned into an idea or archived.
+  Files: `src/App.tsx`, `src/store.ts` · Added 2026-11-16
+
+## Frontend — UI & Interactions
+- **360° design versions** (`live`, user) — When a room has several finished 360° renders, pick which version to show or compare.
+  Files: `src/views/Tour.tsx` · Added 2026-12-10
+- **360° look-around controls** (`live`, user) — Drag to look around, pinch or mouse wheel to zoom (35–105° field of view), arrow keys to turn, Escape to close.
+  Files: `src/views/Tour.tsx` · Added 2026-12-10
+- **Add buy-list item to Spending** (`live`, user) — Turns an item into a Spend record and keeps its amount in step with the price on later saves.
+  Files: `src/views/Products.tsx` · Added 2026-12-11
+- **Budget and category breakdown** (`live`, user) — Set a total budget; tiles for committed, paid, still owed and left/over budget; per-category paid vs owed bars that filter the list.
+  Files: `src/views/Spend.tsx` · Added 2026-11-16
+- **Buy list items** (`live`, user) — Photos, type, room, brand, model, specs (one per line), size, colour, supplier and link, price range seen, actual price and quantity, delivery date, warranty, dislikes and notes; status considering → decided → ordered → delivered / dropped; need or nice-to-have.
+  Files: `src/views/Products.tsx`, `src/types.ts` · Added 2026-12-11
+- **Buy list table view** (`live`, user) — Cards or table toggle with a total.
+  Files: `src/views/Products.tsx` · Added 2026-12-11
+- **Buy list totals** (`live`, user) — Tiles for decided total (and unpriced count), bought total, considering estimate range and necessities still undecided.
+  Files: `src/views/Products.tsx` · Added 2026-12-11
+- **Compare design with handed-over room** (`live`, user) — Lays the 360° design over the original, turning together: Fade (opacity slider) or Split (draggable, keyboard-movable divider).
+  Files: `src/views/Tour.tsx` · Added 2026-12-10
+- **Compare designer quotes** (`live`, user) — Side-by-side table of quoted designers, cheapest first: quote, timeline, payment terms, warranty and rating.
+  Files: `src/views/Designers.tsx` · Added 2026-12-04
+- **Contacts** (`live`, user) — Contractors and suppliers with role, tap-to-call phone, email, link and notes.
+  Files: `src/views/Home.tsx` · Added 2026-11-16
+- **Delete confirmation** (`live`, user) — Every delete asks for confirmation ("This can't be undone").
+  Files: `src/ui.tsx` · Added 2026-11-16
+- **Designer contact log** (`live`, user) — Dated log of each message, call, meeting, site visit or quote per designer, newest first.
+  Files: `src/views/Designers.tsx` · Added 2026-12-04
+- **Designer scorecard** (`live`, user) — Seven criteria (listening, clarity, ideas, quote, references, management, rapport) scored 1–5 with an average badge and notes.
+  Files: `src/views/Designers.tsx`, `src/types.ts` · Added 2026-12-08
+- **Designers table view** (`live`, user) — Cards or table toggle for the IDs list with aligned field rows.
+  Files: `src/views/Designers.tsx` · Added 2026-12-08
+- **Feature Log** (`live`, user) — This list: every feature of the app grouped by category, with search, status and layer filters, technical details and a changelog. Mirrored in FEATURES.md.
+  Files: `src/views/FeatureLog.tsx`, `src/data/features.json`, `src/features.ts` · Added 2026-12-12
+- **Floor plan with dimensions** (`live`, user) — SVG floor plan in the tour with each room's width × depth and area; the current room is highlighted and tapping a room walks there. _Sizes marked ≈ are scaled off HDB's drawing rather than labelled._
+  Files: `src/views/Tour.tsx`, `src/plan.ts` · Added 2026-12-10
+- **HDB show-flat views per room** (`live`, user) — Four flat views (front, right, back, left) of the room as handed over, from HDB's virtual tour, opening in the lightbox.
+  Files: `src/views/Rooms.tsx`, `src/tour.ts`, `public/tour` · Services: HDB virtual tour (static copies) · Added 2026-12-09
+- **Home details editor** (`live`, user) — Edit name, flat type, address, floor area, overall style (used in every render), key facts (label/value pairs), links and notes.
+  Files: `src/views/Home.tsx` · Added 2026-11-16
+- **Home summary tiles** (`live`, user) — Committed spend vs budget, open to-dos, ideas decided and unsorted inbox, each linking to its tab.
+  Files: `src/views/Home.tsx` · Added 2026-11-16
+- **Import starter appliance list** (`live`, user) — One click adds the couple's starter appliance list (skipping names already present).
+  Files: `src/views/Products.tsx` · Added 2026-12-11
+- **Inbox notes, screenshots and archive** (`live`, user) — Note what you like, add screenshots of key moments, archive or delete posts; archived posts hidden by default.
+  Files: `src/views/Inbox.tsx` · Added 2026-11-16
+- **Interior designer records** (`live`, user) — Firm, designer, contacts, source, channel, status, meeting, site visit, quote with quotation photos, scope, timeline, payment terms, warranty, CaseTrust / HDB licence, experience, rating, pros/cons, next step and follow-up date.
+  Files: `src/views/Designers.tsx`, `src/types.ts` · Added 2026-12-04
+- **Modal dialogs** (`live`, user) — Shared modal with Escape to close, click-outside to close, body scroll lock, and a bottom sheet layout on narrow screens.
+  Files: `src/ui.tsx`, `src/styles.css` · Added 2026-11-16
+- **Photo lightbox** (`live`, user) — Full-screen photo viewer: click or arrow keys to step through, Escape to close, with an n / total counter.
+  Files: `src/ui.tsx` · Added 2026-11-16
+- **Photo thumbnails with add/remove** (`live`, user) — Reusable thumbnail strip that opens the lightbox and, when editable, uploads several photos at once and removes them.
+  Files: `src/ui.tsx` · Added 2026-11-16
+- **Plans & documents** (`live`, user) — Upload images or PDFs; rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders. _PDF support added 2026-12-10._
+  Files: `src/views/Home.tsx`, `src/pdf.ts` · Added 2026-11-16
+- **Refine a render** (`live`, user) — Follow-up instruction on a finished render ("make the cabinets darker") edits that image instead of starting again.
+  Files: `src/views/Rooms.tsx`, `server/lib/render.mts` · Added 2026-11-16
+- **Render a room** (`live`, user) — Pick ideas, add direction and choose the shape (16:9, 4:3, 1:1, 3:4, 9:16) to start an AI render; shows how many idea photos and whether the floor plan will be used.
+  Files: `src/views/Rooms.tsx` · Added 2026-11-16
+- **Render cards** (`live`, user) — Each render shows its status (generating, progress of 6 for 360°, error), the brief (expandable), Copy brief to clipboard and delete.
+  Files: `src/views/Rooms.tsx` · Added 2026-11-16
+- **Renovation ideas** (`live`, user) — Ideas per room with details, motivation, worries, still-to-decide, photos, source link and status (considering / decided / dropped); filter by status.
+  Files: `src/views/Rooms.tsx` · Added 2026-11-16
+- **Room sizes drawn on the floor** (`live`, user) — 📏 Sizes draws wall-to-wall length and breadth lines on the floor of bedrooms and living room, and a size label in smaller rooms. _Line positions are hand-calibrated per room; other rooms get a label only._
+  Files: `src/floor.ts`, `src/pano.ts`, `src/views/Tour.tsx` · Added 2026-12-10
+- **Save a link to the inbox** (`live`, user) — Paste any link; it is saved with platform detection and, for TikTok/YouTube, caption and cover image.
+  Files: `src/views/Inbox.tsx`, `server/lib/inbox.mts` · Added 2026-11-16
+- **Spending records** (`live`, user) — Item, total cost, paid so far (with Mark fully paid), category, room, vendor, date, paid by and notes; status Not paid / Part paid / Paid.
+  Files: `src/views/Spend.tsx` · Added 2026-11-16
+- **To-dos with due dates and owners** (`live`, user) — Tick off, edit title, section, due date, who and notes; overdue dates are highlighted.
+  Files: `src/views/Todos.tsx` · Added 2026-11-16
+- **Tour mirrored to our unit** (`live`, internal) — Tour photos are mirrored to match the unit's floor plan; 360° renders made before the flip are mirrored when shown.
+  Files: `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
+- **Turn an inbox post into an idea** (`live`, user) — Prefills the idea form from the AI suggestion (or caption and note) with the post's photos and link; the post then counts as converted.
+  Files: `src/views/Inbox.tsx`, `src/views/Rooms.tsx` · Added 2026-11-16
+- **Worries per part of a room** (`live`, user) — Worries grouped by part of the room (Bed, Floor…), each with the answer and fixes, open/sorted status, optional linked idea and source link; part names suggested from common parts and the room's own.
+  Files: `src/views/Rooms.tsx` · Added 2026-12-10
+
+## Frontend — State & Client Storage
+- **Central client store** (`live`, internal) — Module-level store read with useSyncExternalStore; the whole state comes from GET /api/state.
+  Files: `src/store.ts` · Added 2026-11-16
+- **Download backup** (`live`, user) — Exports home, all collections and every referenced photo/PDF (base64) to one reno-backup-YYYY-MM-DD.json file, with progress.
+  Files: `src/views/Home.tsx` · Added 2026-11-16
+- **Import backup** (`live`, user) — Re-uploads photos with their original ids, then imports items in batches of 20 and reports how many were saved or skipped. Adds and updates only, never deletes. _Saved/skipped report added 2026-11-16 (#2)._
+  Files: `src/views/Home.tsx`, `server/api.mts` · Added 2026-11-16
+- **Live render progress** (`live`, user) — While any render is pending, the Rooms tab reloads state every 4 s.
+  Files: `src/views/Rooms.tsx` · Added 2026-11-16
+- **Optimistic saves** (`live`, internal) — Saves and deletes show immediately, then go to the API; on failure the app shows an error and reloads from the server. Refreshes are skipped while saves are in flight.
+  Files: `src/store.ts` · Added 2026-11-16
+- **Picks up the other person's changes** (`live`, user) — Reloads state every 30 s while the page is visible and whenever it becomes visible again.
+  Files: `src/App.tsx` · Added 2026-11-16
+- **Remembers last room** (`live`, user) — The selected room on the Rooms tab is kept in localStorage (reno.room).
+  Files: `src/views/Rooms.tsx` · Added 2026-11-16
+- **Remembers view choices** (`live`, user) — Cards/table choice on IDs (idView) and Buy list (buyView), and the tour's compare mode, plan and sizes toggles (reno.tour*) are kept in localStorage.
+  Files: `src/views/Designers.tsx`, `src/views/Products.tsx`, `src/views/Tour.tsx` · Added 2026-12-08
+
+## Authentication & Authorisation
+- **Client ID metadata documents** (`live`, internal) — Accepts an https URL as client_id and reads the client's details from it; if it can't be fetched, accepts a return address on the same host.
+  Files: `server/mcp.mts` · Added 2026-12-04
+- **Email allow-list** (`live`, admin) — Only accounts in ALLOWED_EMAILS can sign in; it is re-checked on every request, so removing an email locks that person (and their Claude connection) out at once.
+  Files: `server/lib/auth.mts` · Env: `ALLOWED_EMAILS` · Added 2026-11-16
+- **Google sign-in** (`live`, user) — Google Identity Services button in redirect mode; the server verifies the ID token with Google (audience, issuer, verified email) and sets a session cookie. _Switched from pop-up to full-page redirect on 2026-11-16 because the pop-up ends on a blank page on iPhone._
+  Files: `src/App.tsx`, `server/api.mts`, `server/lib/auth.mts` · Services: Google Identity Services · Env: `GOOGLE_CLIENT_ID` · Added 2026-11-16
+- **Local dev sign-in** (`live`, developer) — With DEV set to true and DEV_LOGIN_EMAIL set in .dev.vars, a button signs in without Google. Never available on the deployed site.
+  Files: `server/lib/auth.mts`, `server/api.mts`, `src/App.tsx` · Env: `DEV`, `DEV_LOGIN_EMAIL` · Added 2026-11-16
+- **OAuth server for the Claude connector** (`live`, user) — OAuth 2.1 authorisation server: metadata at /.well-known/*, dynamic client registration, authorize with Google sign-in and a consent page, token endpoint with PKCE S256 and refresh tokens. Stateless: client ids and tokens are signed. _Access tokens last 1 day, refresh tokens 180 days, codes 5 minutes._
+  Files: `server/mcp.mts`, `server/lib/auth.mts` · Env: `SESSION_SECRET` · Added 2026-12-04
+- **One-time authorisation codes** (`live`, internal) — Each sign-in code is claimed once in D1 (meta table) so it can't be replayed.
+  Files: `server/mcp.mts`, `server/lib/store.mts` · Added 2026-12-04
+- **Return to consent page after sign-in** (`live`, internal) — A short-lived reno_next cookie sends the browser back to /oauth/authorize after Google sign-in when connecting Claude.
+  Files: `server/lib/auth.mts`, `server/api.mts`, `server/mcp.mts` · Added 2026-12-04
+- **Share shortcut token** (`live`, user) — POST /api/inbox also accepts Authorization: Bearer INGEST_TOKEN (constant-time compare) so the iPhone share Shortcut works without a session.
+  Files: `server/lib/auth.mts`, `server/api.mts` · Env: `INGEST_TOKEN` · Added 2026-11-16
+- **Sign out** (`live`, user) — Clears the session cookie and reloads.
+  Files: `src/views/Home.tsx`, `server/api.mts` · Added 2026-11-16
+- **Signed session cookie** (`live`, internal) — HMAC-SHA256-signed reno_session cookie (HttpOnly, Secure, SameSite=Lax) valid 30 days, compared in constant time.
+  Files: `server/lib/auth.mts` · Env: `SESSION_SECRET` · Added 2026-11-16
+
+## Backend — API & Server Logic
+- **Collection CRUD** (`live`, internal) — PUT /api/c/:collection/:id merges fields into an item; DELETE removes it. PUT /api/home patches home details. Collection names and ids are validated.
+  Files: `server/api.mts`, `server/lib/store.mts` · Added 2026-11-16
+- **Deleted renders stay deleted** (`live`, internal) — If a render is deleted while the model works, its finished images are discarded rather than bringing it back.
+  Files: `server/lib/render.mts` · Added 2026-12-10
+- **GET /api/config** (`live`, internal) — Public sign-in config: Google client id, whether dev login is on and whether the server is configured.
+  Files: `server/api.mts`, `server/lib/auth.mts` · Added 2026-11-16
+- **GET /api/state** (`live`, internal) — Returns the user, home, every collection and AI status (ready, image model) in one call.
+  Files: `server/api.mts`, `server/lib/store.mts` · Added 2026-11-16
+- **Image and PDF storage endpoints** (`live`, internal) — POST /api/img uploads (JPEG/PNG/WebP/GIF up to 5.5 MB, PDF up to 30 MB, PDF magic bytes checked); GET serves with long immutable private caching; DELETE removes.
+  Files: `server/api.mts`, `server/lib/inbox.mts`, `server/lib/store.mts` · Added 2026-11-16
+- **JSON API router** (`live`, internal) — Single handler for /api/*: config, auth, state, home, collections, images, render, inbox, analyse and import; JSON errors with status codes and no-store caching.
+  Files: `server/api.mts` · Added 2026-11-16
+- **POST /api/import** (`live`, internal) — Upserts batches of items per collection and returns saved/skipped counts; unknown collections and bad ids are skipped.
+  Files: `server/api.mts` · Added 2026-11-16
+- **POST /api/inbox** (`live`, internal) — Saves a shared link (finds the URL inside shared text) or a raw image body as a photo post. _Photo bodies added 2026-12-10._
+  Files: `server/api.mts`, `server/lib/inbox.mts` · Added 2026-11-16
+- **POST /api/render** (`live`, internal) — Creates a render record (flat or 360°), builds its brief and starts the background workflow.
+  Files: `server/api.mts`, `server/lib/render.mts` · Added 2026-11-16
+- **Render background workflow** (`live`, internal) — Cloudflare Workflow RenderWorkflow runs renders outside the request. 360° renders are six steps (one per face, each retried once, 5-minute timeout) so finished faces survive restarts. _Replaced a Netlify background function on the 2026-12-04 move to Cloudflare._
+  Files: `server/index.ts`, `server/lib/render.mts`, `wrangler.jsonc` · Services: Cloudflare Workflows · Added 2026-12-04
+
+## Backend — MCP / Agent Tools
+- **Claude connector (MCP server)** (`live`, user) — Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude. Bearer token required.
+  Files: `server/mcp.mts` · Added 2026-12-04
+- **Connector entries show who added them** (`live`, user) — Each person connects with their own Google account; items created through Claude record their name.
+  Files: `server/mcp.mts`, `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: add_idea_photo** (`live`, user) — Attach photos to an idea. Inputs: idea, inboxPost (an inbox post's photos) or imageUrl (a public image link).
+  Files: `server/lib/tools.mts` · Added 2026-12-10
+- **Tool: add_to_inbox** (`live`, user) — Save a TikTok, Instagram, YouTube or web link to the inbox. Inputs: url, note.
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: delete_item** (`live`, user) — Permanently delete an item from any collection (rooms only once empty). Inputs: collection, id.
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: find** (`live`, user) — List or search a collection (ideas, worries, todos, expenses, designers, contacts, inbox, rooms, products). Inputs: collection, query, room, status, limit.
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: get_overview** (`live`, user) — Home details, budget and spend totals, rooms with idea counts, open and overdue to-dos, designers with follow-ups due, buy list, unsorted inbox count and today's date (Singapore). No inputs.
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: render_room** (`live`, user) — Start a 360° or single-image render of a room. Inputs: room, ideas, kind (360 | image), note.
+  Files: `server/lib/tools.mts` · Added 2026-12-10
+- **Tool: render_status** (`live`, user) — Latest renders of a room or the whole home with status and progress. Inputs: room?, limit.
+  Files: `server/lib/tools.mts` · Added 2026-12-10
+- **Tool: save_contact** (`live`, user) — Add or update a contact. Inputs: id?, name, role, phone, email, link, notes.
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: save_designer** (`live`, user) — Log or update an interior designer, including scorecard scores and a dated contact-log entry (log: date, kind, note).
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: save_expense** (`live`, user) — Record or update spending in S$. Inputs: id?, item, amount, paid, category, room, vendor, date, paidBy, notes.
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: save_idea** (`live`, user) — Add or update an idea. Inputs: id?, title, room, details, motivation, worries, pending, status, sourceUrl.
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: save_product** (`live`, user) — Add or update a buy-list item: name, kind, room, status, necessity, brand, model, supplier, link, prices, qty, specs, size, colour, warranty, deliveryOn, dislikes, notes, imageUrl.
+  Files: `server/lib/tools.mts` · Added 2026-12-11
+- **Tool: save_room** (`live`, user) — Add or rename a room. Inputs: id?, name.
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: save_todo** (`live`, user) — Add or update a to-do. Inputs: id?, title, group, done, due, assignee, notes.
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: save_worry** (`live`, user) — Add or update a worry about part of a room. Inputs: id?, room, part, worry, answer, status, idea, sourceUrl.
+  Files: `server/lib/tools.mts` · Added 2026-12-10
+- **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links.
+  Files: `server/lib/tools.mts` · Added 2026-12-04
+
+## Data & Database
+- **Bundled tour photos** (`live`, internal) — HDB show-flat photos for 10 rooms (6 cube faces, 4 views and thumbnails each) shipped as static files.
+  Files: `public/tour`, `src/tour.ts` · Added 2026-12-09
+- **D1 items table** (`live`, internal) — One row per item: items(col, id, data JSON, PRIMARY KEY (col, id)). Saves merge with SQLite json_patch inside the database, so two people saving at once don't overwrite each other.
+  Files: `server/lib/store.mts` · Services: Cloudflare D1 · Added 2026-12-04
+- **D1 meta table** (`live`, internal) — meta(key, value) holds the home details (merged with json_patch) and once/* keys for one-time OAuth codes.
+  Files: `server/lib/store.mts` · Services: Cloudflare D1 · Added 2026-12-04
+- **Data collections** (`live`, internal) — rooms, ideas, todos, expenses, renders, inbox, contacts, designers, worries, products, plus the home record. Types in src/types.ts.
+  Files: `server/lib/store.mts`, `src/types.ts` · Added 2026-11-16
+- **Floor plan dimensions** (`live`, internal) — Room outlines and sizes in mm from HDB's 5-room Type 3 plan, with area calculation.
+  Files: `src/plan.ts` · Added 2026-12-10
+- **R2 photo bucket** (`live`, internal) — Photos, PDFs and renders stored in R2 (bu-reno-images) by id with their content type.
+  Files: `server/lib/store.mts`, `wrangler.jsonc` · Services: Cloudflare R2 · Added 2026-12-04
+- **Tables created on first use** (`live`, internal) — CREATE TABLE IF NOT EXISTS runs once per Worker instance, so a fresh database needs no migration step. _No migration files; the schema is schemaless JSON per item._
+  Files: `server/lib/store.mts` · Added 2026-12-04
+- **updatedAt timestamps** (`live`, internal) — Every save stamps updatedAt on the item or home record.
+  Files: `server/lib/store.mts` · Added 2026-12-04
+
+## Integrations & Third-party Services
+- **Address opens Google Maps** (`live`, user) — The home address links to a Google Maps search.
+  Files: `src/views/Home.tsx` · Services: Google Maps · Added 2026-11-16
+- **Android share target** (`live`, user) — The installed app appears in Android's share sheet (manifest share_target); shared links open the Inbox and are saved.
+  Files: `public/manifest.webmanifest`, `src/App.tsx` · Added 2026-11-16
+- **Download photos from links** (`live`, internal) — Fetches a public image URL (type and size checked, 6 s timeout) into storage, used by oEmbed covers and the connector.
+  Files: `server/lib/inbox.mts` · Added 2026-11-16
+- **Gemini Interactions API client** (`live`, internal) — Plain fetch client for Gemini's Interactions API (image generation and JSON output), with store: false.
+  Files: `server/lib/gemini.mts` · Services: Google Gemini · Env: `GEMINI_API_KEY`, `GEMINI_IMAGE_MODEL`, `GEMINI_TEXT_MODEL` · Added 2026-11-16
+- **HDB virtual tour source** (`live`, user) — Link to HDB's original show-flat tour; its photos and doorway positions are the basis of the walk-through.
+  Files: `src/tour.ts`, `src/views/Rooms.tsx` · Services: HDB · Added 2026-12-09
+- **iPhone share Shortcuts** (`live`, user) — Documented Shortcuts post links or photos from the iOS share sheet to /api/inbox with the ingest token.
+  Files: `README.md`, `server/api.mts` · Added 2026-11-16
+- **Link previews for TikTok and YouTube** (`live`, user) — oEmbed lookups fill in caption, author and cover image (downloaded into storage) for TikTok and YouTube links; platform detected for Instagram, Xiaohongshu and other links. _Instagram publishes neither caption nor image, so Instagram links arrive bare. 6 s timeout._
+  Files: `server/lib/inbox.mts` · Services: TikTok oEmbed, YouTube oEmbed · Added 2026-11-16
+- **PDF previews (pdf.js)** (`live`, user) — First page of an uploaded PDF rendered to a JPEG in the browser for its card, and so a PDF floor plan can feed renders.
+  Files: `src/pdf.ts` · Services: pdfjs-dist · Added 2026-12-10
+
+## AI / ML
+- **AI 360° render** (`live`, user) — Redesigns the room's six 360° photos one at a time, giving each the already-done neighbouring views so materials carry across seams; strict rules keep walls, windows and doors in place.
+  Files: `server/lib/render.mts`, `server/index.ts` · Services: Google Gemini · Env: `GEMINI_API_KEY`, `GEMINI_IMAGE_MODEL`, `GEMINI_TEXT_MODEL` · Added 2026-12-10
+- **AI idea suggestion** (`live`, user) — Reads a post's caption, note and up to 8 screenshots and returns a structured idea (room, title, details, motivation, worries, pending) using a JSON schema. _Default text model gemini-3.8-flash._
+  Files: `server/api.mts`, `src/views/Inbox.tsx` · Services: Google Gemini · Env: `GEMINI_API_KEY`, `GEMINI_IMAGE_MODEL`, `GEMINI_TEXT_MODEL` · Added 2026-11-16
+- **AI room render** (`live`, user) — Builds a brief from the home style, room and chosen ideas and sends it with the floor plan and up to 10 idea photos to Gemini's image model; 2K JPEG output. _Default image model gemini-nano-banana-2.1._
+  Files: `server/lib/render.mts`, `server/lib/gemini.mts` · Services: Google Gemini · Env: `GEMINI_API_KEY`, `GEMINI_IMAGE_MODEL`, `GEMINI_TEXT_MODEL` · Added 2026-11-16
+- **Render brief without a key** (`live`, user) — Without GEMINI_API_KEY, a render is saved as an error with its written brief, which can be copied into any image tool; Suggest idea is hidden.
+  Files: `server/lib/render.mts`, `src/views/Rooms.tsx` · Env: `GEMINI_API_KEY` · Added 2026-11-16
+
+## Notifications & Messaging
+- **Designer follow-ups due** (`live`, user) — Tile on the IDs tab turns red and lists designers whose follow-up date has arrived.
+  Files: `src/views/Designers.tsx` · Added 2026-12-04
+- **Error toasts** (`live`, user) — Failed saves and other errors show as a toast (role=alert) for five seconds; the app then reloads state from the server.
+  Files: `src/App.tsx`, `src/store.ts` · Added 2026-11-16
+- **Import result message** (`live`, user) — After an import, a status message says how many items were saved and skipped, or that it stopped part-way and is safe to retry.
+  Files: `src/views/Home.tsx` · Added 2026-11-16
+- **Overdue to-dos** (`live`, user) — Due dates in the past are highlighted on open to-dos; the connector's overview lists overdue ones.
+  Files: `src/views/Todos.tsx`, `server/lib/tools.mts` · Added 2026-11-16
+
+## Security & Privacy
+- **Connector error masking** (`live`, internal) — Unexpected tool errors are logged server-side and Claude gets a generic message; only deliberate user errors are passed through.
+  Files: `server/mcp.mts`, `server/lib/tools.mts` · Added 2026-12-04
+- **CORS on connector endpoints** (`live`, internal) — The MCP and OAuth endpoints answer preflight and allow cross-origin calls with Authorization and MCP headers.
+  Files: `server/mcp.mts` · Added 2026-12-04
+- **Hardened consent page** (`live`, internal) — The connector's consent page sends CSP frame-ancestors 'none' and X-Frame-Options: DENY, escapes all values and only redirects to registered return addresses.
+  Files: `server/mcp.mts` · Added 2026-12-04
+- **Input validation** (`live`, internal) — Ids match ^[A-Za-z0-9_-]{1,64}$, collections are allow-listed, upload types and sizes are checked, and text fields are length-capped.
+  Files: `server/lib/store.mts`, `server/api.mts`, `server/lib/inbox.mts` · Added 2026-11-16
+- **No personal data in the repo** (`live`, developer) — .gitignore excludes .dev.vars, .env, backups and import files; all data lives in the Cloudflare account.
+  Files: `.gitignore` · Added 2026-11-16
+- **Not indexed by search engines** (`live`, internal) — robots noindex, nofollow meta tag on the app.
+  Files: `index.html` · Added 2026-11-16
+- **PKCE and redirect checks** (`live`, internal) — Authorisation requires S256 PKCE; redirect URIs must be https (or localhost); client metadata URLs must be public hosts.
+  Files: `server/mcp.mts` · Added 2026-12-04
+- **Safe file serving** (`live`, internal) — Images and PDFs are served only to signed-in users with X-Content-Type-Options: nosniff and private caching.
+  Files: `server/api.mts` · Added 2026-11-16
+- **Sign-in CSRF check** (`live`, internal) — Google's g_csrf_token double-submit cookie must match the posted form value.
+  Files: `server/api.mts` · Added 2026-11-16
+
+## Performance & Offline
+- **Installable web app** (`live`, user) — Web app manifest (standalone, theme colour, SVG icon, apple-touch-icon) lets the app be added to the home screen. _No service worker, so there is no offline mode._
+  Files: `public/manifest.webmanifest`, `index.html`, `public/icon.svg` · Added 2026-11-16
+- **Lazy-loaded thumbnails** (`live`, internal) — Thumbnails, idea covers, renders and document previews use loading="lazy"; tour views use small thumbnail files.
+  Files: `src/ui.tsx`, `src/views/Rooms.tsx`, `src/views/Home.tsx` · Added 2026-11-16
+- **pdf.js loaded on demand** (`live`, internal) — pdfjs-dist and its worker are dynamically imported only when a PDF is added.
+  Files: `src/pdf.ts` · Added 2026-12-10
+- **Photo compression before upload** (`live`, user) — Photos are resized to at most 1800 px and re-encoded as JPEG (quality 0.85) in the browser; GIFs and small JPEGs are sent as is.
+  Files: `src/store.ts` · Added 2026-11-16
+- **WebGL 360° viewer** (`live`, internal) — Custom WebGL shader renders the six cube photos with soft blending of overlaps to hide seams between separately edited faces, plus a floor overlay for sizes.
+  Files: `src/pano.ts` · Added 2026-12-10
+
+## Accessibility & Localisation
+- **ARIA labels and roles** (`live`, user) — Dialogs use role=dialog and aria-modal, the nav marks the current tab with aria-current, toggles use aria-pressed, icon buttons have aria-label, toasts use role=alert.
+  Files: `src/ui.tsx`, `src/App.tsx`, `src/views/Products.tsx` · Added 2026-11-16
+- **Keyboard support** (`live`, user) — Escape closes dialogs, lightbox and tour; arrow keys page photos, turn the 360° view and move the compare divider.
+  Files: `src/ui.tsx`, `src/views/Tour.tsx` · Added 2026-11-16
+- **Mobile layout and safe areas** (`live`, user) — Responsive layouts at 760/640/560/520/420 px, bottom sheets on phones and safe-area insets for the bottom tab bar.
+  Files: `src/styles.css`, `index.html` · Added 2026-11-16
+- **Reduced motion** (`live`, user) — Spinners slow down when the system asks for reduced motion.
+  Files: `src/styles.css` · Added 2026-11-16
+- **Singapore money and dates** (`live`, user) — Amounts formatted as SGD with en-SG; dates shown en-SG; the connector uses Asia/Singapore for today's date. _English only; no translations._
+  Files: `src/store.ts`, `src/ui.tsx`, `server/lib/tools.mts` · Added 2026-11-16
+
+## Analytics & Logging
+- **Who added what** (`live`, user) — Ideas, worries, designers, products, renders, inbox posts and log entries record the name of the person who added them.
+  Files: `src/views/Rooms.tsx`, `server/lib/tools.mts`, `server/lib/inbox.mts` · Added 2026-11-16
+- **Worker logs** (`live`, developer) — Cloudflare Workers observability is on; server errors, refused connector authorisations and client-metadata fallbacks are logged with console.error / console.log.
+  Files: `wrangler.jsonc`, `server/api.mts`, `server/mcp.mts` · Services: Cloudflare Workers Logs · Added 2026-12-04
+
+## Infrastructure & Deployment
+- **Build and deploy scripts** (`live`, developer) — npm run build generates Worker types, type-checks app and server, and builds with Vite; npm run deploy runs wrangler deploy. Cloudflare's Git integration deploys on merge.
+  Files: `package.json` · Services: Cloudflare Workers Builds · Added 2026-12-04
+- **Cloudflare Worker hosting** (`live`, developer) — One Worker serves the API, the connector and the static app (assets with single-page-app fallback; Worker runs first for /api/*, /mcp, /oauth/*, /.well-known/*). _Moved from Netlify on 2026-12-04._
+  Files: `wrangler.jsonc`, `server/index.ts` · Services: Cloudflare Workers · Added 2026-12-04
+- **Database, bucket and workflow bindings** (`live`, developer) — D1 (DB), R2 (IMAGES) and Workflow (RENDER) bindings, created on first deploy; nodejs_compat flag.
+  Files: `wrangler.jsonc` · Services: Cloudflare D1, Cloudflare R2, Cloudflare Workflows · Added 2026-12-04
+- **Settings from Worker variables** (`live`, developer) — Settings read from the Worker env (dashboard Variables and Secrets, or .dev.vars locally); keep_vars stops deploys from removing them.
+  Files: `server/lib/settings.mts`, `wrangler.jsonc` · Env: `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, `SESSION_SECRET`, `GEMINI_API_KEY`, `INGEST_TOKEN`, `GEMINI_IMAGE_MODEL`, `GEMINI_TEXT_MODEL`, `DEV`, `DEV_LOGIN_EMAIL` · Added 2026-12-04
+
+## Developer Tooling & Testing
+- **CLAUDE.md maintenance rule** (`live`, developer) — Tells future Claude sessions to update the Feature Log whenever a feature changes.
+  Files: `CLAUDE.md` · Added 2026-12-12
+- **Feature Log generator** (`live`, developer) — npm run features:md checks src/data/features.json (unique ids, known categories, real file paths, no secret-looking values), sorts it and writes FEATURES.md.
+  Files: `scripts/features-md.mjs`, `package.json` · Added 2026-12-12
+- **Floor calibration grid** (`live`, developer) — Setting localStorage reno.floorDebug to an angle draws a calibration grid on the tour floor, used to fit room sizes.
+  Files: `src/views/Tour.tsx`, `src/floor.ts` · Added 2026-12-10
+- **Generated Worker types** (`live`, developer) — npm run types writes server/worker-configuration.d.ts from wrangler.jsonc (git-ignored).
+  Files: `package.json` · Added 2026-12-04
+- **Local dev server** (`live`, developer) — npm run dev builds and runs everything in wrangler dev with local D1, R2 and workflows; npm run dev:ui runs Vite with hot reload, proxying server paths to wrangler.
+  Files: `package.json`, `vite.config.ts` · Added 2026-12-04
+- **README setup guide** (`live`, developer) — Deploy, Google client, secrets, connector, share Shortcut and local dev instructions.
+  Files: `README.md` · Added 2026-11-16
+- **TypeScript type checks** (`live`, developer) — Strict TypeScript for the app (tsconfig.json) and the Worker (server/tsconfig.json), run in every build. _No tests, linter or formatter are set up._
+  Files: `tsconfig.json`, `server/tsconfig.json`, `package.json` · Added 2026-11-16
+
+## Planned / Partial
+- **MCP resources and prompts** (`partial`, developer) — resources/list and prompts/list are answered with empty lists; only tools are offered.
+  Files: `server/mcp.mts` · Added 2026-12-04
+
+## Changelog
+- 2026-12-12 — Added the Feature Log (Settings), FEATURES.md and its generator.
+- 2026-12-11 — Buy list: furniture & appliances with photos, specs, supplier and prices.
+- 2026-12-10 — Connector: attach photos to ideas and start renders; share photos to the inbox.
+- 2026-12-10 — 360° tour: compare design with the room as handed over (fade or split).
+- 2026-12-10 — 360° tour: room sizes on the floor; PDFs in plans & documents.
+- 2026-12-10 — 360° tour: mirrored to match the unit; floor plan with each room's dimensions.
+- 2026-12-10 — Rooms: worries for each part of a room, also saved from Claude.
+- 2026-12-10 — 360° walk-through of the flat and 360° renders that update it.
+- 2026-12-09 — Rooms: HDB virtual tour views for each room.
+- 2026-12-08 — IDs: scorecard per designer, aligned card fields and a table view.
+- 2026-12-04 — Moved hosting from Netlify to Cloudflare; settings read from the Worker env.
+- 2026-12-04 — Claude connector (MCP) with OAuth, client ID metadata documents and fallback.
+- 2026-12-04 — IDs tab to log interior designers contacted.
+- 2026-11-16 — Imports report what was saved; Google redirect sign-in instead of the pop-up.
+- 2026-11-16 — First version of Reno HQ.

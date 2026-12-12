@@ -8,7 +8,8 @@
     "dev:ui": "vite",
     "build": "wrangler types server/worker-configuration.d.ts > /dev/null && tsc --noEmit && tsc --noEmit -p server && vite build",
     "deploy": "npm run build && wrangler deploy",
-    "types": "wrangler types server/worker-configuration.d.ts"
+    "types": "wrangler types server/worker-configuration.d.ts",
+    "features:md": "node scripts/features-md.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "^4.10.38",
