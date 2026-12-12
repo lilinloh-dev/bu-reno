@@ -5,6 +5,11 @@ A couple's home renovation planner: React + Vite app and a Cloudflare Worker (AP
 - `npm run build` type-checks the app and the Worker and builds the app. There are no tests or linter.
 - Nothing personal (addresses, emails, backups, secrets) goes in this repository.
 
+## Git workflow
+
+- After finishing each task, commit the changes with a clear, descriptive message and push straight to `main`.
+- Don't create branches or pull requests unless I explicitly ask for them.
+
 ## Feature Log
 This repo has a feature log in `src/data/features.json`, rendered in Settings (Home tab → Settings → Feature Log, `src/views/FeatureLog.tsx`) and mirrored in `FEATURES.md`.
 Whenever you add, change, or remove a feature (frontend, backend, infra, tooling — anything):
