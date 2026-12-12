@@ -12,10 +12,11 @@ personal is kept in this repository.
 
 | Tab | What it does |
 | --- | --- |
-| **Home** | Address, flat type, floor area, key facts, links, contacts, plans and documents. Pick which image is the floor plan used for renders. Backup download / import lives here too. |
-| **Rooms** | Ideas grouped by room, each with photos, details, motivation, worries, things still to decide, a status (considering / decided / dropped) and a source link. **Render room** turns the chosen ideas, their photos and the floor plan into an image, which you can then refine with follow-up instructions. |
+| **Home** | Address, flat type, floor area, key facts, links, contacts, plans and documents (images or PDFs; a PDF's card shows its first page and opens the PDF). Pick which image or PDF is the floor plan used for renders. Backup download / import lives here too. |
+| **Rooms** | Ideas grouped by room, each with photos, details, motivation, worries, things still to decide, a status (considering / decided / dropped) and a source link. **Worries** sit under each room's ideas, grouped by part of the room (Bed, Floor, Wardrobe…): the worry, the answer and fixes you found (e.g. from a Claude chat), open or sorted, and optionally the idea it's about. **Render room** turns the chosen ideas, their photos and the floor plan into an image, which you can then refine with follow-up instructions. Each room also shows the HDB show-flat virtual tour, and **Walk through in 360°** opens a 360° walk-through of the flat (drag to look around, arrows to walk between rooms). **Render 360°** redesigns a room's six 360° photos with the chosen ideas, and the walk-through then shows your design, with a switch back to the room as handed over. **Compare** lays the design over the room as handed over, turning with it as you look around: **Fade** blends the two with a slider, **Split** shows the original left and the design right of a line you drag. In the walk-through, **📏 Sizes** draws each room's length and breadth on the floor (wall-to-wall lines in the bedrooms and living room, a size label in the smaller areas; positions in `src/floor.ts`), and **📐 Plan** shows the floor plan with each room's width and depth (from HDB's dimensioned plan, in `src/plan.ts`). Tour photos live in `public/tour/<room id>/`; room links and the photo layout are in `src/tour.ts`. |
 | **To-do** | Checklist in sections, with due dates, owner and notes. |
 | **IDs** | Log every interior designer you contact: date and channel, how you found them, meetings, quote (with photos of the quotation), scope, timeline, payment terms, warranty, CaseTrust / HDB licence, rating, pros and cons, next step with a follow-up date, and a dated log of each conversation. Quotes are compared side by side. |
+| **Buy list** | Furniture and appliances: photos, type, room, brand and model, specs and features (one per line), size, colour, supplier and product link, the price range seen while shopping around, the actual price and quantity, delivery date, warranty, dislikes and notes. Status runs considering → decided → ordered → delivered (or dropped), each marked a necessity or optional. Cards or a table with a total; tiles show what's decided, what's bought and which necessities are still undecided. **Add to Spending** turns an item into a Spend record and keeps its amount in step with the price. **Import our appliance list** loads the starter list from our old budget spreadsheet. |
 | **Spend** | Budget, committed vs paid, breakdown by category, per-item records with deposits. |
 | **Inbox** | Paste or share a link. TikTok and YouTube links pull in the caption and cover image automatically. Add screenshots, get an AI-suggested idea, and turn it into an idea in one tap. |
 
@@ -79,8 +80,8 @@ same data as the app.
    approve the connection. Each of you connects with your own account, so entries show who added them.
 
 What Claude can do: an overview of the whole project; find and search; add or update rooms, ideas,
-to-dos, spending, interior designers (including dated contact-log entries) and contacts; save links to
-the inbox; update home details; delete items (it asks first). Photos are added in the app.
+worries about each part of a room (e.g. "save this to the Master Bedroom worries under Bed"), to-dos, spending, interior designers (including dated contact-log entries), furniture and appliances on the buy list (with a photo from a public image link) and contacts; save links to
+the inbox; update home details; delete items (it asks first); attach photos to an idea from an inbox post or a public image link; start a render of a room (360° or a single image) and check on it. Claude can't take an image pasted into the chat, so share the picture to Reno HQ from your phone first (below): "add the laundry screenshot I just shared to the laundry wall idea and render the service yard in 360°".
 
 Removing someone from `ALLOWED_EMAILS` cuts off their Claude connection too. Changing `SESSION_SECRET`
 disconnects everyone (reconnect from Claude's connector settings).
@@ -96,6 +97,11 @@ disconnects everyone (reconnect from Claude's connector settings).
      Method **POST**, Header `Authorization` = `Bearer <your INGEST_TOKEN>`, Request Body **JSON**
      with a field `text` set to **Shortcut Input**.
   4. In TikTok / Instagram: **Share → Save to Reno**.
+- **Photos and screenshots (iPhone):** make a second Shortcut, "Save photo to Reno": **Show in Share Sheet**
+  accepting **Images**; action **Convert Image** to JPEG; action **Get Contents of URL** with URL
+  `https://bu-reno.you.workers.dev/api/inbox`, Method **POST**, Header `Authorization` = `Bearer <your INGEST_TOKEN>`,
+  Request Body **File** set to the **Converted Image**. In Photos: **Share → Save photo to Reno**. It arrives in the
+  Inbox as a "Photo" post, which you (or Claude) can make into an idea or add to one.
 - Or just paste the link into the Inbox tab.
 
 What the app can see from a link: TikTok and YouTube publish the caption and cover image for public

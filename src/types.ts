@@ -5,7 +5,8 @@ export type Home = {
   budget?: number; floorPlanImageId?: string;
   facts?: { k: string; v: string }[];
   links?: { label: string; url: string }[];
-  docs?: { imageId: string; title: string }[];
+  /** Plans and documents: an image, or a PDF (`pdf`) with a JPEG of its first page (`previewId`). */
+  docs?: { imageId: string; title: string; pdf?: boolean; previewId?: string }[];
 };
 
 export type Room = { id: string; name: string; order: number };
@@ -14,11 +15,21 @@ export type Idea = {
   id: string; roomId: string; title: string; details?: string; motivation?: string; worries?: string; pending?: string;
   status: IdeaStatus; images: string[]; sourceUrl?: string; by?: string; createdAt: number;
 };
+export type WorryStatus = "open" | "sorted";
+/** A worry about one part of a room (bed, floor, wardrobe…), with the answer or fixes found, e.g. from a Claude chat. */
+export type Worry = {
+  id: string; roomId: string; part: string; worry: string; answer?: string; status: WorryStatus;
+  ideaId?: string; sourceUrl?: string; by?: string; createdAt: number;
+};
 export type Todo = { id: string; title: string; group: string; done: boolean; due?: string; assignee?: string; notes?: string; order: number; createdAt: number };
 export type Expense = { id: string; item: string; category: string; roomId?: string; vendor?: string; amount: number; paid: number; date?: string; paidBy?: string; notes?: string; createdAt: number };
 export type Render = {
   id: string; roomId: string; ideaIds: string[]; note?: string; prompt: string; aspect: string;
   status: "pending" | "done" | "error"; imageId?: string; error?: string; parentImageId?: string; by?: string; createdAt: number;
+  /** "tour": a 360° render, stored as six photos (see src/tour.ts) in `faces`, `progress` of 6 done so far. */
+  kind?: "tour"; faces?: string[]; fov?: number; progress?: number;
+  /** "unit": made from the tour photos mirrored to match our unit's floor plan. Older 360° renders are mirrored when shown. */
+  orient?: "unit";
 };
 export type Suggestion = { room?: string; title?: string; details?: string; motivation?: string; worries?: string; pending?: string };
 export type InboxItem = {
@@ -63,8 +74,21 @@ export type Designer = {
   log: DesignerLog[]; by?: string; createdAt: number;
 };
 
-export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[] };
+export type ProductStatus = "considering" | "decided" | "ordered" | "delivered" | "dropped";
+/** A piece of furniture, an appliance or anything else we're buying for the home. */
+export type Product = {
+  id: string; name: string; kind: string; roomId?: string; status: ProductStatus; necessity?: "need" | "nice";
+  brand?: string; model?: string; supplier?: string; link?: string;
+  /** Price range seen while shopping around, and the price we actually pay (each, in S$). */
+  priceLow?: number; priceHigh?: number; price?: number; qty?: number;
+  specs?: string; size?: string; colour?: string; warranty?: string; deliveryOn?: string;
+  dislikes?: string; notes?: string; images: string[];
+  /** The Spend record made from this item, if any. */
+  expenseId?: string; by?: string; createdAt: number;
+};
+
+export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[]; products: Product[] };
 export type CollectionName = keyof Collections;
 export type AppState = Collections & { user: User; home: Home; ai: { ready: boolean; imageModel: string } };
 
-export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers"];
+export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries", "products"];

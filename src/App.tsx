@@ -6,6 +6,7 @@ import Todos from "./views/Todos";
 import Spend from "./views/Spend";
 import Inbox, { addLink } from "./views/Inbox";
 import Designers from "./views/Designers";
+import Products from "./views/Products";
 
 type Config = { googleClientId: string; devLogin: boolean; configured: boolean };
 declare global {
@@ -17,6 +18,7 @@ const TABS = [
   { id: "rooms", label: "Rooms", icon: "▦" },
   { id: "todos", label: "To-do", icon: "✓" },
   { id: "designers", label: "IDs", icon: "✎" },
+  { id: "buy", label: "Buy list", icon: "◧" },
   { id: "spend", label: "Spend", icon: "$" },
   { id: "inbox", label: "Inbox", icon: "↓" },
 ];
@@ -95,13 +97,16 @@ function Shell() {
             <i aria-hidden>{t.icon}</i><span>{t.label}</span>{t.id === "inbox" && fresh > 0 && <em>{fresh}</em>}
           </button>
         ))}
-        <div className="who">{user.name}</div>
+        <button className="who" title="Settings" onClick={() => { go("home"); requestAnimationFrame(() => document.getElementById("settings")?.scrollIntoView()); }}>
+          <i aria-hidden>⚙</i><span>{user.name}</span>
+        </button>
       </nav>
       <main className="main">
         {tab === "home" && <Home go={go} />}
         {tab === "rooms" && <Rooms />}
         {tab === "todos" && <Todos />}
         {tab === "designers" && <Designers />}
+        {tab === "buy" && <Products />}
         {tab === "spend" && <Spend />}
         {tab === "inbox" && <Inbox />}
       </main>

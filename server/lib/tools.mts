@@ -1,5 +1,6 @@
 import * as db from "./store.mts";
-import { addToInbox } from "./inbox.mts";
+import { addToInbox, storeRemoteImage } from "./inbox.mts";
+import { createRender, RenderError } from "./render.mts";
 
 /** The Claude connector's tools: the same data and rules as the web app. */
 
@@ -32,7 +33,10 @@ const ID_CRITERIA: Record<string, string> = {
   management: "Manages the site personally (visits, updates, defects)",
   rapport: "Easy to work with for months",
 };
-const FINDABLE = ["ideas", "todos", "expenses", "designers", "contacts", "inbox", "rooms"] as const;
+const WORRY_STATUS = ["open", "sorted"] as const;
+const PRODUCT_STATUS = ["considering", "decided", "ordered", "delivered", "dropped"] as const;
+const PRODUCT_KINDS = ["Furniture", "Appliance", "Lighting", "Electronics", "Soft furnishing", "Decor", "Other"] as const;
+const FINDABLE = ["ideas", "worries", "todos", "expenses", "designers", "contacts", "inbox", "rooms", "products"] as const;
 
 class UserError extends Error {}
 export const isUserError = (e: unknown): e is Error => e instanceof UserError;
@@ -76,7 +80,7 @@ function present(col: string, item: db.Item, rooms: Map<string, string>) {
   if (Array.isArray(images)) out.photos = images.length;
   if (Array.isArray(quoteImages)) out.quotePhotos = quoteImages.length;
   if (typeof item.roomId === "string") { out.room = rooms.get(item.roomId) || "(deleted room)"; delete out.roomId; }
-  if (col === "expenses" && !item.roomId) out.room = "Whole home";
+  if ((col === "expenses" || col === "products") && !item.roomId) out.room = "Whole home";
   if (typeof item.createdAt === "number") out.createdAt = new Date(item.createdAt).toISOString().slice(0, 10);
   return out;
 }
@@ -90,6 +94,15 @@ const ideaFields = {
   pending: str("Things still to decide"),
   status: oneOf(IDEA_STATUS, "considering (default), decided, or rejected (shown as Dropped)"),
   sourceUrl: str("Link the idea came from"),
+};
+const worryFields = {
+  room: str("Room name, as listed by get_overview"),
+  part: str("Which part of the room it's about, e.g. Bed, Floor, Wardrobe, Window, Ceiling, Lighting. Reuse a part name the room already has where one fits (find with collection worries)"),
+  worry: str("The worry, in the person's words, e.g. Kicked the bed frame leg while walking; a frame flush to the floor is hard to clean under"),
+  answer: str("What we found out: answers, options and fixes, e.g. a summary of the advice from a Claude chat. Send the full text; it replaces what's there"),
+  status: oneOf(WORRY_STATUS, "open (default) or sorted (we're happy with the answer)"),
+  idea: str("Optional: id of the idea this worry is about (from find), to link them"),
+  sourceUrl: str("Link to where the answer came from, e.g. the Claude chat or an article"),
 };
 const todoFields = {
   title: str("The to-do"),
@@ -139,13 +152,29 @@ const designerFields = {
   log: obj({ date: date("When (defaults to today)"), kind: oneOf(LOG_KINDS, "Type of contact"), note: str("What was discussed, promised or sent") }, ["note"]),
 };
 
+const productFields = {
+  name: str("What it is, e.g. Fridge, 3-seater sofa"),
+  kind: oneOf(PRODUCT_KINDS, "Type (default Furniture)"),
+  room: str('Room name, or "Whole home" (default)'),
+  status: oneOf(PRODUCT_STATUS, "considering, decided (default for a new item), ordered, delivered, dropped"),
+  necessity: oneOf(["need", "nice"], "need (a necessity) or nice (optional)"),
+  brand: str("Brand"), model: str("Model name or number"),
+  supplier: str("Shop or supplier, e.g. Courts, Gain City, IKEA"), link: str("Product page link"),
+  priceLow: num("Lowest price seen, S$ each"), priceHigh: num("Highest price seen, S$ each"), price: num("Actual price we pay, S$ each"),
+  qty: { type: "integer", minimum: 1, description: "How many (default 1)" },
+  specs: str("Specs and features, one per line. Send the full list; it replaces what's there"),
+  size: str("Dimensions, e.g. 220 × 95 × 85 cm"), colour: str("Colour / finish"), warranty: str("Warranty"),
+  deliveryOn: date("Delivery date"), dislikes: str("What we don't like about it"), notes: str("Notes"),
+  imageUrl: str("Optional: link to a public JPEG, PNG, WebP or GIF photo of it, to add to its photos"),
+};
+
 const withId = (fields: Schema, what: string) => ({ id: str(`Id of the ${what} to update. Leave out to add a new one.`), ...fields });
 
 export const TOOLS: Tool[] = [
   {
     name: "get_overview",
     title: "Renovation overview",
-    description: "Start here. Home details, budget and spending totals, rooms with idea counts, open and overdue to-dos, interior designers (IDs) with follow-ups due, unsorted inbox count and today's date in Singapore.",
+    description: "Start here. Home details, budget and spending totals, rooms with idea counts, open and overdue to-dos, interior designers (IDs) with follow-ups due, the furniture & appliance buy list, unsorted inbox count and today's date in Singapore.",
     inputSchema: obj({}),
     annotations: { readOnlyHint: true },
     async run() {
@@ -165,6 +194,8 @@ export const TOOLS: Tool[] = [
           id: r.id, name: r.name,
           ideas: s.ideas.filter((i) => i.roomId === r.id).length,
           decided: s.ideas.filter((i) => i.roomId === r.id && i.status === "decided").length,
+          openWorries: s.worries.filter((w) => w.roomId === r.id && w.status !== "sorted").length,
+          parts: [...new Set(s.worries.filter((w) => w.roomId === r.id).map((w) => String(w.part)))],
         })),
         todos: {
           open: open.length, done: s.todos.length - open.length,
@@ -178,6 +209,15 @@ export const TOOLS: Tool[] = [
           followUpsDue: active.filter((d) => d.followUp && String(d.followUp) <= t).map((d) => ({ id: d.id, firm: d.firm, followUp: d.followUp, nextStep: d.nextStep })),
           quotes: s.designers.filter((d) => d.quote && d.status !== "dropped").map((d) => ({ id: d.id, firm: d.firm, quote: d.quote })).sort((a, b) => Number(a.quote) - Number(b.quote)),
         },
+        buyList: (() => {
+          const cost = (p: db.Item) => (Number(p.price ?? p.priceHigh ?? p.priceLow) || 0) * Math.max(1, Number(p.qty) || 1);
+          const chosen = s.products.filter((p) => ["decided", "ordered", "delivered"].includes(String(p.status)));
+          return {
+            byStatus: Object.fromEntries(PRODUCT_STATUS.map((st) => [st, s.products.filter((p) => p.status === st).length])),
+            decidedTotal: chosen.reduce((n, p) => n + cost(p), 0),
+            necessitiesToDecide: s.products.filter((p) => p.status === "considering" && p.necessity === "need").map((p) => p.name),
+          };
+        })(),
         inbox: { unsorted: s.inbox.filter((i) => i.status === "new" && !usedUrls.has(i.url)).length },
         contacts: s.contacts.length,
       };
@@ -186,12 +226,12 @@ export const TOOLS: Tool[] = [
   {
     name: "find",
     title: "Find items",
-    description: "List or search ideas, to-dos, spending (expenses), interior designers (designers), contacts, inbox posts or rooms. Returns ids to use with the save_* and delete tools.",
+    description: "List or search ideas, worries (per part of a room), to-dos, spending (expenses), interior designers (designers), contacts, inbox posts, rooms or the furniture & appliance buy list (products). Returns ids to use with the save_* and delete tools.",
     inputSchema: obj({
       collection: oneOf(FINDABLE, "What to look in"),
       query: str("Words to match anywhere in the item (optional)"),
-      room: str("Only this room (ideas and expenses)"),
-      status: str("Only this status. ideas: considering/decided/rejected. todos: open/done. expenses: paid/unpaid. designers: contacted/meeting/quoted/shortlisted/engaged/dropped. inbox: new/converted/archived"),
+      room: str("Only this room (ideas, worries, expenses and products)"),
+      status: str("Only this status. ideas: considering/decided/rejected. worries: open/sorted. todos: open/done. expenses: paid/unpaid. designers: contacted/meeting/quoted/shortlisted/engaged/dropped. inbox: new/converted/archived. products: considering/decided/ordered/delivered/dropped"),
       limit: { type: "integer", minimum: 1, maximum: 200, description: "Most items to return (default 50)" },
     }, ["collection"]),
     annotations: { readOnlyHint: true },
@@ -200,7 +240,7 @@ export const TOOLS: Tool[] = [
       need((FINDABLE as readonly string[]).includes(col), `collection must be one of ${FINDABLE.join(", ")}`);
       let items = await db.getCollection(col);
       const rooms = await roomNames();
-      if (a.room) { const rid = await roomIdFor(a.room, col === "expenses"); items = items.filter((i) => (i.roomId || undefined) === rid); }
+      if (a.room) { const rid = await roomIdFor(a.room, col === "expenses" || col === "products"); items = items.filter((i) => (i.roomId || undefined) === rid); }
       const st = String(a.status || "").toLowerCase();
       if (st) items = items.filter((i) =>
         col === "todos" ? (st === "done") === !!i.done
@@ -259,6 +299,28 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "save_worry",
+    title: "Add or update a worry about part of a room",
+    description: "Note a worry about one part of a room (the bed, floor, wardrobe, window…) and what we found out about it, or update one (with its id), e.g. to add the answer from this chat or mark it sorted. Before adding, use find with collection worries and the room to see if it's already there. Only the fields you send change.",
+    inputSchema: obj(withId(worryFields, "worry")),
+    async run(a, who) {
+      const f = pick(a, ["part", "worry", "answer", "status", "sourceUrl"]);
+      if (a.room !== undefined) f.roomId = await roomIdFor(a.room);
+      if (f.part === "") f.part = "Whole room";
+      if (a.idea !== undefined) {
+        const idea = String(a.idea).trim();
+        if (idea) need(db.validId(idea) && (await db.getItem("ideas", idea)), "No idea with that id. Use find with collection ideas.");
+        f.ideaId = idea;
+      }
+      const saved = await upsert("worries", a.id, f, () => {
+        need(f.worry, "What's the worry? (worry)");
+        need(f.roomId, "Say which room it's in (room)");
+        return { part: "Whole room", status: "open", by: who.name };
+      });
+      return present("worries", saved, await roomNames());
+    },
+  },
+  {
     name: "save_todo",
     title: "Add or update a to-do",
     description: "Add a to-do, or update one (with its id), e.g. to tick it off with done: true. Only the fields you send change.",
@@ -314,6 +376,32 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "save_product",
+    title: "Add or update furniture or an appliance",
+    description: "Add an item to the buy list (furniture, appliances, lighting… we're buying), or update one (with its id from find, collection products): brand, model, specs, supplier, price range seen, actual price, status, room. Only the fields you send change. Before adding, use find with collection products to avoid duplicates.",
+    inputSchema: obj(withId(productFields, "item")),
+    async run(a, who) {
+      const f = pick(a, ["name", "kind", "status", "necessity", "brand", "model", "supplier", "link", "priceLow", "priceHigh", "price", "qty", "specs", "size", "colour", "warranty", "deliveryOn", "dislikes", "notes"]);
+      if (a.room !== undefined) f.roomId = (await roomIdFor(a.room, true)) || "";
+      let photo: string | undefined;
+      if (a.imageUrl) {
+        const u = String(a.imageUrl).trim();
+        need(/^https?:\/\//i.test(u), "imageUrl must be an http(s) link");
+        photo = (await storeRemoteImage(u)) || undefined;
+        need(photo, "Couldn't download an image from that link (it must be a public JPEG, PNG, WebP or GIF under 5.5 MB)");
+      }
+      if (photo && a.id && db.validId(a.id)) {
+        const prior = ((await db.getItem("products", a.id as string))?.images as string[] | undefined) || [];
+        f.images = [...prior, photo];
+      }
+      const saved = await upsert("products", a.id, f, () => {
+        need(f.name, "What is it? (name)");
+        return { kind: "Furniture", status: "decided", images: photo ? [photo] : [], by: who.name };
+      });
+      return present("products", saved, await roomNames());
+    },
+  },
+  {
     name: "save_contact",
     title: "Add or update a contact",
     description: "Add a contact (contractor, supplier, aircon…), or update one (with its id). Interior designers go in save_designer instead.",
@@ -338,9 +426,89 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "add_idea_photo",
+    title: "Add a photo to an idea",
+    description: "Attach a photo to an idea, so renders can copy its look. Take the photos of an inbox post (inboxPost: its id from find with collection inbox; photos shared from the phone arrive there as \"photo\" posts), or download one from a public image link (imageUrl). Photos sent in this chat can't be passed here: ask the person to share the picture to Reno HQ from their phone first, then use its inbox post.",
+    inputSchema: obj({
+      idea: str("Id of the idea (from find)"),
+      inboxPost: str("Id of an inbox post whose photos to add"),
+      imageUrl: str("Link to a public JPEG, PNG, WebP or GIF image"),
+    }, ["idea"]),
+    async run(a) {
+      need(db.validId(a.idea), "Give the idea's id (from find)");
+      const idea = await db.getItem("ideas", a.idea as string);
+      need(idea, "No idea with that id. Use find with collection ideas.");
+      need(a.inboxPost || a.imageUrl, "Give inboxPost or imageUrl");
+      const add: string[] = [];
+      let post: db.Item | null = null;
+      if (a.inboxPost) {
+        need(db.validId(a.inboxPost), "That inbox id doesn't look right");
+        post = await db.getItem("inbox", a.inboxPost as string);
+        need(post, "No inbox post with that id. Use find with collection inbox.");
+        const imgs = (post!.images as string[] | undefined) || [];
+        need(imgs.length, "That inbox post has no photos");
+        add.push(...imgs);
+      }
+      if (a.imageUrl) {
+        const u = String(a.imageUrl).trim();
+        need(/^https?:\/\//i.test(u), "imageUrl must be an http(s) link");
+        const id = await storeRemoteImage(u);
+        need(id, "Couldn't download an image from that link (it must be a public JPEG, PNG, WebP or GIF under 5.5 MB)");
+        add.push(id!);
+      }
+      const before = (idea!.images as string[] | undefined) || [];
+      const images = [...before, ...add.filter((id) => !before.includes(id))];
+      const saved = await db.upsert("ideas", { id: idea!.id, images });
+      if (post && post.status === "new") await db.upsert("inbox", { id: post.id, status: "converted" });
+      return { ...present("ideas", saved, await roomNames()), added: images.length - before.length };
+    },
+  },
+  {
+    name: "render_room",
+    title: "Render a room",
+    description: "Start an AI render of a room from chosen ideas (their details and photos). kind \"360\" (default where the room has 360° photos) redesigns the room in the app's 360° walk-through, six views, a few minutes; kind \"image\" makes one picture. It runs in the background: check it with render_status. Renders cost Gemini credits, so start one only when asked.",
+    inputSchema: obj({
+      room: str("Room name, as listed by get_overview"),
+      ideas: { type: "array", items: { type: "string" }, description: "Ids of the ideas to show (from find)" },
+      kind: oneOf(["360", "image"], "360 (walk-through) or image"),
+      note: str("Extra direction, e.g. put the laundry wall on the wall opposite the window"),
+    }, ["room"]),
+    async run(a, who) {
+      const roomId = await roomIdFor(a.room);
+      const ids = Array.isArray(a.ideas) ? a.ideas.map(String) : [];
+      for (const id of ids) need(db.validId(id) && (await db.getItem("ideas", id)), `No idea with id ${id}. Use find with collection ideas.`);
+      try {
+        const r = await createRender({ roomId, ideaIds: ids, note: a.note, kind: a.kind === "image" ? "flat" : "tour" }, who.name);
+        return { id: r.id, status: r.status, kind: r.kind === "tour" ? "360" : "image", error: r.error || undefined, room: (await roomNames()).get(roomId!) };
+      } catch (e) {
+        if (e instanceof RenderError) throw new UserError(`${e.message}${a.kind === "image" ? "" : ". Try kind \"image\"."}`);
+        throw e;
+      }
+    },
+  },
+  {
+    name: "render_status",
+    title: "Check renders",
+    description: "The latest renders of a room (or of the whole home): pending (with how many of the six 360° views are done), done or error, with the ideas used. Finished renders are seen in the app: Rooms tab, or Walk through in 360° → Our design / Compare.",
+    inputSchema: obj({ room: str("Only this room (optional)"), limit: { type: "integer", minimum: 1, maximum: 20, description: "Most renders to return (default 5)" } }),
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      const rid = a.room ? await roomIdFor(a.room) : undefined;
+      const [renders, ideas, rooms] = await Promise.all([db.getCollection("renders"), db.getCollection("ideas"), roomNames()]);
+      const title = new Map(ideas.map((i) => [i.id, String(i.title)]));
+      return renders.filter((r) => !rid || r.roomId === rid).sort((x, y) => Number(y.createdAt) - Number(x.createdAt)).slice(0, Math.min(Number(a.limit) || 5, 20)).map((r) => ({
+        id: r.id, room: rooms.get(String(r.roomId)), kind: r.kind === "tour" ? "360" : "image", status: r.status,
+        ...(r.kind === "tour" && r.status === "pending" ? { viewsDone: `${Number(r.progress) || 0} of 6` } : {}),
+        ...(r.error ? { error: r.error } : {}),
+        ideas: ((r.ideaIds as string[]) || []).map((id) => title.get(id) || "(deleted idea)"),
+        note: r.note || undefined, by: r.by, createdAt: new Date(Number(r.createdAt)).toISOString().slice(0, 16).replace("T", " ") + " UTC",
+      }));
+    },
+  },
+  {
     name: "delete_item",
     title: "Delete an item",
-    description: "Permanently delete an idea, to-do, expense, interior designer, contact, inbox post or room. Confirm with the person first. A room can only be deleted once it has no ideas.",
+    description: "Permanently delete an idea, worry, to-do, expense, interior designer, contact, inbox post, buy-list item (products) or room. Confirm with the person first. A room can only be deleted once it has no ideas or worries.",
     inputSchema: obj({ collection: oneOf(FINDABLE, "What kind of item"), id: str("The item's id, from find") }, ["collection", "id"]),
     annotations: { destructiveHint: true },
     async run(a) {
@@ -349,8 +517,9 @@ export const TOOLS: Tool[] = [
       const item = await db.getItem(col, a.id as string);
       need(item, "Nothing with that id");
       if (col === "rooms") need(!(await db.getCollection("ideas")).some((i) => i.roomId === a.id), "Move or delete this room's ideas first");
+      if (col === "rooms") need(!(await db.getCollection("worries")).some((i) => i.roomId === a.id), "Move or delete this room's worries first");
       await db.remove(col, a.id as string);
-      return { deleted: true, collection: col, id: a.id, was: item!.title || item!.name || item!.item || item!.firm || item!.url };
+      return { deleted: true, collection: col, id: a.id, was: item!.title || item!.worry || item!.name || item!.item || item!.firm || item!.url };
     },
   },
 ];

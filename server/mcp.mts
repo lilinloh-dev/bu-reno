@@ -188,7 +188,7 @@ async function authorize(req: Request, url: URL) {
 
   const hidden = [...p.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("");
   return page("Connect Claude", `<h1>Connect ${esc(client.name)} to Reno HQ?</h1>
-<p>Signed in as <b>${esc(user.name)}</b> (${esc(user.email)}). ${esc(client.name)} will be able to read and change your renovation plans: home details, rooms and ideas, to-dos, spending, interior designers, contacts and the inbox.</p>
+<p>Signed in as <b>${esc(user.name)}</b> (${esc(user.email)}). ${esc(client.name)} will be able to read and change your renovation plans: home details, rooms, ideas and worries, to-dos, spending, interior designers, contacts and the inbox.</p>
 <form method="post" action="/oauth/authorize">${hidden}<button class="primary" name="decision" value="allow">Allow</button><button name="decision" value="deny">Cancel</button></form>`);
 }
 
@@ -274,10 +274,13 @@ async function handle(m: Rpc, who: Who) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "reno-hq", title: "Reno HQ", version: "1.0.0" },
         instructions: [
-          "Reno HQ is a couple's shared home renovation planner (Singapore, amounts in S$): home details, rooms and renovation ideas, to-dos, spending, interior designers (IDs) they've contacted, contacts and an inbox of saved TikTok/Instagram posts.",
+          "Reno HQ is a couple's shared home renovation planner (Singapore, amounts in S$): home details, rooms and renovation ideas, worries about each part of a room, to-dos, spending, interior designers (IDs) they've contacted, a buy list of furniture and appliances, contacts and an inbox of saved TikTok/Instagram posts.",
           "Call get_overview first for rooms, sections, totals and today's date. Use find to look things up and get ids before updating.",
           "save_* tools create when no id is given and otherwise change only the fields sent. Resolve relative dates against today's date.",
+          "To render a room from an idea and a photo: the person shares the picture to Reno HQ from their phone (it lands in the inbox as a \"photo\" post); find it with find (collection inbox), attach it with add_idea_photo, then start render_room and check on it with render_status. Images pasted into the chat can't be sent to these tools.",
           "When the person says they contacted, met or got a quote from an interior designer, check find (collection designers) for the firm first, then save_designer with the details and a log entry describing what happened; set nextStep and followUp when there is one.",
+          "When the person raises a worry about part of a room (e.g. the bed, floor, a window) or asks to keep what you worked out together, check find (collection worries, with the room) first, then save_worry with the room, the part, the worry in their words and a short summary of the answer and fixes; update the existing one instead of adding a duplicate. Mark it sorted only when they say they're happy with it.",
+          "When the person decides on, prices or buys a piece of furniture or an appliance, check find (collection products) first, then save_product with what they said (brand, model, specs, supplier, price, status).",
           "Confirm before delete_item. Reply with a short summary of what was saved.",
         ].join("\n"),
       });

@@ -23,7 +23,8 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 }
 
-export function Lightbox({ ids, start, onClose }: { ids: string[]; start: number; onClose: () => void }) {
+/** Full-screen photo viewer. `ids` are uploaded image ids, unless `toUrl` turns them into addresses another way. */
+export function Lightbox({ ids, start, onClose, toUrl = imgUrl }: { ids: string[]; start: number; onClose: () => void; toUrl?: (id: string) => string }) {
   const [i, setI] = useState(start);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -36,7 +37,7 @@ export function Lightbox({ ids, start, onClose }: { ids: string[]; start: number
   }, [ids.length, onClose]);
   return (
     <div className="lightbox" onClick={onClose}>
-      <img src={imgUrl(ids[i])} alt="" onClick={(e) => { e.stopPropagation(); setI((x) => (x + 1) % ids.length); }} />
+      <img src={toUrl(ids[i])} alt="" onClick={(e) => { e.stopPropagation(); setI((x) => (x + 1) % ids.length); }} />
       {ids.length > 1 && <div className="lightbox-count">{i + 1} / {ids.length}</div>}
       <button className="icon lightbox-close" aria-label="Close">✕</button>
     </div>

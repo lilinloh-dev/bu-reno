@@ -2,6 +2,8 @@ import * as db from "./store.mts";
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 export const MAX_IMAGE_BYTES = 5.5 * 1024 * 1024;
+/** Plans and documents can also be PDFs. */
+export const MAX_PDF_BYTES = 30 * 1024 * 1024;
 
 
 const platformOf = (host: string) =>
@@ -11,7 +13,8 @@ async function fetchWithTimeout(u: string, ms = 6000) {
   return fetch(u, { signal: AbortSignal.timeout(ms), headers: { "User-Agent": "Mozilla/5.0 (compatible; link-preview)" } });
 }
 
-async function storeRemoteImage(u: string): Promise<string | undefined> {
+/** Downloads a public image and stores it; undefined if it isn't a usable image. */
+export async function storeRemoteImage(u: string): Promise<string | undefined> {
   try {
     const r = await fetchWithTimeout(u);
     const type = (r.headers.get("content-type") || "").split(";")[0];
@@ -59,4 +62,14 @@ export async function addToInbox(b: Record<string, string>, by: string) {
     } catch { /* keep the bare link */ }
   }
   return db.upsert("inbox", item);
+}
+
+/** A photo shared from the phone (e.g. a TikTok screenshot), kept in the inbox without a link. */
+export async function addPhotoToInbox(bytes: ArrayBuffer, type: string, by: string, note = "") {
+  const id = db.newId();
+  await db.putImage(id, bytes, type);
+  return db.upsert("inbox", {
+    id: db.newId(), url: "", platform: "photo", title: "", author: "", note: note.slice(0, 2000),
+    images: [id], status: "new", by, createdAt: Date.now(),
+  });
 }
