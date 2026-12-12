@@ -135,8 +135,8 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/views/Inbox.tsx`, `server/lib/inbox.mts` · Added 2026-11-16
 - **Spending records** (`live`, user) — Item, total cost, paid so far (with Mark fully paid), category, room, vendor, date, paid by and notes; status Not paid / Part paid / Paid.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
-- **To-do timeline** (`live`, user) — Gantt-style view of dated to-dos: one bar per to-do from start to due (a diamond for single-day ones), grouped by section in date order, month gridlines, a line for today, overdue bars in red, done ones faded; tap a bar to edit. Counts open to-dos with no date.
-  Files: `src/views/Todos.tsx`, `src/styles.css` · Added 2026-12-12
+- **To-do Gantt chart** (`live`, user) — Interactive Gantt chart of dated to-dos (Timeline view): task names on the left, a coloured bar per to-do from start to due (a diamond for single-day ones) grouped into collapsible sections with summary bars, month and week headers, a line for today and a Today button, and Weeks / Months / Overview zoom (remembered on the device). Drag a bar to move it or its ends to change start or due (saved on release, with a live date tip); arrow keys nudge a focused bar by a day. Tap a bar for a details card with tick-off, ±1 week and Edit. Shift dates moves every open to-do from a date onwards by days or weeks, e.g. when key collection moves.
+  Files: `src/views/Gantt.tsx`, `src/views/Todos.tsx`, `src/styles.css` · Added 2026-12-12
 - **To-dos with details, dates and owners** (`live`, user) — Short titles with a + that opens the details (steps as a bulleted list), who and when; edit title, section, start and due dates, who and details; overdue dates are highlighted.
   Files: `src/views/Todos.tsx` · Added 2026-11-16
 - **Tour mirrored to our unit** (`live`, internal) — Tour photos are mirrored to match the unit's floor plan; 360° renders made before the flip are mirrored when shown.
@@ -383,6 +383,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-12 — To-do timeline is now an interactive Gantt chart: drag to reschedule, zoom, collapsible sections, details card and Shift dates.
 - 2026-12-12 — To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start.
 - 2026-12-12 — Buy list: filter by necessity, cost, brand, supplier and more; sortable table columns.
 - 2026-12-12 — Added the Feature Log (Settings), FEATURES.md and its generator.

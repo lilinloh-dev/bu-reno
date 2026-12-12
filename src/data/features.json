@@ -675,13 +675,14 @@
     },
     {
       "id": "todo-timeline",
-      "name": "To-do timeline",
+      "name": "To-do Gantt chart",
       "category": "Frontend — UI & Interactions",
-      "description": "Gantt-style view of dated to-dos: one bar per to-do from start to due (a diamond for single-day ones), grouped by section in date order, month gridlines, a line for today, overdue bars in red, done ones faded; tap a bar to edit. Counts open to-dos with no date.",
+      "description": "Interactive Gantt chart of dated to-dos (Timeline view): task names on the left, a coloured bar per to-do from start to due (a diamond for single-day ones) grouped into collapsible sections with summary bars, month and week headers, a line for today and a Today button, and Weeks / Months / Overview zoom (remembered on the device). Drag a bar to move it or its ends to change start or due (saved on release, with a live date tip); arrow keys nudge a focused bar by a day. Tap a bar for a details card with tick-off, ±1 week and Edit. Shift dates moves every open to-do from a date onwards by days or weeks, e.g. when key collection moves.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
+        "src/views/Gantt.tsx",
         "src/views/Todos.tsx",
         "src/styles.css"
       ],
@@ -2261,6 +2262,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-12",
+      "summary": "To-do timeline is now an interactive Gantt chart: drag to reschedule, zoom, collapsible sections, details card and Shift dates."
+    },
     {
       "date": "2026-12-12",
       "summary": "To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start."

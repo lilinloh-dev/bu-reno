@@ -2,13 +2,7 @@ import { useMemo, useState } from "react";
 import { remove, save, uid, useApp } from "../store";
 import type { Todo } from "../types";
 import { confirmDelete, Empty, Field, Modal } from "../ui";
-
-const DAY = 86400000;
-const toTime = (d: string) => new Date(d + "T00:00:00").getTime();
-const short = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-SG", { day: "numeric", month: "short" });
-const todayStr = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
-/** "3 Feb" or "3 Feb – 10 Mar". */
-const span = (t: Todo) => t.start && t.due && t.start !== t.due ? `${short(t.start)} – ${short(t.due)}` : t.due ? short(t.due) : t.start ? `from ${short(t.start)}` : "";
+import Gantt, { Details, span, todayStr } from "./Gantt";
 
 function TodoForm({ todo, groups, onClose }: { todo: Todo; groups: string[]; onClose: () => void }) {
   const [d, setD] = useState(todo);
@@ -35,18 +29,6 @@ function TodoForm({ todo, groups, onClose }: { todo: Todo; groups: string[]; onC
   );
 }
 
-/** The details under a to-do's +: lines starting "-", "•" or "1." become a list. */
-function Details({ text }: { text: string }) {
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-  const isStep = (l: string) => /^([-•*]|\d+[.)])\s+/.test(l);
-  const out: JSX.Element[] = [];
-  let steps: string[] = [];
-  const flush = () => { if (steps.length) out.push(<ul key={out.length}>{steps.map((s, i) => <li key={i}>{s}</li>)}</ul>); steps = []; };
-  lines.forEach((l) => { if (isStep(l)) steps.push(l.replace(/^([-•*]|\d+[.)])\s+/, "")); else { flush(); out.push(<p key={out.length}>{l}</p>); } });
-  flush();
-  return <div className="todo-details">{out}</div>;
-}
-
 function TodoRow({ t, today, onEdit }: { t: Todo; today: string; onEdit: () => void }) {
   const [open, setOpen] = useState(false);
   const when = span(t);
@@ -66,65 +48,6 @@ function TodoRow({ t, today, onEdit }: { t: Todo; today: string; onEdit: () => v
         </div>}
       </div>
     </li>
-  );
-}
-
-/** Each section as a row of bars from start to due, by week, with a line for today. */
-function Timeline({ todos, groups, today, hideDone, onEdit }: { todos: Todo[]; groups: string[]; today: string; hideDone: boolean; onEdit: (t: Todo) => void }) {
-  const dated = todos.filter((t) => (t.due || t.start) && (!hideDone || !t.done));
-  const undated = todos.filter((t) => !t.due && !t.start && !t.done).length;
-  if (!dated.length) return <Empty>No to-dos have dates yet. Give them a start or due date and they'll show here.</Empty>;
-  const startOf = (t: Todo) => toTime(t.start || t.due!);
-  const endOf = (t: Todo) => toTime(t.due || t.start!);
-  const lo0 = Math.min(...dated.map(startOf), toTime(today));
-  const hi0 = Math.max(...dated.map(endOf), toTime(today));
-  const lo = new Date(lo0); lo.setDate(1);
-  const hi = new Date(hi0); hi.setMonth(hi.getMonth() + 1, 1);
-  const from = lo.getTime(), total = hi.getTime() - from;
-  const pct = (ms: number) => `${((ms - from) / total) * 100}%`;
-  const months: { label: string; at: number }[] = [];
-  for (const m = new Date(lo); m < hi; m.setMonth(m.getMonth() + 1)) months.push({ label: m.toLocaleDateString("en-SG", { month: "short", year: m.getMonth() === 0 || !months.length ? "numeric" : undefined }), at: m.getTime() });
-  const width = Math.max(720, months.length * 140);
-  const sections = groups
-    .map((g) => ({ g, items: dated.filter((t) => t.group === g).sort((a, b) => startOf(a) - startOf(b) || endOf(a) - endOf(b)) }))
-    .filter((s) => s.items.length)
-    .sort((a, b) => startOf(a.items[0]) - startOf(b.items[0]));
-  return (
-    <>
-      <div className="card tl-wrap">
-        <div className="tl" style={{ minWidth: width }}>
-          <div className="tl-head">
-            {months.map((m) => <span key={m.at} style={{ left: pct(m.at) }}>{m.label}</span>)}
-          </div>
-          <div className="tl-body">
-            {months.map((m) => <i key={m.at} className="tl-grid" style={{ left: pct(m.at) }} />)}
-            <i className="tl-today" style={{ left: pct(toTime(today)) }} title={`Today, ${short(today)}`} />
-            {sections.map(({ g, items }) => (
-              <div key={g} className="tl-section">
-                <h4>{g}</h4>
-                {items.map((t) => {
-                  const s = startOf(t), e = endOf(t) + DAY;
-                  const late = !t.done && !!t.due && t.due < today;
-                  const left = (s - from) / total;
-                  const gap = e - s <= DAY ? 14 : 6;
-                  return (
-                    <div key={t.id} className="tl-row">
-                      <button className={"tl-bar" + (t.done ? " done" : "") + (late ? " late" : "") + (e - s <= DAY ? " point" : "")}
-                        style={{ left: pct(s), width: `max(10px, ${((e - s) / total) * 100}%)` }}
-                        title={`${t.title} · ${span(t)}`} onClick={() => onEdit(t)} />
-                      <span className={"tl-label" + (left > 0.62 ? " before" : "")} style={left > 0.62 ? { right: `calc(${100 - left * 100}% + ${gap}px)` } : { left: `calc(${pct(e)} + ${gap}px)` }} onClick={() => onEdit(t)}>
-                        {t.done ? "✓ " : ""}{t.title} <small>{span(t)}</small>
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      {undated > 0 && <p className="muted">{undated} open to-do{undated === 1 ? " has" : "s have"} no date yet, so {undated === 1 ? "it isn't" : "they aren't"} on the timeline.</p>}
-    </>
   );
 }
 
@@ -170,7 +93,7 @@ export default function Todos() {
           <button className={view === "timeline" ? "on" : ""} aria-pressed={view === "timeline"} onClick={() => pickView("timeline")}>Timeline</button>
         </div>
       </div>
-      {view === "timeline" ? <Timeline todos={todos} groups={groups} today={today} hideDone={hideDone} onEdit={setEditing} /> : <>
+      {view === "timeline" ? <Gantt todos={todos} groups={groups} hideDone={hideDone} onEdit={setEditing} /> : <>
         {groups.length === 0 && <Empty>Nothing to do yet. Add a section below.</Empty>}
         {groups.map((g) => {
           const all = todos.filter((t) => t.group === g).sort((a, b) => a.order - b.order);
