@@ -68,7 +68,7 @@
       "id": "page-buy-list",
       "name": "Buy list tab",
       "category": "Frontend — Pages & Navigation",
-      "description": "Furniture and appliances being bought: summary tiles, status chips with counts, type and room filters, cards or table view.",
+      "description": "Furniture and appliances being bought: summary tiles, status chips with counts, a filter panel, cards or sortable table view.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -262,6 +262,20 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "buy-filters",
+      "name": "Buy list filters",
+      "category": "Frontend — UI & Interactions",
+      "description": "Filter panel for cards and table: text search (name, brand, model, supplier, specs, size, colour, warranty, notes, dislikes), necessity, type, room, total cost range (a price range matches if it overlaps), price set/estimate/none, brand, supplier, added to Spending, delivery date set. Shows how many match, with Clear filters.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Products.tsx",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-12"
+    },
+    {
       "id": "buy-items",
       "name": "Buy list items",
       "category": "Frontend — UI & Interactions",
@@ -277,16 +291,17 @@
     },
     {
       "id": "buy-table-view",
-      "name": "Buy list table view",
+      "name": "Buy list table view with sorting",
       "category": "Frontend — UI & Interactions",
-      "description": "Cards or table toggle with a total.",
+      "description": "Cards or table toggle. The table has sortable columns (item, brand/model, supplier, room, price, need, status, delivery date; click again to reverse), a delivery column, and a footer with the item count and total of what is shown.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
         "src/views/Products.tsx"
       ],
-      "addedOn": "2026-12-11"
+      "addedOn": "2026-12-11",
+      "notes": "Sorting added 2026-12-12."
     },
     {
       "id": "buy-summary",
@@ -809,7 +824,7 @@
       "id": "state-remember-views",
       "name": "Remembers view choices",
       "category": "Frontend — State & Client Storage",
-      "description": "Cards/table choice on IDs (idView) and Buy list (buyView), and the tour's compare mode, plan and sizes toggles (reno.tour*) are kept in localStorage.",
+      "description": "Cards/table choice on IDs (idView) and Buy list (buyView, and its filters in buyFilters), and the tour's compare mode, plan and sizes toggles (reno.tour*) are kept in localStorage.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2232,6 +2247,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-12",
+      "summary": "Buy list: filter by necessity, cost, brand, supplier and more; sortable table columns."
+    },
     {
       "date": "2026-12-12",
       "summary": "Added the Feature Log (Settings), FEATURES.md and its generator."

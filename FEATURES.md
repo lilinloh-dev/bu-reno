@@ -20,7 +20,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 13 | 13 | 0 |
-| Frontend — UI & Interactions | 37 | 37 | 0 |
+| Frontend — UI & Interactions | 38 | 38 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -36,14 +36,14 @@ Version 0.1.0 · Last updated 2026-12-12
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **153** | **152** | **1** |
+| **Total** | **154** | **153** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
   Files: `src/views/Tour.tsx`, `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
 - **App shell with tab navigation** (`live`, user) — Seven tabs (Home, Rooms, To-do, IDs, Buy list, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
-- **Buy list tab** (`live`, user) — Furniture and appliances being bought: summary tiles, status chips with counts, type and room filters, cards or table view.
+- **Buy list tab** (`live`, user) — Furniture and appliances being bought: summary tiles, status chips with counts, a filter panel, cards or sortable table view.
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #buy…) via history.replaceState, so reloads and bookmarks land on the same tab.
   Files: `src/App.tsx` · Added 2026-11-16
@@ -75,9 +75,11 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Budget and category breakdown** (`live`, user) — Set a total budget; tiles for committed, paid, still owed and left/over budget; per-category paid vs owed bars that filter the list.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
+- **Buy list filters** (`live`, user) — Filter panel for cards and table: text search (name, brand, model, supplier, specs, size, colour, warranty, notes, dislikes), necessity, type, room, total cost range (a price range matches if it overlaps), price set/estimate/none, brand, supplier, added to Spending, delivery date set. Shows how many match, with Clear filters.
+  Files: `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-12
 - **Buy list items** (`live`, user) — Photos, type, room, brand, model, specs (one per line), size, colour, supplier and link, price range seen, actual price and quantity, delivery date, warranty, dislikes and notes; status considering → decided → ordered → delivered / dropped; need or nice-to-have.
   Files: `src/views/Products.tsx`, `src/types.ts` · Added 2026-12-11
-- **Buy list table view** (`live`, user) — Cards or table toggle with a total.
+- **Buy list table view with sorting** (`live`, user) — Cards or table toggle. The table has sortable columns (item, brand/model, supplier, room, price, need, status, delivery date; click again to reverse), a delivery column, and a footer with the item count and total of what is shown. _Sorting added 2026-12-12._
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Buy list totals** (`live`, user) — Tiles for decided total (and unpriced count), bought total, considering estimate range and necessities still undecided.
   Files: `src/views/Products.tsx` · Added 2026-12-11
@@ -157,7 +159,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/App.tsx` · Added 2026-11-16
 - **Remembers last room** (`live`, user) — The selected room on the Rooms tab is kept in localStorage (reno.room).
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
-- **Remembers view choices** (`live`, user) — Cards/table choice on IDs (idView) and Buy list (buyView), and the tour's compare mode, plan and sizes toggles (reno.tour*) are kept in localStorage.
+- **Remembers view choices** (`live`, user) — Cards/table choice on IDs (idView) and Buy list (buyView, and its filters in buyFilters), and the tour's compare mode, plan and sizes toggles (reno.tour*) are kept in localStorage.
   Files: `src/views/Designers.tsx`, `src/views/Products.tsx`, `src/views/Tour.tsx` · Added 2026-12-08
 
 ## Authentication & Authorisation
@@ -379,6 +381,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-12 — Buy list: filter by necessity, cost, brand, supplier and more; sortable table columns.
 - 2026-12-12 — Added the Feature Log (Settings), FEATURES.md and its generator.
 - 2026-12-11 — Buy list: furniture & appliances with photos, specs, supplier and prices.
 - 2026-12-10 — Connector: attach photos to ideas and start renders; share photos to the inbox.
