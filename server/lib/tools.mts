@@ -75,8 +75,9 @@ async function roomNames() {
 
 /** What Claude sees of an item: room names instead of ids, photo counts instead of image ids. */
 function present(col: string, item: db.Item, rooms: Map<string, string>) {
-  const { updatedAt, images, quoteImages, ...rest } = item as Args & { id: string };
+  const { updatedAt, images, quoteImages, photos, ...rest } = item as Args & { id: string };
   const out: Args = { ...rest };
+  if (Array.isArray(photos)) out.meetingPhotos = photos.length;
   if (Array.isArray(images)) out.photos = images.length;
   if (Array.isArray(quoteImages)) out.quotePhotos = quoteImages.length;
   if (typeof item.roomId === "string") { out.room = rooms.get(item.roomId) || "(deleted room)"; delete out.roomId; }
@@ -154,6 +155,19 @@ const designerFields = {
   nextStep: str("Next step, e.g. Chase revised quote"),
   followUp: date("Follow up by"),
   log: obj({ date: date("When (defaults to today)"), kind: oneOf(LOG_KINDS, "Type of contact"), note: str("What was discussed, promised or sent. Full meeting notes are fine: \"### Heading\" lines and \"- \" bullets are shown formatted") }, ["note"]),
+  plan: {
+    type: "array",
+    description: "This ID's own timeline for our reno (shown as a Gantt chart on their card, separate from our to-dos): every step, in order. Replaces their whole timeline, so send all the steps; [] clears it.",
+    items: obj({
+      title: str("The step, short, e.g. Carpentry install"),
+      phase: str("Phase it belongs to, e.g. Design & quote, Contract, Keys & defects, Permits, Renovation works, Handover"),
+      start: date("Start date"),
+      due: date("End date (same as start, or left out, for a one-day milestone)"),
+      notes: str("Details, one per line"),
+      done: bool("Done"),
+    }, ["title"]),
+  },
+  inboxPost: str("Id of an inbox post (find, collection inbox) whose photos to add to their meeting photos & sketches, e.g. a marked-up floor plan shared from the phone"),
 };
 
 const productFields = {
@@ -361,7 +375,7 @@ export const TOOLS: Tool[] = [
   {
     name: "save_designer",
     title: "Log an interior designer (ID)",
-    description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, scorecard (each criterion 1–5, after meeting them), pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…). Only the fields you send change. Use find with collection designers to check they aren't logged already.",
+    description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, scorecard (each criterion 1–5, after meeting them), pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…), plan for their proposed timeline (shown as a Gantt chart of steps), and inboxPost to attach photos shared to the inbox (e.g. a marked-up floor plan). Only the fields you send change. Use find with collection designers to check they aren't logged already.",
     inputSchema: obj(withId(designerFields, "ID")),
     async run(a, who) {
       const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "confidence", "offer", "offerBy", "pros", "cons", "notes", "scoreNotes", "nextStep", "followUp"]);
@@ -369,6 +383,20 @@ export const TOOLS: Tool[] = [
       if (f.confidence !== undefined) f.confidence = Number(f.confidence) > 0 ? Math.min(10, Math.round(Number(f.confidence))) : null;
       // Only the criteria sent change (saves merge); 0 clears one.
       if (a.scores && typeof a.scores === "object") f.scores = Object.fromEntries(Object.entries(a.scores as Args).filter(([k]) => k in ID_CRITERIA).map(([k, v]) => [k, Number(v) > 0 ? Number(v) : null]));
+      if (typeof a.plan === "string") { try { a.plan = JSON.parse(a.plan); } catch { need(false, "plan must be a list of steps"); } }
+      if (Array.isArray(a.plan)) f.plan = (a.plan as Args[]).filter((p) => String(p.title || "").trim()).map((p) => ({
+        id: db.newId(), title: String(p.title).trim(), group: String(p.phase || "Timeline").trim(),
+        start: p.start || p.due || undefined, due: p.due || p.start || undefined, notes: p.notes ? String(p.notes).trim() : undefined, done: !!p.done,
+      }));
+      if (a.inboxPost) {
+        need(db.validId(a.inboxPost), "That inbox id doesn't look right");
+        const post = await db.getItem("inbox", a.inboxPost as string);
+        need(post, "No inbox post with that id. Use find with collection inbox.");
+        const imgs = (post!.images as string[] | undefined) || [];
+        need(imgs.length, "That inbox post has no photos");
+        const prior = a.id && db.validId(a.id) ? ((await db.getItem("designers", a.id as string))?.photos as string[] | undefined) || [] : [];
+        f.photos = [...prior, ...imgs.filter((i) => !prior.includes(i))];
+      }
       const entry = a.log as Args | undefined;
       let log: Args[] | undefined;
       if (entry) {

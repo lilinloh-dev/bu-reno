@@ -33,7 +33,15 @@ type Drag = { id: string; mode: "move" | "start" | "end"; x0: number; s0: number
 
 const stored = <T,>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) || "") as T; } catch { return fallback; } };
 
-export default function Gantt({ todos, groups, hideDone, onEdit }: { todos: Todo[]; groups: string[]; hideDone: boolean; onEdit: (t: Todo) => void }) {
+/** What a bar needs: to-dos, or the steps of an ID's timeline. */
+export type Bar = Pick<Todo, "id" | "title" | "group" | "start" | "due" | "notes" | "done" | "assignee">;
+const saveTodos = (ts: Bar[]) => ts.forEach((t) => save("todos", t as Todo));
+
+export default function Gantt<T extends Bar>({ todos, groups, hideDone, onEdit, onSave = saveTodos, noun = "to-do", shiftLabel = "Shift dates…" }: {
+  todos: T[]; groups: string[]; hideDone: boolean; onEdit: (t: T) => void;
+  /** Save changed items (all at once, e.g. after shifting dates). Defaults to saving to-dos. */
+  onSave?: (ts: T[]) => void; noun?: string; shiftLabel?: string;
+}) {
   const today = toDay(todayStr());
   const [zoom, setZoomState] = useState<Zoom>(() => stored<Zoom>("gantt-zoom", "month") in ZOOMS ? stored<Zoom>("gantt-zoom", "month") : "month");
   const [collapsed, setCollapsedState] = useState<string[]>(() => stored<string[]>("gantt-collapsed", []));
@@ -46,7 +54,7 @@ export default function Gantt({ todos, groups, hideDone, onEdit }: { todos: Todo
   const setCollapsed = (c: string[]) => { setCollapsedState(c); localStorage.setItem("gantt-collapsed", JSON.stringify(c)); };
 
   // While dragging, the bar shows its new dates; they're saved when let go.
-  const live = (t: Todo): Todo => {
+  const live = (t: T): T => {
     if (!drag || drag.id !== t.id || !drag.d) return t;
     const { mode, s0, e0, ranged, d } = drag;
     if (mode === "move") return ranged ? { ...t, start: fromDay(s0 + d), due: fromDay(e0 + d) } : t.due ? { ...t, due: fromDay(e0 + d) } : { ...t, start: fromDay(s0 + d) };
@@ -55,8 +63,8 @@ export default function Gantt({ todos, groups, hideDone, onEdit }: { todos: Todo
   };
   const dated = todos.filter((t) => (t.due || t.start) && (!hideDone || !t.done)).map(live);
   const undated = todos.filter((t) => !t.due && !t.start && !t.done).length;
-  const s = (t: Todo) => toDay(t.start || t.due!);
-  const e = (t: Todo) => toDay(t.due || t.start!);
+  const s = (t: Bar) => toDay(t.start || t.due!);
+  const e = (t: Bar) => toDay(t.due || t.start!);
 
   // Range: from the Monday before the earliest date (or today) to a few weeks after the last.
   const [from, to] = useMemo(() => {
@@ -86,7 +94,7 @@ export default function Gantt({ todos, groups, hideDone, onEdit }: { todos: Todo
   const weeks: number[] = [];
   for (let d = from; d < to; d += 7) weeks.push(d);
 
-  const down = (ev: RPointerEvent, t: Todo, mode: Drag["mode"]) => {
+  const down = (ev: RPointerEvent, t: T, mode: Drag["mode"]) => {
     ev.stopPropagation();
     (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
     setDrag({ id: t.id, mode, x0: ev.clientX, s0: s(t), e0: e(t), ranged: !!(t.start && t.due), moved: false, d: 0 });
@@ -103,17 +111,17 @@ export default function Gantt({ todos, groups, hideDone, onEdit }: { todos: Todo
     const t = todos.find((x) => x.id === drag.id);
     if (t && drag.moved && drag.d) {
       const n = live(t);
-      save("todos", { ...t, start: n.start, due: n.due });
+      onSave([{ ...t, start: n.start, due: n.due }]);
     } else if (t && !drag.moved) setPicked(picked === t.id ? null : t.id);
     setDrag(null);
   };
 
   const pick = picked ? todos.find((t) => t.id === picked) : undefined;
-  const nudge = (t: Todo, n: number) => save("todos", { ...t, start: t.start ? fromDay(toDay(t.start) + n) : undefined, due: t.due ? fromDay(toDay(t.due) + n) : undefined });
+  const nudge = (t: T, n: number) => onSave([{ ...t, start: t.start ? fromDay(toDay(t.start) + n) : undefined, due: t.due ? fromDay(toDay(t.due) + n) : undefined }]);
   const toggle = (g: string) => setCollapsed(collapsed.includes(g) ? collapsed.filter((x) => x !== g) : [...collapsed, g]);
   const dragging = drag?.moved ? dated.find((t) => t.id === drag.id) : undefined;
 
-  if (!dated.length) return <Empty>No to-dos have dates yet. Give them a start or due date and they'll show here.</Empty>;
+  if (!dated.length) return <Empty>No {noun}s have dates yet. Give them a start or due date and they'll show here.</Empty>;
 
   return (
     <>
@@ -124,14 +132,14 @@ export default function Gantt({ todos, groups, hideDone, onEdit }: { todos: Todo
         <button onClick={() => scrollToToday()}>Today</button>
         <button onClick={() => setCollapsed(collapsed.length ? [] : sections.map((x) => x.g))}>{collapsed.length ? "Expand all" : "Collapse all"}</button>
         <span className="grow" />
-        <button onClick={() => setShifting(true)}>Shift dates…</button>
+        <button onClick={() => setShifting(true)}>{shiftLabel}</button>
       </div>
       <p className="muted g-hint">Drag a bar to move it, drag its ends to change the start or due date, tap it for details.</p>
 
       <div className="gantt card" ref={scroller} style={{ ["--gpx" as string]: `${px}px` }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
         <div className="g-grid" style={{ width: `calc(var(--gname) + ${width}px)` }}>
           <div className="g-row g-head">
-            <div className="g-name g-corner">{dated.length} to-dos</div>
+            <div className="g-name g-corner">{dated.length} {noun}s</div>
             <div className="g-track" style={{ width }}>
               {months.map((m) => <span key={m.day} className="g-month" style={{ left: x(m.day) }}>{m.label}</span>)}
               {zoom !== "all" && weeks.map((w) => <span key={w} className="g-week" style={{ left: x(w) }}>{fmt(w, { day: "numeric" })}</span>)}
@@ -163,7 +171,7 @@ export default function Gantt({ todos, groups, hideDone, onEdit }: { todos: Todo
                     return (
                       <div key={t.id} className={"g-row" + (picked === t.id ? " on" : "")}>
                         <div className="g-name">
-                          <input type="checkbox" checked={t.done} onChange={(ev) => save("todos", { ...todos.find((x) => x.id === t.id)!, done: ev.target.checked })} aria-label={`Done: ${t.title}`} />
+                          <input type="checkbox" checked={t.done} onChange={(ev) => onSave([{ ...todos.find((x) => x.id === t.id)!, done: ev.target.checked }])} aria-label={`Done: ${t.title}`} />
                           <button className={"g-title" + (t.done ? " done" : "")} onClick={() => setPicked(picked === t.id ? null : t.id)} title={t.title}>{t.title}</button>
                         </div>
                         <div className="g-track" style={{ width }}>
@@ -188,12 +196,12 @@ export default function Gantt({ todos, groups, hideDone, onEdit }: { todos: Todo
         </div>
         {dragging && <div className="g-dragtip">{dragging.title}: <b>{span(dragging)}</b>{days(dragging) > 1 && <> · {days(dragging)} days</>}</div>}
       </div>
-      {undated > 0 && <p className="muted">{undated} open to-do{undated === 1 ? " has" : "s have"} no date yet, so {undated === 1 ? "it isn't" : "they aren't"} on the chart.</p>}
+      {undated > 0 && <p className="muted">{undated} open {noun}{undated === 1 ? " has" : "s have"} no date yet, so {undated === 1 ? "it isn't" : "they aren't"} on the chart.</p>}
 
       {pick && (
         <div className="g-pop card" role="dialog" aria-label={pick.title}>
           <header>
-            <label className="check"><input type="checkbox" checked={pick.done} onChange={(ev) => save("todos", { ...pick, done: ev.target.checked })} /><b>{pick.title}</b></label>
+            <label className="check"><input type="checkbox" checked={pick.done} onChange={(ev) => onSave([{ ...pick, done: ev.target.checked }])} /><b>{pick.title}</b></label>
             <button className="ghost" onClick={() => setPicked(null)} aria-label="Close">✕</button>
           </header>
           <small className="muted">{pick.group} · {span(pick) || "No date"}{days(pick) > 1 && ` · ${days(pick)} days`}{pick.assignee && ` · ${pick.assignee}`}</small>
@@ -206,27 +214,27 @@ export default function Gantt({ todos, groups, hideDone, onEdit }: { todos: Todo
           </footer>
         </div>
       )}
-      {shifting && <ShiftDates todos={todos} onClose={() => setShifting(false)} />}
+      {shifting && <ShiftDates todos={todos} onSave={onSave} noun={noun} onClose={() => setShifting(false)} />}
     </>
   );
 }
 
 /** Move every open to-do from a date onwards, e.g. when the key collection date changes. */
-function ShiftDates({ todos, onClose }: { todos: Todo[]; onClose: () => void }) {
-  const keys = todos.find((t) => /collect keys/i.test(t.title) && t.due);
+function ShiftDates<T extends Bar>({ todos, onSave, noun, onClose }: { todos: T[]; onSave: (ts: T[]) => void; noun: string; onClose: () => void }) {
+  const keys = todos.find((t) => /collect(ing)? (the )?keys|key collection/i.test(t.title) && t.due);
   const [fromDate, setFromDate] = useState(keys?.due || todayStr());
   const [n, setN] = useState(7);
   const [unit, setUnit] = useState<1 | 7>(1);
   const shift = n * unit;
   const hit = todos.filter((t) => !t.done && (t.start || t.due) && (t.start || t.due)! >= fromDate);
   const apply = () => {
-    hit.forEach((t) => save("todos", { ...t, start: t.start ? fromDay(toDay(t.start) + shift) : undefined, due: t.due ? fromDay(toDay(t.due) + shift) : undefined }));
+    onSave(hit.map((t) => ({ ...t, start: t.start ? fromDay(toDay(t.start) + shift) : undefined, due: t.due ? fromDay(toDay(t.due) + shift) : undefined })));
     onClose();
   };
   return (
-    <Modal title="Shift dates" onClose={onClose} footer={<><span className="grow" /><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" disabled={!shift || !hit.length} onClick={apply}>Move {hit.length} to-do{hit.length === 1 ? "" : "s"}</button></>}>
-      <p className="muted">Moves every open to-do that starts on or after a date, keeping their lengths. Handy when the key collection date changes.</p>
-      <Field label="To-dos starting on or after"><input type="date" value={fromDate} onChange={(ev) => setFromDate(ev.target.value)} /></Field>
+    <Modal title="Shift dates" onClose={onClose} footer={<><span className="grow" /><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" disabled={!shift || !hit.length} onClick={apply}>Move {hit.length} {noun}{hit.length === 1 ? "" : "s"}</button></>}>
+      <p className="muted">Moves every open {noun} that starts on or after a date, keeping their lengths. Handy when the key collection date changes.</p>
+      <Field label={`${noun[0].toUpperCase() + noun.slice(1)}s starting on or after`}><input type="date" value={fromDate} onChange={(ev) => setFromDate(ev.target.value)} /></Field>
       <div className="row">
         <Field label="By" hint="Negative moves them earlier."><input type="number" value={n} onChange={(ev) => setN(Math.round(+ev.target.value || 0))} /></Field>
         <Field label="Unit"><select value={unit} onChange={(ev) => setUnit(+ev.target.value as 1 | 7)}><option value={1}>days</option><option value={7}>weeks</option></select></Field>

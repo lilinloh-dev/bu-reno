@@ -19,7 +19,7 @@ Version 0.1.0 · Last updated 2026-12-12
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 14 | 14 | 0 |
+| Frontend — Pages & Navigation | 15 | 15 | 0 |
 | Frontend — UI & Interactions | 40 | 40 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **157** | **156** | **1** |
+| **Total** | **158** | **157** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -47,6 +47,8 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #buy…) via history.replaceState, so reloads and bookmarks land on the same tab.
   Files: `src/App.tsx` · Added 2026-11-16
+- **Each ID's own timeline (Gantt)** (`live`, user) — Every ID card has a Timeline button that opens that ID's proposed schedule for our reno as its own Gantt chart, kept apart from our to-do timeline: phases (design & quote, contract, keys & defects, permits, works, handover), drag to move or resize steps, zoom, shift all steps, add/edit/delete steps, or start from typical steps built from today and our key collection date. Cards and the table show each plan's date span. IDs also get a 'Meeting photos & sketches' field (e.g. the floor plan they marked up).
+  Files: `src/views/IdTimeline.tsx`, `src/views/Gantt.tsx`, `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-12
 - **Home tab** (`live`, user) — Home details hero (name, type, address with Google Maps link, area), summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.
   Files: `src/views/Home.tsx` · Added 2026-11-16
 - **ID confidence, offers and meeting notes** (`live`, user) — Each ID gets a 'how sure are we' rating out of 10 (shown as a badge, a Front-runner tile and a column in the cards, table and quote comparison), an offer/promo with a commit-by date and days left, and meeting notes in the contact log that keep their headings and bullet points, folding long notes behind 'Show all'.
@@ -233,7 +235,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/lib/tools.mts` · Added 2026-12-10
 - **Tool: save_contact** (`live`, user) — Add or update a contact. Inputs: id?, name, role, phone, email, link, notes.
   Files: `server/lib/tools.mts` · Added 2026-12-04
-- **Tool: save_designer** (`live`, user) — Log or update an interior designer, including scorecard scores, how sure we are we'd go with them (confidence 0–10), their current offer and its commit-by date, and a dated contact-log entry (log: date, kind, note; notes can use ### headings and - bullets).
+- **Tool: save_designer** (`live`, user) — Log or update an interior designer, including scorecard scores, how sure we are we'd go with them (confidence 0–10), their current offer and its commit-by date, and a dated contact-log entry (log: date, kind, note; notes can use ### headings and - bullets). Also takes plan (the ID's proposed timeline as steps with phase, start and end; replaces the whole timeline) and inboxPost (attach photos shared to the inbox as meeting photos & sketches).
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: save_expense** (`live`, user) — Record or update spending in S$. Inputs: id?, item, amount, paid, category, room, vendor, date, paidBy, notes.
   Files: `server/lib/tools.mts` · Added 2026-12-04
@@ -387,6 +389,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-12 — IDs: each ID has its own timeline as a Gantt chart, plus meeting photos & sketches.
 - 2026-12-12 — IDs: how sure we are (/10), offers with commit-by dates, and formatted meeting notes.
 - 2026-12-12 — To-do sections are listed soonest first.
 - 2026-12-12 — Live demo in Settings: a guided tour of every feature, like the Portfolio demos.

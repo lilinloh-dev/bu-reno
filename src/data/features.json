@@ -91,6 +91,23 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "id-timeline",
+      "name": "Each ID's own timeline (Gantt)",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Every ID card has a Timeline button that opens that ID's proposed schedule for our reno as its own Gantt chart, kept apart from our to-do timeline: phases (design & quote, contract, keys & defects, permits, works, handover), drag to move or resize steps, zoom, shift all steps, add/edit/delete steps, or start from typical steps built from today and our key collection date. Cards and the table show each plan's date span. IDs also get a 'Meeting photos & sketches' field (e.g. the floor plan they marked up).",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/IdTimeline.tsx",
+        "src/views/Gantt.tsx",
+        "src/views/Designers.tsx",
+        "src/types.ts",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-12"
+    },
+    {
       "id": "page-home",
       "name": "Home tab",
       "category": "Frontend — Pages & Navigation",
@@ -1325,7 +1342,7 @@
       "id": "mcp-save-designer",
       "name": "Tool: save_designer",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Log or update an interior designer, including scorecard scores, how sure we are we'd go with them (confidence 0–10), their current offer and its commit-by date, and a dated contact-log entry (log: date, kind, note; notes can use ### headings and - bullets).",
+      "description": "Log or update an interior designer, including scorecard scores, how sure we are we'd go with them (confidence 0–10), their current offer and its commit-by date, and a dated contact-log entry (log: date, kind, note; notes can use ### headings and - bullets). Also takes plan (the ID's proposed timeline as steps with phase, start and end; replaces the whole timeline) and inboxPost (attach photos shared to the inbox as meeting photos & sketches).",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -2294,6 +2311,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-12",
+      "summary": "IDs: each ID has its own timeline as a Gantt chart, plus meeting photos & sketches."
+    },
     {
       "date": "2026-12-12",
       "summary": "IDs: how sure we are (/10), offers with commit-by dates, and formatted meeting notes."

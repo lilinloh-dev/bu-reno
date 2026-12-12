@@ -75,8 +75,14 @@ export type Designer = {
   offer?: string; offerBy?: string;
   scores?: Scores; scoreNotes?: string;
   nextStep?: string; followUp?: string;
+  /** Meeting photos and sketches, e.g. the floor plan they marked up. */
+  photos?: string[];
+  /** Their proposed timeline for our reno, shown as its own Gantt chart. */
+  plan?: PlanStep[];
   log: DesignerLog[]; by?: string; createdAt: number;
 };
+/** One step of an ID's timeline; group is its phase. */
+export type PlanStep = { id: string; title: string; group: string; start?: string; due?: string; notes?: string; done: boolean; assignee?: string };
 
 export type ProductStatus = "considering" | "decided" | "ordered" | "delivered" | "dropped";
 /** A piece of furniture, an appliance or anything else we're buying for the home. */

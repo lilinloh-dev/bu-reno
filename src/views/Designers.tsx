@@ -3,6 +3,7 @@ import { money, remove, reportError, save, uid, useApp } from "../store";
 import { ID_CRITERIA, scoreSummary } from "../types";
 import type { Designer, DesignerLog, DesignerStatus, Scores } from "../types";
 import { confirmDelete, Empty, Field, Images, Modal } from "../ui";
+import IdTimeline, { planSpan } from "./IdTimeline";
 
 export const ID_STATUS: Record<DesignerStatus, string> = {
   contacted: "Contacted", meeting: "Meeting set", quoted: "Quote received",
@@ -227,6 +228,8 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
         <Field label="Follow up by"><input type="date" value={d.followUp || ""} onChange={(e) => up({ followUp: e.target.value })} /></Field>
       </div>
 
+      <Field label="Meeting photos & sketches" hint="e.g. the floor plan they marked up, photos of samples"><Images ids={d.photos || []} onChange={(photos) => up({ photos })} /></Field>
+
       <h3>Contact log</h3>
       <LogEditor log={d.log} onChange={(log) => up({ log })} by={user.name} />
     </Modal>
@@ -250,7 +253,7 @@ const isDue = (d: Designer, t: string) => !!d.followUp && !["engaged", "dropped"
 const lastLog = (d: Designer) => [...(d.log || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
 
 /** Every card shows the same rows in the same order (subgrid), so fields line up across cards. */
-function DesignerCard({ d, onEdit }: { d: Designer; onEdit: () => void }) {
+function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; onPlan: () => void }) {
   const last = lastLog(d);
   const due = isDue(d, today());
   return (
@@ -269,6 +272,8 @@ function DesignerCard({ d, onEdit }: { d: Designer; onEdit: () => void }) {
         <dt>Credentials</dt><dd><Credentials d={d} /></dd>
         <dt>Our score</dt><dd><ScoreBadge scores={d.scores} /></dd>
         <dt>How sure</dt><dd><Sure value={d.confidence} /></dd>
+        <dt>Their plan</dt><dd><button className="link" onClick={(e) => { e.stopPropagation(); onPlan(); }}>{d.plan?.length ? `${planSpan(d.plan)} · ${d.plan.length} steps` : "Add their timeline"}</button></dd>
+        <dt>Photos</dt><dd>{d.photos?.length ? <span onClick={(e) => e.stopPropagation()}><Images ids={d.photos} size={40} /></span> : dash}</dd>
       </dl>
       {d.offer ? <div onClick={onEdit}><Offer d={d} /></div> : <div />}
       <div className={`note ${due ? "worry" : d.nextStep || d.followUp ? "pending" : "empty"}`} onClick={onEdit}>
@@ -283,6 +288,7 @@ function DesignerCard({ d, onEdit }: { d: Designer; onEdit: () => void }) {
         {d.phone && <a href={`tel:${d.phone.replace(/\s/g, "")}`}>Call</a>}
         {d.link && <a href={/^https?:/.test(d.link) ? d.link : `https://${d.link}`} target="_blank" rel="noreferrer">Link ↗</a>}
         <span className="grow" />
+        <button className="link nowrap" onClick={onPlan}>Timeline</button>
         <button className="link nowrap" onClick={onEdit}>Open{d.log?.length ? ` · ${d.log.length} log` : ""}</button>
       </div>
     </article>
@@ -290,7 +296,7 @@ function DesignerCard({ d, onEdit }: { d: Designer; onEdit: () => void }) {
 }
 
 /** One row per ID, one column per field. */
-function DesignerTable({ list, onEdit }: { list: Designer[]; onEdit: (d: Designer) => void }) {
+function DesignerTable({ list, onEdit, onPlan }: { list: Designer[]; onEdit: (d: Designer) => void; onPlan: (id: string) => void }) {
   const t = today();
   return (
     <div className="card compare id-table">
@@ -304,7 +310,7 @@ function DesignerTable({ list, onEdit }: { list: Designer[]; onEdit: (d: Designe
               <td><span className="clamp">{d.designer || "—"}</span></td>
               <td className="nowrap">{d.contactedOn ? day(d.contactedOn) : "—"}{d.channel ? <><br /><small className="muted">{d.channel}</small></> : null}</td>
               <td className="num">{d.quote ? money(d.quote) : <span className="muted">Not yet</span>}</td>
-              <td><span className="clamp">{d.timeline || "—"}</span></td>
+              <td><span className="clamp">{d.timeline || "—"}</span><button className="link nowrap" onClick={(e) => { e.stopPropagation(); onPlan(d.id); }}>{d.plan?.length ? planSpan(d.plan) : "+ Their plan"}</button></td>
               <td><span className="clamp">{d.warranty || "—"}</span></td>
               <td><Credentials d={d} /></td>
               <td className="nowrap"><ScoreBadge scores={d.scores} /></td>
@@ -323,6 +329,7 @@ function DesignerTable({ list, onEdit }: { list: Designer[]; onEdit: (d: Designe
 export default function Designers() {
   const { designers } = useApp();
   const [editing, setEditing] = useState<Designer | null>(null);
+  const [planFor, setPlanFor] = useState<string | null>(null);
   const [filter, setFilter] = useState<"active" | "all" | DesignerStatus>("active");
   const [view, setView] = useState<"cards" | "table">(() => (localStorage.getItem("idView") === "table" ? "table" : "cards"));
   const pickView = (v: "cards" | "table") => { setView(v); localStorage.setItem("idView", v); };
@@ -365,8 +372,8 @@ export default function Designers() {
         <Empty>{designers.length ? "No IDs match this filter." : "No IDs logged yet."}<br />{!designers.length && <button className="primary" onClick={() => setEditing(blankDesigner())}>Log the first one</button>}</Empty>
       ) : (
         view === "table"
-          ? <DesignerTable list={list} onEdit={setEditing} />
-          : <div className="id-grid">{list.map((d) => <DesignerCard key={d.id} d={d} onEdit={() => setEditing(d)} />)}</div>
+          ? <DesignerTable list={list} onEdit={setEditing} onPlan={setPlanFor} />
+          : <div className="id-grid">{list.map((d) => <DesignerCard key={d.id} d={d} onEdit={() => setEditing(d)} onPlan={() => setPlanFor(d.id)} />)}</div>
       )}
 
       {quoted.length > 1 && <>
@@ -388,6 +395,7 @@ export default function Designers() {
       </>}
 
       {editing && <DesignerForm designer={editing} onClose={() => setEditing(null)} />}
+      {planFor && <IdTimeline id={planFor} onClose={() => setPlanFor(null)} />}
     </section>
   );
 }
