@@ -1,11 +1,12 @@
 import * as db from "./store.mts";
 import { addToInbox, storeRemoteImage } from "./inbox.mts";
 import { createRender, RenderError } from "./render.mts";
+import { UPLOAD_TARGETS, uploadLink, type UploadTarget } from "./upload.mts";
 
 /** The Claude connector's tools: the same data and rules as the web app. */
 
 type Args = Record<string, unknown>;
-type Who = { name: string; email: string };
+type Who = { name: string; email: string; origin?: string };
 type Schema = Record<string, unknown>;
 export type Tool = { name: string; title: string; description: string; inputSchema: Schema; annotations?: Record<string, boolean>; run: (a: Args, who: Who) => Promise<unknown> };
 
@@ -501,6 +502,23 @@ export const TOOLS: Tool[] = [
         return { ...item, photos: Array.isArray(images) ? images.length : 0 };
       } catch (e) {
         throw new UserError(e instanceof Error ? e.message : "Couldn't save that link");
+      }
+    },
+  },
+  {
+    name: "upload_link",
+    title: "Get a link to upload pictures",
+    description: "Pictures pasted into the chat can't be passed to tools, so this makes a link (valid 1 hour) that adds pictures straight to one place: designer-floor-plan (the floor plan we went through with an ID, ticks its checklist), designer-photos (an ID's meeting photos & sketches), designer-quote (an ID's quotation), idea-photos, product-photos (id from find), or inbox (no id). Give the person the link: they open it and pick or paste the picture(s). If you can read the picture file yourself, POST its bytes to the link with its Content-Type (JPEG, PNG, WebP or GIF, up to 5.5 MB; one picture per request).",
+    inputSchema: obj({
+      to: oneOf(Object.keys(UPLOAD_TARGETS), "Where the pictures go"),
+      id: str("Id of the ID, idea or product (from find). Not needed for inbox"),
+    }, ["to"]),
+    async run(a, who) {
+      need(who.origin, "Upload links aren't available here");
+      try {
+        return { ...(await uploadLink(who.origin!, a.to as UploadTarget, a.id ? String(a.id) : undefined, who.name)), tell: "Open the link and pick or paste the picture(s); it shows a tick for each one added." };
+      } catch (e) {
+        need(false, e instanceof Error ? e.message : "Couldn't make an upload link");
       }
     },
   },

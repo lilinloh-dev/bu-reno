@@ -24,7 +24,7 @@ Version 0.1.0 · Last updated 2026-12-13
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
-| Backend — MCP / Agent Tools | 18 | 18 | 0 |
+| Backend — MCP / Agent Tools | 19 | 19 | 0 |
 | Data & Database | 8 | 8 | 0 |
 | Integrations & Third-party Services | 8 | 8 | 0 |
 | AI / ML | 4 | 4 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-13
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **160** | **159** | **1** |
+| **Total** | **161** | **160** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -255,6 +255,8 @@ Version 0.1.0 · Last updated 2026-12-13
   Files: `server/lib/tools.mts` · Added 2026-12-10
 - **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links.
   Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Upload links for pictures from Claude** (`live`, user) — Pictures pasted into a Claude chat can't reach the connector, so its upload_link tool returns a signed link, valid for an hour, that adds pictures straight to one place: an ID's floor plan (ticking its checklist), meeting photos or quotation, an idea's or buy-list item's photos, or the inbox. Opening the link shows a small page to choose, drag or paste pictures; large screenshots and HEIC photos are converted to JPEG in the browser. Claude can also POST a picture file it can read to the same link.
+  Files: `server/lib/upload.mts`, `server/api.mts`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-13
 
 ## Data & Database
 - **Bundled tour photos** (`live`, internal) — HDB show-flat photos for 10 rooms (6 cube faces, 4 views and thumbnails each) shipped as static files.
@@ -393,6 +395,7 @@ Version 0.1.0 · Last updated 2026-12-13
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-13 — Connector: upload_link gives a one-hour link to add pictures (e.g. an ID's floor plan) from a Claude chat.
 - 2026-12-13 — IDs: checklist (Wispr summary, transcript, floor plan), floor plan and next appointment fields, and a column picker for the table.
 - 2026-12-13 — IDs: Wispr Flow notes per ID — link, summary and full transcript, also savable from the connector.
 - 2026-12-13 — Connector asks Claude to write ideas and notes as short bullets (max 3), no background or caveats.

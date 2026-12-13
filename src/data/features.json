@@ -1477,6 +1477,22 @@
       "addedOn": "2026-12-04"
     },
     {
+      "id": "connector-upload-links",
+      "name": "Upload links for pictures from Claude",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Pictures pasted into a Claude chat can't reach the connector, so its upload_link tool returns a signed link, valid for an hour, that adds pictures straight to one place: an ID's floor plan (ticking its checklist), meeting photos or quotation, an idea's or buy-list item's photos, or the inbox. Opening the link shows a small page to choose, drag or paste pictures; large screenshots and HEIC photos are converted to JPEG in the browser. Claude can also POST a picture file it can read to the same link.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "server/lib/upload.mts",
+        "server/api.mts",
+        "server/lib/tools.mts",
+        "server/mcp.mts"
+      ],
+      "addedOn": "2026-12-13"
+    },
+    {
       "id": "data-tour-photos",
       "name": "Bundled tour photos",
       "category": "Data & Database",
@@ -2345,6 +2361,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-13",
+      "summary": "Connector: upload_link gives a one-hour link to add pictures (e.g. an ID's floor plan) from a Claude chat."
+    },
     {
       "date": "2026-12-13",
       "summary": "IDs: checklist (Wispr summary, transcript, floor plan), floor plan and next appointment fields, and a column picker for the table."
