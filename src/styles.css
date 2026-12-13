@@ -407,9 +407,9 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .tour-plan-head .icon { color: #2a211a; min-height: 0; padding: .1rem .35rem; }
 .tour-plan-size { margin: .1rem 0 .4rem; font-weight: 650; font-size: .95rem; }
 .tour-plan-size span { font-weight: 400; color: #7b7067; font-size: .85rem; }
-.tour-plan svg { width: 100%; display: block; }
-.tour-plan text { font-size: 330px; text-anchor: middle; dominant-baseline: middle; fill: #5c5148; pointer-events: none; }
-.tour-plan text.dim { font-size: 300px; fill: #8a7d72; }
+.floor-plan { width: 100%; display: block; }
+.floor-plan text { font-size: 330px; text-anchor: middle; dominant-baseline: middle; fill: #5c5148; pointer-events: none; }
+.floor-plan text.dim { font-size: 300px; fill: #8a7d72; }
 .plan-room polygon { fill: #f3ece2; stroke: #6b5d51; stroke-width: 60; cursor: pointer; }
 .plan-room:hover polygon { fill: #eadfcf; }
 .plan-room.on polygon { fill: #8a5a3b; stroke: #5a3a25; cursor: default; }
@@ -555,3 +555,19 @@ small.due { color: var(--red); font-weight: 650; }
 .id-step-actions { align-items: center; margin-top: 1rem; }
 .id-table td .link { display: block; font-size: .8rem; margin-top: .2rem; }
 .id-rows dd .link { padding: 0; text-align: left; }
+
+/* Rooms tab: the floor plan at the centre of a board; tap a room to see its ideas. */
+.plan-board { margin: .6rem 0 .4rem; padding: 1rem 1rem .5rem; border-radius: 16px; border: 1px solid #e6ddd1; background-color: #fbf8f3; background-image: radial-gradient(#ddd2c4 1px, transparent 1px); background-size: 18px 18px; }
+.plan-board .floor-plan { width: 100%; max-width: 820px; margin: 0 auto; }
+.plan-board .floor-plan text { font-size: 360px; }
+.plan-board .floor-plan text.dim { font-size: 300px; }
+.plan-board-hint { text-align: center; font-size: .8rem; margin: .3rem 0 0; }
+.plan-badge circle { fill: #c0563b; stroke: #fff; stroke-width: 50; }
+.floor-plan .plan-badge text { fill: #fff; font-size: 280px; font-weight: 700; }
+.plan-room.on .plan-badge circle { fill: #fff; stroke: #5a3a25; }
+.floor-plan .plan-room.on .plan-badge text { fill: #8a5a3b; }
+.plan-room polygon { transition: fill .15s; }
+.chips-label { font-size: .8rem; align-self: center; }
+.room-detail { scroll-margin-top: 4rem; }
+.room-size { font-size: .85rem; }
+@media (max-width: 600px) { .plan-board { padding: .5rem .3rem .4rem; margin-inline: -.4rem; } .plan-board .floor-plan text { font-size: 420px; } .plan-board .floor-plan text.dim { display: none; } }

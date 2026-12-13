@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, imgUrl, load, remove, reportError, save, uid, useApp } from "../store";
 import type { Idea, IdeaStatus, Render, Room, Worry } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal, when } from "../ui";
 import { hasTour, needsMirror, TOUR_SOURCE, tourViews } from "../tour";
 import Tour from "./Tour";
+import FloorPlan from "./FloorPlan";
+import { area, metres, PLAN_ROOMS } from "../plan";
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
 
@@ -323,6 +325,7 @@ export default function Rooms() {
   const [rendering, setRendering] = useState<"flat" | "tour" | null>(null);
   const [touring, setTouring] = useState<{ room: string; render?: string } | null>(null);
   const [filter, setFilter] = useState<"all" | IdeaStatus>("all");
+  const detail = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (room) localStorage.setItem("reno.room", room.id); }, [room?.id]);
 
@@ -342,8 +345,22 @@ export default function Rooms() {
     setRoomId(r.id);
   };
 
+  /** Tap a room on the plan: open its ideas (adding the room if it isn't in the list yet). */
+  const pickOnPlan = (id: string) => {
+    if (!rooms.some((r) => r.id === id)) save("rooms", { id, name: PLAN_ROOMS[id].label, order: Math.max(0, ...rooms.map((x) => x.order)) + 1 });
+    setRoomId(id);
+    requestAnimationFrame(() => {
+      const top = detail.current?.getBoundingClientRect().top ?? 0;
+      if (top > window.innerHeight * 0.6) detail.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+  const nameOf = (id: string) => rooms.find((r) => r.id === id)?.name;
+  const ideaTitles = (id: string) => ideas.filter((i) => i.roomId === id && i.status !== "rejected").map((i) => `• ${i.title}`);
+  const offPlan = sorted.filter((r) => !PLAN_ROOMS[r.id]);
+
   if (!room) return <section><h1>Rooms & ideas</h1><Empty>No rooms yet.<br /><button className="primary" onClick={addRoom}>Add your first room</button></Empty></section>;
 
+  const plan = PLAN_ROOMS[room.id];
   const roomIdeas = ideas.filter((i) => i.roomId === room.id && (filter === "all" || i.status === filter)).sort((a, b) => a.createdAt - b.createdAt);
   const roomRenders = renders.filter((r) => r.roomId === room.id).sort((a, b) => b.createdAt - a.createdAt);
   const renameRoom = () => { const name = window.prompt("Rename room", room.name)?.trim(); if (name) save("rooms", { ...room, name }); };
@@ -356,16 +373,30 @@ export default function Rooms() {
   return (
     <section>
       <h1>Rooms & ideas</h1>
-      <div className="chips" role="tablist">
-        {sorted.map((r) => {
+      <div className="plan-board" data-tour="plan">
+        <FloorPlan
+          selected={room.id}
+          onPick={pickOnPlan}
+          overall={false}
+          name={nameOf}
+          badge={(id) => ideas.filter((i) => i.roomId === id && i.status !== "rejected").length}
+          tip={(id) => { const t = ideaTitles(id); return `${nameOf(id) || PLAN_ROOMS[id].label}\n${t.length ? t.join("\n") : "No ideas yet"}`; }}
+        />
+        <p className="muted plan-board-hint">Tap a room to see its ideas. The number is how many ideas it has.</p>
+      </div>
+      <div className="chips" role="tablist" aria-label="Other rooms">
+        {offPlan.length > 0 && <span className="muted chips-label">Not on the plan:</span>}
+        {offPlan.map((r) => {
           const n = ideas.filter((i) => i.roomId === r.id).length;
           return <button key={r.id} role="tab" aria-selected={r.id === room.id} className={`chip${r.id === room.id ? " on" : ""}`} onClick={() => setRoomId(r.id)}>{r.name}{n > 0 && <span>{n}</span>}</button>;
         })}
         <button className="chip dashed" onClick={addRoom}>+ Room</button>
       </div>
 
+      <div ref={detail} className="room-detail" />
       <div className="bar">
         <h2>{room.name}</h2>
+        {plan && <span className="muted room-size">{plan.approx ? "≈ " : ""}{metres(plan.w, plan.d)} · about {area(plan.poly)} m²</span>}
         <button className="link" onClick={renameRoom}>Rename</button>
         <button className="link danger" onClick={deleteRoom}>Delete</button>
         <span className="grow" />

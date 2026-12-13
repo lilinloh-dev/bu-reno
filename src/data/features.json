@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-12",
+  "lastUpdated": "2026-12-13",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -166,7 +166,7 @@
       "id": "page-rooms",
       "name": "Rooms & ideas tab",
       "category": "Frontend — Pages & Navigation",
-      "description": "Room chips (with idea counts), the room's ideas, worries, HDB virtual tour and renders. Add, rename and delete rooms (deletion blocked while it has ideas or worries).",
+      "description": "The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries).",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -457,6 +457,21 @@
       "addedOn": "2026-12-12"
     },
     {
+      "id": "rooms-floor-plan",
+      "name": "Floor plan room picker",
+      "category": "Frontend — UI & Interactions",
+      "description": "Rooms tab opens on the floor plan on a dotted board. Each room shows its name and size and a badge with its idea count; hover lists the ideas; tap to open the room's ideas (adds the room if it's missing).",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/FloorPlan.tsx",
+        "src/views/Rooms.tsx",
+        "src/plan.ts"
+      ],
+      "addedOn": "2026-12-13"
+    },
+    {
       "id": "tour-floor-plan",
       "name": "Floor plan with dimensions",
       "category": "Frontend — UI & Interactions",
@@ -465,8 +480,9 @@
       "status": "live",
       "layer": "frontend",
       "files": [
-        "src/views/Tour.tsx",
-        "src/plan.ts"
+        "src/plan.ts",
+        "src/views/FloorPlan.tsx",
+        "src/views/Tour.tsx"
       ],
       "addedOn": "2026-12-10",
       "notes": "Sizes marked ≈ are scaled off HDB's drawing rather than labelled."
@@ -2311,6 +2327,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-13",
+      "summary": "Rooms: the floor plan sits at the centre; tap a room to see its ideas."
+    },
     {
       "date": "2026-12-12",
       "summary": "IDs: each ID has its own timeline as a Gantt chart, plus meeting photos & sketches."

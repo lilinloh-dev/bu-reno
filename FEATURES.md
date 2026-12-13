@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-12
+Version 0.1.0 · Last updated 2026-12-13
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -20,7 +20,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 15 | 15 | 0 |
-| Frontend — UI & Interactions | 40 | 40 | 0 |
+| Frontend — UI & Interactions | 41 | 41 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **158** | **157** | **1** |
+| **Total** | **159** | **158** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -57,7 +57,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/views/Inbox.tsx` · Added 2026-11-16
 - **Interior designers (IDs) tab** (`live`, user) — Log of every interior designer contacted: summary tiles (incl. front-runner), status filter, cards or table view and a quote comparison table.
   Files: `src/views/Designers.tsx` · Added 2026-12-04
-- **Rooms & ideas tab** (`live`, user) — Room chips (with idea counts), the room's ideas, worries, HDB virtual tour and renders. Add, rename and delete rooms (deletion blocked while it has ideas or worries).
+- **Rooms & ideas tab** (`live`, user) — The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries).
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Settings section** (`live`, user) — Settings on the Home tab: account, render status, sign out, backup, and the Feature Log. Reachable from the user's name in the sidebar.
   Files: `src/views/Home.tsx`, `src/App.tsx` · Added 2026-11-16
@@ -103,8 +103,10 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/views/Designers.tsx` · Added 2026-12-08
 - **Feature Log** (`live`, user) — This list: every feature of the app grouped by category, with search, status and layer filters, technical details and a changelog. Mirrored in FEATURES.md.
   Files: `src/views/FeatureLog.tsx`, `src/data/features.json`, `src/features.ts` · Added 2026-12-12
+- **Floor plan room picker** (`live`, user) — Rooms tab opens on the floor plan on a dotted board. Each room shows its name and size and a badge with its idea count; hover lists the ideas; tap to open the room's ideas (adds the room if it's missing).
+  Files: `src/views/FloorPlan.tsx`, `src/views/Rooms.tsx`, `src/plan.ts` · Added 2026-12-13
 - **Floor plan with dimensions** (`live`, user) — SVG floor plan in the tour with each room's width × depth and area; the current room is highlighted and tapping a room walks there. _Sizes marked ≈ are scaled off HDB's drawing rather than labelled._
-  Files: `src/views/Tour.tsx`, `src/plan.ts` · Added 2026-12-10
+  Files: `src/plan.ts`, `src/views/FloorPlan.tsx`, `src/views/Tour.tsx` · Added 2026-12-10
 - **HDB show-flat views per room** (`live`, user) — Four flat views (front, right, back, left) of the room as handed over, from HDB's virtual tour, opening in the lightbox.
   Files: `src/views/Rooms.tsx`, `src/tour.ts`, `public/tour` · Services: HDB virtual tour (static copies) · Added 2026-12-09
 - **Home details editor** (`live`, user) — Edit name, flat type, address, floor area, overall style (used in every render), key facts (label/value pairs), links and notes.
@@ -389,6 +391,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-13 — Rooms: the floor plan sits at the centre; tap a room to see its ideas.
 - 2026-12-12 — IDs: each ID has its own timeline as a Gantt chart, plus meeting photos & sketches.
 - 2026-12-12 — IDs: how sure we are (/10), offers with commit-by dates, and formatted meeting notes.
 - 2026-12-12 — To-do sections are listed soonest first.
