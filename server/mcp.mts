@@ -281,6 +281,7 @@ async function handle(m: Rpc, who: Who) {
           "When the person says they contacted, met or got a quote from an interior designer, check find (collection designers) for the firm first, then save_designer with the details and a log entry describing what happened; set nextStep and followUp when there is one.",
           "When the person raises a worry about part of a room (e.g. the bed, floor, a window) or asks to keep what you worked out together, check find (collection worries, with the room) first, then save_worry with the room, the part, the worry in their words and a short summary of the answer and fixes; update the existing one instead of adding a duplicate. Mark it sorted only when they say they're happy with it.",
           "When the person decides on, prices or buys a piece of furniture or an appliance, check find (collection products) first, then save_product with what they said (brand, model, specs, supplier, price, status).",
+          "Write like a sticky note: every text field is at most 3 short \"- \" bullets (a few words each) or one short line. No intro, background, sources, dates or caveats; don't repeat the title or what another field says.",
           "Confirm before delete_item. Reply with a short summary of what was saved.",
         ].join("\n"),
       });

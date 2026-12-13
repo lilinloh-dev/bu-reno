@@ -89,10 +89,10 @@ function present(col: string, item: db.Item, rooms: Map<string, string>) {
 const ideaFields = {
   title: str("Short name of the idea, e.g. Hidden switches"),
   room: str("Room name, as listed by get_overview"),
-  details: str("What it is: size, material, model, where it goes"),
-  motivation: str("Why we want it"),
-  worries: str("What could go wrong, and possible fixes"),
-  pending: str("Things still to decide"),
+  details: str("What it is, as up to 3 short \"- \" bullets (size, material, model, cost). No sources or background"),
+  motivation: str("Why we want it, in one short line"),
+  worries: str("What could go wrong and the fix, up to 3 short \"- \" bullets"),
+  pending: str("Still to decide, up to 3 short \"- \" bullets"),
   status: oneOf(IDEA_STATUS, "considering (default), decided, or rejected (shown as Dropped)"),
   sourceUrl: str("Link the idea came from"),
 };

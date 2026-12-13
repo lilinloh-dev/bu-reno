@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-12
+Version 0.1.0 · Last updated 2026-12-13
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -215,7 +215,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/index.ts`, `server/lib/render.mts`, `wrangler.jsonc` · Services: Cloudflare Workflows · Added 2026-12-04
 
 ## Backend — MCP / Agent Tools
-- **Claude connector (MCP server)** (`live`, user) — Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude. Bearer token required.
+- **Claude connector (MCP server)** (`live`, user) — Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude (including a short, bulleted writing style for saved text). Bearer token required.
   Files: `server/mcp.mts` · Added 2026-12-04
 - **Connector entries show who added them** (`live`, user) — Each person connects with their own Google account; items created through Claude record their name.
   Files: `server/mcp.mts`, `server/lib/tools.mts` · Added 2026-12-04
@@ -389,6 +389,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-13 — Connector asks Claude to write ideas and notes as short bullets (max 3), no background or caveats.
 - 2026-12-12 — IDs: each ID has its own timeline as a Gantt chart, plus meeting photos & sketches.
 - 2026-12-12 — IDs: how sure we are (/10), offers with commit-by dates, and formatted meeting notes.
 - 2026-12-12 — To-do sections are listed soonest first.

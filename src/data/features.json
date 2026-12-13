@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-12",
+  "lastUpdated": "2026-12-13",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -1211,7 +1211,7 @@
       "id": "mcp-server",
       "name": "Claude connector (MCP server)",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude. Bearer token required.",
+      "description": "Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude (including a short, bulleted writing style for saved text). Bearer token required.",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -2311,6 +2311,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-13",
+      "summary": "Connector asks Claude to write ideas and notes as short bullets (max 3), no background or caveats."
+    },
     {
       "date": "2026-12-12",
       "summary": "IDs: each ID has its own timeline as a Gantt chart, plus meeting photos & sketches."
