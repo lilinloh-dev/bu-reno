@@ -40,6 +40,8 @@ export type Contact = { id: string; name: string; role?: string; phone?: string;
 
 export type DesignerStatus = "contacted" | "meeting" | "quoted" | "shortlisted" | "engaged" | "dropped";
 export type DesignerLog = { id: string; date: string; kind: string; note: string; by?: string };
+/** A meeting or call recorded with Wispr Flow: the shared note's link, its summary and the full transcript. */
+export type WisprNote = { id: string; date: string; title: string; link?: string; summary?: string; transcript?: string; by?: string };
 /** What we score each ID on after meeting them, 1–5 each. Same keys as the connector (server/lib/tools.mts). */
 export const ID_CRITERIA = [
   { key: "listening", label: "Listens to what we want", hint: "Or pushes their own style?" },
@@ -79,6 +81,8 @@ export type Designer = {
   photos?: string[];
   /** Their proposed timeline for our reno, shown as its own Gantt chart. */
   plan?: PlanStep[];
+  /** Wispr Flow notes from meetings and calls with them. */
+  wisprNotes?: WisprNote[];
   log: DesignerLog[]; by?: string; createdAt: number;
 };
 /** One step of an ID's timeline; group is its phase. */

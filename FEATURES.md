@@ -20,7 +20,7 @@ Version 0.1.0 · Last updated 2026-12-13
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 15 | 15 | 0 |
-| Frontend — UI & Interactions | 40 | 40 | 0 |
+| Frontend — UI & Interactions | 41 | 41 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-13
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **158** | **157** | **1** |
+| **Total** | **159** | **158** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -149,6 +149,8 @@ Version 0.1.0 · Last updated 2026-12-13
   Files: `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
 - **Turn an inbox post into an idea** (`live`, user) — Prefills the idea form from the AI suggestion (or caption and note) with the post's photos and link; the post then counts as converted.
   Files: `src/views/Inbox.tsx`, `src/views/Rooms.tsx` · Added 2026-11-16
+- **Wispr Flow notes per ID** (`live`, user) — Each ID has a 'Wispr notes' section for meetings and calls recorded with Wispr Flow: date, title, the shared-note link, the summary (headings and bullets kept) and the full transcript (folded, with a word count). Notes can be edited or removed; cards show how many there are with a link to the latest. The connector's save_designer takes a wisprNote (saved in full, not shortened), and find returns transcript word counts unless asked for full transcripts.
+  Files: `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-13
 - **Worries per part of a room** (`live`, user) — Worries grouped by part of the room (Bed, Floor…), each with the answer and fixes, open/sorted status, optional linked idea and source link; part names suggested from common parts and the room's own.
   Files: `src/views/Rooms.tsx` · Added 2026-12-10
 
@@ -389,6 +391,7 @@ Version 0.1.0 · Last updated 2026-12-13
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-13 — IDs: Wispr Flow notes per ID — link, summary and full transcript, also savable from the connector.
 - 2026-12-13 — Connector asks Claude to write ideas and notes as short bullets (max 3), no background or caveats.
 - 2026-12-12 — IDs: each ID has its own timeline as a Gantt chart, plus meeting photos & sketches.
 - 2026-12-12 — IDs: how sure we are (/10), offers with commit-by dates, and formatted meeting notes.

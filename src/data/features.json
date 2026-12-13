@@ -779,6 +779,23 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "ids-wispr-notes",
+      "name": "Wispr Flow notes per ID",
+      "category": "Frontend — UI & Interactions",
+      "description": "Each ID has a 'Wispr notes' section for meetings and calls recorded with Wispr Flow: date, title, the shared-note link, the summary (headings and bullets kept) and the full transcript (folded, with a word count). Notes can be edited or removed; cards show how many there are with a link to the latest. The connector's save_designer takes a wisprNote (saved in full, not shortened), and find returns transcript word counts unless asked for full transcripts.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Designers.tsx",
+        "src/types.ts",
+        "src/styles.css",
+        "server/lib/tools.mts",
+        "server/mcp.mts"
+      ],
+      "addedOn": "2026-12-13"
+    },
+    {
       "id": "worries",
       "name": "Worries per part of a room",
       "category": "Frontend — UI & Interactions",
@@ -2311,6 +2328,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-13",
+      "summary": "IDs: Wispr Flow notes per ID — link, summary and full transcript, also savable from the connector."
+    },
     {
       "date": "2026-12-13",
       "summary": "Connector asks Claude to write ideas and notes as short bullets (max 3), no background or caveats."

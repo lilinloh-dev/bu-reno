@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { money, remove, reportError, save, uid, useApp } from "../store";
 import { ID_CRITERIA, scoreSummary } from "../types";
-import type { Designer, DesignerLog, DesignerStatus, Scores } from "../types";
+import type { Designer, DesignerLog, DesignerStatus, Scores, WisprNote } from "../types";
 import { confirmDelete, Empty, Field, Images, Modal } from "../ui";
 import IdTimeline, { planSpan } from "./IdTimeline";
 
@@ -105,6 +105,54 @@ function LogEditor({ log, onChange, by }: { log: DesignerLog[]; onChange: (l: De
               <small><b>{day(l.date)}</b> · {l.kind}{l.by ? ` · ${l.by}` : ""}</small>
               <LogNote text={l.note} />
               <button type="button" className="icon" aria-label="Remove entry" onClick={() => onChange(log.filter((x) => x.id !== l.id))}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const httpLink = (u: string) => (/^https?:/i.test(u) ? u : `https://${u}`);
+const blankWispr = () => ({ date: today(), title: "", link: "", summary: "", transcript: "" });
+
+/** Wispr Flow notes: each meeting's shared-note link, its summary and the full transcript. */
+function WisprEditor({ notes, onChange, by }: { notes: WisprNote[]; onChange: (n: WisprNote[]) => void; by: string }) {
+  const [draft, setDraft] = useState(blankWispr);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const set = (p: Partial<typeof draft>) => setDraft({ ...draft, ...p });
+  const reset = () => { setDraft(blankWispr()); setEditId(null); setOpen(false); };
+  const add = () => {
+    const n = { date: draft.date || today(), title: draft.title.trim(), link: draft.link.trim() || undefined, summary: draft.summary.trim() || undefined, transcript: draft.transcript.trim() || undefined };
+    if (!n.title && !n.link && !n.summary && !n.transcript) return reportError("Paste the Wispr link, summary or transcript");
+    const note = { ...n, title: n.title || "Meeting" };
+    onChange(editId ? notes.map((x) => (x.id === editId ? { ...x, ...note } : x)) : [...notes, { ...note, id: uid(), by }]);
+    reset();
+  };
+  const edit = (w: WisprNote) => { setDraft({ date: w.date, title: w.title, link: w.link || "", summary: w.summary || "", transcript: w.transcript || "" }); setEditId(w.id); setOpen(true); };
+  const sorted = [...notes].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  return (
+    <div className="id-log wispr">
+      {!open ? <button type="button" className="ghost" onClick={() => setOpen(true)}>+ Add a Wispr note</button> : (
+        <div className="log-add">
+          <input type="date" value={draft.date} onChange={(e) => set({ date: e.target.value })} aria-label="Date" />
+          <input value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. First meeting at showroom" aria-label="Title" />
+          <input className="wide" value={draft.link} onChange={(e) => set({ link: e.target.value })} placeholder="Wispr note link, e.g. https://notes.wisprflow.ai/shared/…" aria-label="Wispr link" />
+          <textarea rows={5} value={draft.summary} onChange={(e) => set({ summary: e.target.value })} placeholder={'Summary. Paste it in: "### Heading" lines and "- " bullets are kept'} aria-label="Summary" />
+          <textarea rows={5} value={draft.transcript} onChange={(e) => set({ transcript: e.target.value })} placeholder="Full transcript" aria-label="Transcript" />
+          <span className="row-actions"><button type="button" onClick={add}>{editId ? "Save note" : "Add note"}</button><button type="button" className="ghost" onClick={reset}>Cancel</button></span>
+        </div>
+      )}
+      {sorted.length > 0 && (
+        <ul>
+          {sorted.map((w) => (
+            <li key={w.id}>
+              <small><b>{day(w.date)}</b> · {w.title}{w.by ? ` · ${w.by}` : ""}</small>
+              {w.link && <a className="wispr-link" href={httpLink(w.link)} target="_blank" rel="noreferrer">Open in Wispr ↗</a>}
+              {w.summary ? <LogNote text={w.summary} /> : <p className="muted">No summary</p>}
+              {w.transcript && <details className="transcript"><summary>Transcript · {w.transcript.split(/\s+/).length.toLocaleString()} words</summary><pre>{w.transcript}</pre></details>}
+              <span className="wispr-actions"><button type="button" className="link" onClick={() => edit(w)}>Edit</button><button type="button" className="icon" aria-label="Remove note" onClick={() => onChange(notes.filter((x) => x.id !== w.id))}>✕</button></span>
             </li>
           ))}
         </ul>
@@ -230,6 +278,10 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
 
       <Field label="Meeting photos & sketches" hint="e.g. the floor plan they marked up, photos of samples"><Images ids={d.photos || []} onChange={(photos) => up({ photos })} /></Field>
 
+      <h3>Wispr notes</h3>
+      <p className="muted small">Meetings and calls recorded with Wispr Flow: the link, summary and transcript.</p>
+      <WisprEditor notes={d.wisprNotes || []} onChange={(wisprNotes) => up({ wisprNotes })} by={user.name} />
+
       <h3>Contact log</h3>
       <LogEditor log={d.log} onChange={(log) => up({ log })} by={user.name} />
     </Modal>
@@ -237,6 +289,19 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
 }
 
 const dash = <span className="muted">—</span>;
+
+/** How many Wispr notes, with a link to the latest one. */
+function WisprBadge({ d, onOpen }: { d: Designer; onOpen: () => void }) {
+  const notes = d.wisprNotes || [];
+  if (!notes.length) return dash;
+  const last = [...notes].sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
+  return (
+    <span>
+      <button className="link" onClick={(e) => { e.stopPropagation(); onOpen(); }}>{notes.length} note{notes.length > 1 ? "s" : ""}</button>
+      {last.link && <> · <a href={httpLink(last.link)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>latest ↗</a></>}
+    </span>
+  );
+}
 
 function Credentials({ d }: { d: Designer }) {
   if (!d.caseTrust && !d.hdbLicensed && !d.rating) return dash;
@@ -273,6 +338,7 @@ function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; 
         <dt>Our score</dt><dd><ScoreBadge scores={d.scores} /></dd>
         <dt>How sure</dt><dd><Sure value={d.confidence} /></dd>
         <dt>Their plan</dt><dd><button className="link" onClick={(e) => { e.stopPropagation(); onPlan(); }}>{d.plan?.length ? `${planSpan(d.plan)} · ${d.plan.length} steps` : "Add their timeline"}</button></dd>
+        <dt>Wispr</dt><dd><WisprBadge d={d} onOpen={onEdit} /></dd>
         <dt>Photos</dt><dd>{d.photos?.length ? <span onClick={(e) => e.stopPropagation()}><Images ids={d.photos} size={40} /></span> : dash}</dd>
       </dl>
       {d.offer ? <div onClick={onEdit}><Offer d={d} /></div> : <div />}
