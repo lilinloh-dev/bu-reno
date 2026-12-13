@@ -2,6 +2,7 @@ import * as auth from "./lib/auth.mts";
 import * as db from "./lib/store.mts";
 import { createRender, RenderError } from "./lib/render.mts";
 import { addPhotoToInbox, addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_PDF_BYTES } from "./lib/inbox.mts";
+import { handleUpload } from "./lib/upload.mts";
 import { generateJson, hasGemini, imageModel, type Part } from "./lib/gemini.mts";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -18,6 +19,8 @@ export default async (req: Request) => {
   const route = `${req.method} ${parts[0] || ""}`;
   try {
     // ---- public routes ----
+    // Upload links from the connector carry their own signed grant.
+    if (parts[0] === "upload" && parts[1]) return handleUpload(req, parts[1]);
     if (route === "GET config") return json(auth.publicConfig());
     if (req.method === "POST" && parts[0] === "auth") {
       if (parts[1] === "google") {

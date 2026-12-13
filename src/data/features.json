@@ -532,6 +532,23 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "ids-checklist-columns",
+      "name": "ID checklist, next appointment and table columns",
+      "category": "Frontend — UI & Interactions",
+      "description": "Each ID shows a checklist of what's on file (Wispr summary, Wispr transcript, floor plan), worked out from what's saved, on its card, in its form and as a table column. IDs get a 'Floor plan discussed' photo field and a next appointment (date, optional time, what for). The table has a Columns picker, remembered on the device, to show any of ~23 fields (status, phone, met on, next appt, quote, payment, rating, score, how sure, offer, pros, cons, checklist, Wispr, last contact, follow-up…). The connector's save_designer takes nextAppt and floorPlanPost, find shows each ID's checklist, and get_overview lists upcoming appointments.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Designers.tsx",
+        "src/types.ts",
+        "src/styles.css",
+        "src/views/Home.tsx",
+        "server/lib/tools.mts"
+      ],
+      "addedOn": "2026-12-13"
+    },
+    {
       "id": "buy-starter-import",
       "name": "Import starter appliance list",
       "category": "Frontend — UI & Interactions",
@@ -793,6 +810,23 @@
         "src/views/Rooms.tsx"
       ],
       "addedOn": "2026-11-16"
+    },
+    {
+      "id": "ids-wispr-notes",
+      "name": "Wispr Flow notes per ID",
+      "category": "Frontend — UI & Interactions",
+      "description": "Each ID has a 'Wispr notes' section for meetings and calls recorded with Wispr Flow: date, title, the shared-note link, the summary (headings and bullets kept) and the full transcript (folded, with a word count). Notes can be edited or removed; cards show how many there are with a link to the latest. The connector's save_designer takes a wisprNote (saved in full, not shortened), and find returns transcript word counts unless asked for full transcripts.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Designers.tsx",
+        "src/types.ts",
+        "src/styles.css",
+        "server/lib/tools.mts",
+        "server/mcp.mts"
+      ],
+      "addedOn": "2026-12-13"
     },
     {
       "id": "worries",
@@ -1227,7 +1261,7 @@
       "id": "mcp-server",
       "name": "Claude connector (MCP server)",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude. Bearer token required.",
+      "description": "Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude (including a short, bulleted writing style for saved text). Bearer token required.",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -1457,6 +1491,22 @@
         "server/lib/tools.mts"
       ],
       "addedOn": "2026-12-04"
+    },
+    {
+      "id": "connector-upload-links",
+      "name": "Upload links for pictures from Claude",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Pictures pasted into a Claude chat can't reach the connector, so its upload_link tool returns a signed link, valid for an hour, that adds pictures straight to one place: an ID's floor plan (ticking its checklist), meeting photos or quotation, an idea's or buy-list item's photos, or the inbox. Opening the link shows a small page to choose, drag or paste pictures; large screenshots and HEIC photos are converted to JPEG in the browser. Claude can also POST a picture file it can read to the same link.",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "server/lib/upload.mts",
+        "server/api.mts",
+        "server/lib/tools.mts",
+        "server/mcp.mts"
+      ],
+      "addedOn": "2026-12-13"
     },
     {
       "id": "data-tour-photos",
@@ -2330,6 +2380,22 @@
     {
       "date": "2026-12-13",
       "summary": "Rooms: the floor plan sits at the centre; tap a room to see its ideas."
+    },
+    {
+      "date": "2026-12-13",
+      "summary": "Connector: upload_link gives a one-hour link to add pictures (e.g. an ID's floor plan) from a Claude chat."
+    },
+    {
+      "date": "2026-12-13",
+      "summary": "IDs: checklist (Wispr summary, transcript, floor plan), floor plan and next appointment fields, and a column picker for the table."
+    },
+    {
+      "date": "2026-12-13",
+      "summary": "IDs: Wispr Flow notes per ID — link, summary and full transcript, also savable from the connector."
+    },
+    {
+      "date": "2026-12-13",
+      "summary": "Connector asks Claude to write ideas and notes as short bullets (max 3), no background or caveats."
     },
     {
       "date": "2026-12-12",

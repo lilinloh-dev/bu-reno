@@ -20,11 +20,11 @@ Version 0.1.0 · Last updated 2026-12-13
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 15 | 15 | 0 |
-| Frontend — UI & Interactions | 41 | 41 | 0 |
+| Frontend — UI & Interactions | 43 | 43 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
-| Backend — MCP / Agent Tools | 18 | 18 | 0 |
+| Backend — MCP / Agent Tools | 19 | 19 | 0 |
 | Data & Database | 8 | 8 | 0 |
 | Integrations & Third-party Services | 8 | 8 | 0 |
 | AI / ML | 4 | 4 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-13
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **159** | **158** | **1** |
+| **Total** | **162** | **161** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -113,6 +113,8 @@ Version 0.1.0 · Last updated 2026-12-13
   Files: `src/views/Home.tsx` · Added 2026-11-16
 - **Home summary tiles** (`live`, user) — Committed spend vs budget, open to-dos, ideas decided and unsorted inbox, each linking to its tab.
   Files: `src/views/Home.tsx` · Added 2026-11-16
+- **ID checklist, next appointment and table columns** (`live`, user) — Each ID shows a checklist of what's on file (Wispr summary, Wispr transcript, floor plan), worked out from what's saved, on its card, in its form and as a table column. IDs get a 'Floor plan discussed' photo field and a next appointment (date, optional time, what for). The table has a Columns picker, remembered on the device, to show any of ~23 fields (status, phone, met on, next appt, quote, payment, rating, score, how sure, offer, pros, cons, checklist, Wispr, last contact, follow-up…). The connector's save_designer takes nextAppt and floorPlanPost, find shows each ID's checklist, and get_overview lists upcoming appointments.
+  Files: `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css`, `src/views/Home.tsx`, `server/lib/tools.mts` · Added 2026-12-13
 - **Import starter appliance list** (`live`, user) — One click adds the couple's starter appliance list (skipping names already present).
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Inbox notes, screenshots and archive** (`live`, user) — Note what you like, add screenshots of key moments, archive or delete posts; archived posts hidden by default.
@@ -151,6 +153,8 @@ Version 0.1.0 · Last updated 2026-12-13
   Files: `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
 - **Turn an inbox post into an idea** (`live`, user) — Prefills the idea form from the AI suggestion (or caption and note) with the post's photos and link; the post then counts as converted.
   Files: `src/views/Inbox.tsx`, `src/views/Rooms.tsx` · Added 2026-11-16
+- **Wispr Flow notes per ID** (`live`, user) — Each ID has a 'Wispr notes' section for meetings and calls recorded with Wispr Flow: date, title, the shared-note link, the summary (headings and bullets kept) and the full transcript (folded, with a word count). Notes can be edited or removed; cards show how many there are with a link to the latest. The connector's save_designer takes a wisprNote (saved in full, not shortened), and find returns transcript word counts unless asked for full transcripts.
+  Files: `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-13
 - **Worries per part of a room** (`live`, user) — Worries grouped by part of the room (Bed, Floor…), each with the answer and fixes, open/sorted status, optional linked idea and source link; part names suggested from common parts and the room's own.
   Files: `src/views/Rooms.tsx` · Added 2026-12-10
 
@@ -217,7 +221,7 @@ Version 0.1.0 · Last updated 2026-12-13
   Files: `server/index.ts`, `server/lib/render.mts`, `wrangler.jsonc` · Services: Cloudflare Workflows · Added 2026-12-04
 
 ## Backend — MCP / Agent Tools
-- **Claude connector (MCP server)** (`live`, user) — Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude. Bearer token required.
+- **Claude connector (MCP server)** (`live`, user) — Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude (including a short, bulleted writing style for saved text). Bearer token required.
   Files: `server/mcp.mts` · Added 2026-12-04
 - **Connector entries show who added them** (`live`, user) — Each person connects with their own Google account; items created through Claude record their name.
   Files: `server/mcp.mts`, `server/lib/tools.mts` · Added 2026-12-04
@@ -253,6 +257,8 @@ Version 0.1.0 · Last updated 2026-12-13
   Files: `server/lib/tools.mts` · Added 2026-12-10
 - **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links.
   Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Upload links for pictures from Claude** (`live`, user) — Pictures pasted into a Claude chat can't reach the connector, so its upload_link tool returns a signed link, valid for an hour, that adds pictures straight to one place: an ID's floor plan (ticking its checklist), meeting photos or quotation, an idea's or buy-list item's photos, or the inbox. Opening the link shows a small page to choose, drag or paste pictures; large screenshots and HEIC photos are converted to JPEG in the browser. Claude can also POST a picture file it can read to the same link.
+  Files: `server/lib/upload.mts`, `server/api.mts`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-13
 
 ## Data & Database
 - **Bundled tour photos** (`live`, internal) — HDB show-flat photos for 10 rooms (6 cube faces, 4 views and thumbnails each) shipped as static files.
@@ -392,6 +398,10 @@ Version 0.1.0 · Last updated 2026-12-13
 
 ## Changelog
 - 2026-12-13 — Rooms: the floor plan sits at the centre; tap a room to see its ideas.
+- 2026-12-13 — Connector: upload_link gives a one-hour link to add pictures (e.g. an ID's floor plan) from a Claude chat.
+- 2026-12-13 — IDs: checklist (Wispr summary, transcript, floor plan), floor plan and next appointment fields, and a column picker for the table.
+- 2026-12-13 — IDs: Wispr Flow notes per ID — link, summary and full transcript, also savable from the connector.
+- 2026-12-13 — Connector asks Claude to write ideas and notes as short bullets (max 3), no background or caveats.
 - 2026-12-12 — IDs: each ID has its own timeline as a Gantt chart, plus meeting photos & sketches.
 - 2026-12-12 — IDs: how sure we are (/10), offers with commit-by dates, and formatted meeting notes.
 - 2026-12-12 — To-do sections are listed soonest first.

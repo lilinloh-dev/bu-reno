@@ -1,11 +1,12 @@
 import * as db from "./store.mts";
 import { addToInbox, storeRemoteImage } from "./inbox.mts";
 import { createRender, RenderError } from "./render.mts";
+import { UPLOAD_TARGETS, uploadLink, type UploadTarget } from "./upload.mts";
 
 /** The Claude connector's tools: the same data and rules as the web app. */
 
 type Args = Record<string, unknown>;
-type Who = { name: string; email: string };
+type Who = { name: string; email: string; origin?: string };
 type Schema = Record<string, unknown>;
 export type Tool = { name: string; title: string; description: string; inputSchema: Schema; annotations?: Record<string, boolean>; run: (a: Args, who: Who) => Promise<unknown> };
 
@@ -74,9 +75,16 @@ async function roomNames() {
 }
 
 /** What Claude sees of an item: room names instead of ids, photo counts instead of image ids. */
-function present(col: string, item: db.Item, rooms: Map<string, string>) {
-  const { updatedAt, images, quoteImages, photos, ...rest } = item as Args & { id: string };
+function present(col: string, item: db.Item, rooms: Map<string, string>, transcripts = false) {
+  const { updatedAt, images, quoteImages, photos, floorPlan, ...rest } = item as Args & { id: string };
   const out: Args = { ...rest };
+  if (col === "designers") {
+    const notes = (item.wisprNotes as Args[] | undefined) || [];
+    out.floorPlanPhotos = Array.isArray(floorPlan) ? floorPlan.length : 0;
+    out.checklist = { wisprSummary: notes.some((n) => String(n.summary || "").trim()), wisprTranscript: notes.some((n) => String(n.transcript || "").trim()), floorPlan: Array.isArray(floorPlan) && floorPlan.length > 0 };
+  }
+  // Transcripts are long: a word count unless asked for in full.
+  if (Array.isArray(out.wisprNotes) && !transcripts) out.wisprNotes = (out.wisprNotes as Args[]).map(({ transcript, ...n }) => (transcript ? { ...n, transcriptWords: String(transcript).split(/\s+/).length } : n));
   if (Array.isArray(photos)) out.meetingPhotos = photos.length;
   if (Array.isArray(images)) out.photos = images.length;
   if (Array.isArray(quoteImages)) out.quotePhotos = quoteImages.length;
@@ -89,10 +97,10 @@ function present(col: string, item: db.Item, rooms: Map<string, string>) {
 const ideaFields = {
   title: str("Short name of the idea, e.g. Hidden switches"),
   room: str("Room name, as listed by get_overview"),
-  details: str("What it is: size, material, model, where it goes"),
-  motivation: str("Why we want it"),
-  worries: str("What could go wrong, and possible fixes"),
-  pending: str("Things still to decide"),
+  details: str("What it is, as up to 3 short \"- \" bullets (size, material, model, cost). No sources or background"),
+  motivation: str("Why we want it, in one short line"),
+  worries: str("What could go wrong and the fix, up to 3 short \"- \" bullets"),
+  pending: str("Still to decide, up to 3 short \"- \" bullets"),
   status: oneOf(IDEA_STATUS, "considering (default), decided, or rejected (shown as Dropped)"),
   sourceUrl: str("Link the idea came from"),
 };
@@ -154,6 +162,8 @@ const designerFields = {
   pros: str("Pros"), cons: str("Cons / red flags"), notes: str("Notes"),
   nextStep: str("Next step, e.g. Chase revised quote"),
   followUp: date("Follow up by"),
+  nextAppt: { type: "string", description: "Our next appointment with them: YYYY-MM-DD, or YYYY-MM-DDTHH:mm with the time (Singapore time). Empty string clears it", pattern: "^(\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?)?$" },
+  nextApptWhat: str("What the next appointment is for, e.g. Showroom visit, layout review"),
   log: obj({ date: date("When (defaults to today)"), kind: oneOf(LOG_KINDS, "Type of contact"), note: str("What was discussed, promised or sent. Full meeting notes are fine: \"### Heading\" lines and \"- \" bullets are shown formatted") }, ["note"]),
   plan: {
     type: "array",
@@ -167,7 +177,16 @@ const designerFields = {
       done: bool("Done"),
     }, ["title"]),
   },
-  inboxPost: str("Id of an inbox post (find, collection inbox) whose photos to add to their meeting photos & sketches, e.g. a marked-up floor plan shared from the phone"),
+  wisprNote: obj({
+    id: str("Id of an existing Wispr note of theirs to change (leave out to add one)"),
+    date: date("When the meeting or call was (defaults to today)"),
+    title: str("Short title, e.g. First meeting at showroom"),
+    link: str("The Wispr Flow shared note link, e.g. https://notes.wisprflow.ai/shared/…"),
+    summary: str("Wispr's summary of the meeting, as given (not shortened). \"### Heading\" lines and \"- \" bullets are shown formatted"),
+    transcript: str("The full transcript, as given (not shortened)"),
+  }),
+  inboxPost: str("Id of an inbox post (find, collection inbox) whose photos to add to their meeting photos & sketches"),
+  floorPlanPost: str("Id of an inbox post (find, collection inbox) whose photos are the floor plan we went through with them (e.g. marked up on the iPad), for their Floor plan discussed"),
 };
 
 const productFields = {
@@ -227,6 +246,7 @@ export const TOOLS: Tool[] = [
           followUpsDue: active.filter((d) => d.followUp && String(d.followUp) <= t).map((d) => ({ id: d.id, firm: d.firm, followUp: d.followUp, nextStep: d.nextStep })),
           offers: active.filter((d) => d.offer).map((d) => ({ id: d.id, firm: d.firm, offer: d.offer, commitBy: d.offerBy })),
           howSure: active.filter((d) => Number(d.confidence) > 0).map((d) => ({ id: d.id, firm: d.firm, outOf10: d.confidence })),
+          nextAppointments: active.filter((d) => d.nextAppt && String(d.nextAppt).slice(0, 10) >= t).sort((a, b) => String(a.nextAppt).localeCompare(String(b.nextAppt))).map((d) => ({ id: d.id, firm: d.firm, when: d.nextAppt, what: d.nextApptWhat })),
           quotes: s.designers.filter((d) => d.quote && d.status !== "dropped").map((d) => ({ id: d.id, firm: d.firm, quote: d.quote })).sort((a, b) => Number(a.quote) - Number(b.quote)),
         },
         buyList: (() => {
@@ -253,6 +273,7 @@ export const TOOLS: Tool[] = [
       room: str("Only this room (ideas, worries, expenses and products)"),
       status: str("Only this status. ideas: considering/decided/rejected. worries: open/sorted. todos: open/done. expenses: paid/unpaid. designers: contacted/meeting/quoted/shortlisted/engaged/dropped. inbox: new/converted/archived. products: considering/decided/ordered/delivered/dropped"),
       limit: { type: "integer", minimum: 1, maximum: 200, description: "Most items to return (default 50)" },
+      transcripts: bool("designers: include the full Wispr transcripts (otherwise only their word counts)"),
     }, ["collection"]),
     annotations: { readOnlyHint: true },
     async run(a) {
@@ -267,10 +288,10 @@ export const TOOLS: Tool[] = [
         : col === "expenses" ? (st === "paid") === (Number(i.paid) >= Number(i.amount) && Number(i.amount) > 0)
         : String(i.status) === st);
       const q = String(a.query || "").toLowerCase().trim();
-      if (q) items = items.filter((i) => JSON.stringify(present(col, i, rooms)).toLowerCase().includes(q));
+      if (q) items = items.filter((i) => JSON.stringify(present(col, i, rooms, true)).toLowerCase().includes(q));
       items.sort((x, y) => col === "todos" || col === "rooms" ? Number(x.order) - Number(y.order) : Number(y.createdAt || 0) - Number(x.createdAt || 0));
       const limit = Math.min(Number(a.limit) || 50, 200);
-      return { total: items.length, showing: Math.min(limit, items.length), items: items.slice(0, limit).map((i) => present(col, i, rooms)) };
+      return { total: items.length, showing: Math.min(limit, items.length), items: items.slice(0, limit).map((i) => present(col, i, rooms, !!a.transcripts)) };
     },
   },
   {
@@ -375,10 +396,11 @@ export const TOOLS: Tool[] = [
   {
     name: "save_designer",
     title: "Log an interior designer (ID)",
-    description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, scorecard (each criterion 1–5, after meeting them), pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…), plan for their proposed timeline (shown as a Gantt chart of steps), and inboxPost to attach photos shared to the inbox (e.g. a marked-up floor plan). Only the fields you send change. Use find with collection designers to check they aren't logged already.",
+    description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, scorecard (each criterion 1–5, after meeting them), pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…), plan for their proposed timeline (shown as a Gantt chart of steps), wisprNote to add or change a Wispr Flow note of a meeting (its link, summary and full transcript, saved as given), nextAppt for our next appointment, floorPlanPost to attach the floor plan we went through with them, and inboxPost to attach other photos shared to the inbox. Each ID's checklist (Wispr summary, Wispr transcript, floor plan) shows what's still missing. Only the fields you send change. Use find with collection designers to check they aren't logged already.",
     inputSchema: obj(withId(designerFields, "ID")),
     async run(a, who) {
-      const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "confidence", "offer", "offerBy", "pros", "cons", "notes", "scoreNotes", "nextStep", "followUp"]);
+      const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "confidence", "offer", "offerBy", "pros", "cons", "notes", "scoreNotes", "nextStep", "followUp", "nextAppt", "nextApptWhat"]);
+      if (f.nextAppt === "") f.nextAppt = null;
       // Numbers can arrive as text from some clients; 0 clears how sure we are.
       if (f.confidence !== undefined) f.confidence = Number(f.confidence) > 0 ? Math.min(10, Math.round(Number(f.confidence))) : null;
       // Only the criteria sent change (saves merge); 0 clears one.
@@ -396,6 +418,28 @@ export const TOOLS: Tool[] = [
         need(imgs.length, "That inbox post has no photos");
         const prior = a.id && db.validId(a.id) ? ((await db.getItem("designers", a.id as string))?.photos as string[] | undefined) || [] : [];
         f.photos = [...prior, ...imgs.filter((i) => !prior.includes(i))];
+      }
+      if (a.floorPlanPost) {
+        need(db.validId(a.floorPlanPost), "That inbox id doesn't look right");
+        const post = await db.getItem("inbox", a.floorPlanPost as string);
+        need(post, "No inbox post with that id. Use find with collection inbox.");
+        const imgs = (post!.images as string[] | undefined) || [];
+        need(imgs.length, "That inbox post has no photos");
+        const prior = a.id && db.validId(a.id) ? ((await db.getItem("designers", a.id as string))?.floorPlan as string[] | undefined) || [] : [];
+        f.floorPlan = [...prior, ...imgs.filter((i) => !prior.includes(i))];
+      }
+      if (a.wisprNote && typeof a.wisprNote === "object") {
+        const w = a.wisprNote as Args;
+        const text = (k: string) => (w[k] === undefined ? undefined : String(w[k]).trim());
+        const prior = a.id && db.validId(a.id) ? ((await db.getItem("designers", a.id as string))?.wisprNotes as Args[] | undefined) || [] : [];
+        const patch = Object.fromEntries(Object.entries({ date: w.date, title: text("title"), link: text("link"), summary: text("summary"), transcript: text("transcript") }).filter(([, v]) => v !== undefined));
+        if (w.id) {
+          need(prior.some((n) => n.id === w.id), "No Wispr note with that id on this ID");
+          f.wisprNotes = prior.map((n) => (n.id === w.id ? { ...n, ...patch } : n));
+        } else {
+          need(patch.link || patch.summary || patch.transcript, "The Wispr note needs a link, summary or transcript");
+          f.wisprNotes = [...prior, { id: db.newId(), date: today(), title: "Meeting", ...patch, by: who.name }];
+        }
       }
       const entry = a.log as Args | undefined;
       let log: Args[] | undefined;
@@ -458,6 +502,23 @@ export const TOOLS: Tool[] = [
         return { ...item, photos: Array.isArray(images) ? images.length : 0 };
       } catch (e) {
         throw new UserError(e instanceof Error ? e.message : "Couldn't save that link");
+      }
+    },
+  },
+  {
+    name: "upload_link",
+    title: "Get a link to upload pictures",
+    description: "Pictures pasted into the chat can't be passed to tools, so this makes a link (valid 1 hour) that adds pictures straight to one place: designer-floor-plan (the floor plan we went through with an ID, ticks its checklist), designer-photos (an ID's meeting photos & sketches), designer-quote (an ID's quotation), idea-photos, product-photos (id from find), or inbox (no id). Give the person the link: they open it and pick or paste the picture(s). If you can read the picture file yourself, POST its bytes to the link with its Content-Type (JPEG, PNG, WebP or GIF, up to 5.5 MB; one picture per request).",
+    inputSchema: obj({
+      to: oneOf(Object.keys(UPLOAD_TARGETS), "Where the pictures go"),
+      id: str("Id of the ID, idea or product (from find). Not needed for inbox"),
+    }, ["to"]),
+    async run(a, who) {
+      need(who.origin, "Upload links aren't available here");
+      try {
+        return { ...(await uploadLink(who.origin!, a.to as UploadTarget, a.id ? String(a.id) : undefined, who.name)), tell: "Open the link and pick or paste the picture(s); it shows a tick for each one added." };
+      } catch (e) {
+        need(false, e instanceof Error ? e.message : "Couldn't make an upload link");
       }
     },
   },
