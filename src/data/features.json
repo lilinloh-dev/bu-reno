@@ -516,6 +516,23 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "ids-checklist-columns",
+      "name": "ID checklist, next appointment and table columns",
+      "category": "Frontend — UI & Interactions",
+      "description": "Each ID shows a checklist of what's on file (Wispr summary, Wispr transcript, floor plan), worked out from what's saved, on its card, in its form and as a table column. IDs get a 'Floor plan discussed' photo field and a next appointment (date, optional time, what for). The table has a Columns picker, remembered on the device, to show any of ~23 fields (status, phone, met on, next appt, quote, payment, rating, score, how sure, offer, pros, cons, checklist, Wispr, last contact, follow-up…). The connector's save_designer takes nextAppt and floorPlanPost, find shows each ID's checklist, and get_overview lists upcoming appointments.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Designers.tsx",
+        "src/types.ts",
+        "src/styles.css",
+        "src/views/Home.tsx",
+        "server/lib/tools.mts"
+      ],
+      "addedOn": "2026-12-13"
+    },
+    {
       "id": "buy-starter-import",
       "name": "Import starter appliance list",
       "category": "Frontend — UI & Interactions",
@@ -2328,6 +2345,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-13",
+      "summary": "IDs: checklist (Wispr summary, transcript, floor plan), floor plan and next appointment fields, and a column picker for the table."
+    },
     {
       "date": "2026-12-13",
       "summary": "IDs: Wispr Flow notes per ID — link, summary and full transcript, also savable from the connector."

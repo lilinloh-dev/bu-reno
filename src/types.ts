@@ -77,8 +77,12 @@ export type Designer = {
   offer?: string; offerBy?: string;
   scores?: Scores; scoreNotes?: string;
   nextStep?: string; followUp?: string;
-  /** Meeting photos and sketches, e.g. the floor plan they marked up. */
+  /** Meeting photos and sketches, e.g. samples or a sketch. */
   photos?: string[];
+  /** The floor plan we went through with them (usually marked up). */
+  floorPlan?: string[];
+  /** Our next appointment with them (YYYY-MM-DD or YYYY-MM-DDTHH:mm) and what it's for. */
+  nextAppt?: string; nextApptWhat?: string;
   /** Their proposed timeline for our reno, shown as its own Gantt chart. */
   plan?: PlanStep[];
   /** Wispr Flow notes from meetings and calls with them. */

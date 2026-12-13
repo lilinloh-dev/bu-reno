@@ -272,11 +272,18 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
 
       <h3>Next</h3>
       <div className="row">
+        <Field label="Next appointment" hint="Date, and the time if you know it"><input type="datetime-local" value={d.nextAppt?.includes("T") ? d.nextAppt : d.nextAppt ? `${d.nextAppt}T00:00` : ""} onChange={(e) => up({ nextAppt: e.target.value.replace(/T00:00$/, "") || undefined })} /></Field>
+        <Field label="What for"><input value={d.nextApptWhat || ""} onChange={(e) => up({ nextApptWhat: e.target.value })} placeholder="e.g. Showroom visit, layout review" /></Field>
+      </div>
+      <div className="row">
         <Field label="Next step"><input value={d.nextStep || ""} onChange={(e) => up({ nextStep: e.target.value })} placeholder="e.g. Send floor plan, chase revised quote" /></Field>
         <Field label="Follow up by"><input type="date" value={d.followUp || ""} onChange={(e) => up({ followUp: e.target.value })} /></Field>
       </div>
 
-      <Field label="Meeting photos & sketches" hint="e.g. the floor plan they marked up, photos of samples"><Images ids={d.photos || []} onChange={(photos) => up({ photos })} /></Field>
+      <h3>Checklist</h3>
+      <Checklist d={d} />
+      <Field label="Floor plan discussed" hint="The floor plan we went through with them, e.g. marked up on the iPad"><Images ids={d.floorPlan || []} onChange={(floorPlan) => up({ floorPlan })} /></Field>
+      <Field label="Meeting photos & sketches" hint="e.g. photos of samples, sketches"><Images ids={d.photos || []} onChange={(photos) => up({ photos })} /></Field>
 
       <h3>Wispr notes</h3>
       <p className="muted small">Meetings and calls recorded with Wispr Flow: the link, summary and transcript.</p>
@@ -289,6 +296,41 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
 }
 
 const dash = <span className="muted">—</span>;
+
+/** What we want on file for every ID we've met, worked out from what's saved. */
+const checklist = (d: Designer) => {
+  const notes = d.wisprNotes || [];
+  return [
+    { key: "summary", label: "Wispr summary", done: notes.some((n) => n.summary?.trim()) },
+    { key: "transcript", label: "Wispr transcript", done: notes.some((n) => n.transcript?.trim()) },
+    { key: "plan", label: "Floor plan", done: !!d.floorPlan?.length },
+  ];
+};
+
+function Checklist({ d, compact }: { d: Designer; compact?: boolean }) {
+  const items = checklist(d);
+  const n = items.filter((i) => i.done).length;
+  return (
+    <span className={`id-check${compact ? " compact" : ""}`} title={`${n} of ${items.length} on file`}>
+      {items.map((i) => <span key={i.key} className={i.done ? "done" : ""}>{i.done ? "✓" : "○"} {i.label}</span>)}
+    </span>
+  );
+}
+
+/** "Sat 19 Dec, 2:30pm" from a date or date-time. */
+const apptText = (v?: string) => {
+  if (!v) return "";
+  const [dt, tm] = v.split("T");
+  const date = new Date(dt + "T00:00:00").toLocaleDateString("en-SG", { weekday: "short", day: "numeric", month: "short" });
+  if (!tm) return date;
+  const [h, m] = tm.split(":").map(Number);
+  return `${date}, ${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "am" : "pm"}`;
+};
+function NextAppt({ d }: { d: Designer }) {
+  if (!d.nextAppt) return dash;
+  const past = d.nextAppt.slice(0, 10) < today();
+  return <span title={d.nextApptWhat}><span className={past ? "muted" : ""}>{apptText(d.nextAppt)}{past ? " (past)" : ""}</span>{d.nextApptWhat && <><br /><small className="muted clamp">{d.nextApptWhat}</small></>}</span>;
+}
 
 /** How many Wispr notes, with a link to the latest one. */
 function WisprBadge({ d, onOpen }: { d: Designer; onOpen: () => void }) {
@@ -337,8 +379,11 @@ function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; 
         <dt>Credentials</dt><dd><Credentials d={d} /></dd>
         <dt>Our score</dt><dd><ScoreBadge scores={d.scores} /></dd>
         <dt>How sure</dt><dd><Sure value={d.confidence} /></dd>
+        <dt>Next appt</dt><dd><NextAppt d={d} /></dd>
+        <dt>Checklist</dt><dd><Checklist d={d} compact /></dd>
         <dt>Their plan</dt><dd><button className="link" onClick={(e) => { e.stopPropagation(); onPlan(); }}>{d.plan?.length ? `${planSpan(d.plan)} · ${d.plan.length} steps` : "Add their timeline"}</button></dd>
         <dt>Wispr</dt><dd><WisprBadge d={d} onOpen={onEdit} /></dd>
+        <dt>Floor plan</dt><dd>{d.floorPlan?.length ? <span onClick={(e) => e.stopPropagation()}><Images ids={d.floorPlan} size={40} /></span> : dash}</dd>
         <dt>Photos</dt><dd>{d.photos?.length ? <span onClick={(e) => e.stopPropagation()}><Images ids={d.photos} size={40} /></span> : dash}</dd>
       </dl>
       {d.offer ? <div onClick={onEdit}><Offer d={d} /></div> : <div />}
@@ -361,29 +406,65 @@ function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; 
   );
 }
 
-/** One row per ID, one column per field. */
-function DesignerTable({ list, onEdit, onPlan }: { list: Designer[]; onEdit: (d: Designer) => void; onPlan: (id: string) => void }) {
+/** Columns the table can show; the firm is always first. */
+const COLUMNS: { key: string; label: string; cell: (d: Designer, ctx: { t: string; onPlan: (id: string) => void; onEdit: (d: Designer) => void }) => JSX.Element | string; cls?: (d: Designer, t: string) => string }[] = [
+  { key: "status", label: "Status", cell: (d) => <span className={`pill id-${d.status}`}>{ID_STATUS[d.status]}</span> },
+  { key: "designer", label: "Ask for", cell: (d) => <span className="clamp">{d.designer || "—"}</span> },
+  { key: "contacted", label: "Contacted", cls: () => "nowrap", cell: (d) => <>{d.contactedOn ? day(d.contactedOn) : "—"}{d.channel ? <><br /><small className="muted">{d.channel}</small></> : null}</> },
+  { key: "source", label: "Found via", cell: (d) => d.source || "—" },
+  { key: "phone", label: "Phone", cls: () => "nowrap", cell: (d) => d.phone ? <a href={waLink(d.phone)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{d.phone}</a> : "—" },
+  { key: "meeting", label: "Met on", cls: () => "nowrap", cell: (d) => d.meetingOn ? day(d.meetingOn) : "—" },
+  { key: "nextAppt", label: "Next appt", cell: (d) => <NextAppt d={d} /> },
+  { key: "quote", label: "Quote", cls: () => "num", cell: (d) => d.quote ? money(d.quote) : <span className="muted">Not yet</span> },
+  { key: "timeline", label: "Timeline", cell: (d, { onPlan }) => <><span className="clamp">{d.timeline || "—"}</span><button className="link nowrap" onClick={(e) => { e.stopPropagation(); onPlan(d.id); }}>{d.plan?.length ? planSpan(d.plan) : "+ Their plan"}</button></> },
+  { key: "payment", label: "Payment", cell: (d) => <span className="clamp">{d.paymentTerms || "—"}</span> },
+  { key: "warranty", label: "Warranty", cell: (d) => <span className="clamp">{d.warranty || "—"}</span> },
+  { key: "credentials", label: "Credentials", cell: (d) => <Credentials d={d} /> },
+  { key: "rating", label: "Rating", cls: () => "nowrap", cell: (d) => d.rating ? <Stars value={d.rating} /> : "—" },
+  { key: "score", label: "Score", cls: () => "nowrap", cell: (d) => <ScoreBadge scores={d.scores} /> },
+  { key: "sure", label: "How sure", cls: () => "nowrap", cell: (d) => <Sure value={d.confidence} /> },
+  { key: "offer", label: "Offer", cell: (d) => <Offer d={d} compact /> },
+  { key: "pros", label: "Pros", cell: (d) => <span className="clamp">{d.pros || "—"}</span> },
+  { key: "cons", label: "Cons", cell: (d) => <span className="clamp">{d.cons || "—"}</span> },
+  { key: "checklist", label: "Checklist", cell: (d) => <Checklist d={d} compact /> },
+  { key: "wispr", label: "Wispr", cls: () => "nowrap", cell: (d, { onEdit }) => <WisprBadge d={d} onOpen={() => onEdit(d)} /> },
+  { key: "last", label: "Last contact", cell: (d) => { const l = lastLog(d); return l ? <><small className="muted">{day(l.date)} · {l.kind}</small><br /><span className="clamp">{l.note.replace(/^#+\s+/gm, "").replace(/^[-•*]\s+/gm, "· ")}</span></> : "—"; } },
+  { key: "nextStep", label: "Next step", cell: (d) => <span className="clamp">{d.nextStep || "—"}</span> },
+  { key: "followUp", label: "Follow up", cls: (d, t) => `nowrap${isDue(d, t) ? " due" : ""}`, cell: (d) => d.followUp ? day(d.followUp) : "—" },
+];
+const DEFAULT_COLUMNS = ["status", "designer", "contacted", "nextAppt", "quote", "timeline", "warranty", "credentials", "score", "sure", "offer", "checklist", "nextStep", "followUp"];
+const savedColumns = () => {
+  try { const v = JSON.parse(localStorage.getItem("idColumns") || ""); if (Array.isArray(v)) return v.filter((k) => COLUMNS.some((c) => c.key === k)); } catch { /* not saved yet */ }
+  return DEFAULT_COLUMNS;
+};
+
+/** Pick which columns the table shows; remembered on this device. */
+function ColumnPicker({ cols, onChange }: { cols: string[]; onChange: (c: string[]) => void }) {
+  const toggle = (k: string) => onChange(cols.includes(k) ? cols.filter((c) => c !== k) : COLUMNS.map((c) => c.key).filter((c) => c === k || cols.includes(c)));
+  return (
+    <details className="col-pick">
+      <summary>Columns · {cols.length}</summary>
+      <div className="col-menu">
+        {COLUMNS.map((c) => <label key={c.key} className="check"><input type="checkbox" checked={cols.includes(c.key)} onChange={() => toggle(c.key)} />{c.label}</label>)}
+        <button type="button" className="link" onClick={() => onChange(DEFAULT_COLUMNS)}>Reset</button>
+      </div>
+    </details>
+  );
+}
+
+/** One row per ID, one column per chosen field. */
+function DesignerTable({ list, cols, onEdit, onPlan }: { list: Designer[]; cols: string[]; onEdit: (d: Designer) => void; onPlan: (id: string) => void }) {
   const t = today();
+  const shown = COLUMNS.filter((c) => cols.includes(c.key));
   return (
     <div className="card compare id-table">
-      <table>
-        <thead><tr><th>Firm</th><th>Status</th><th>Ask for</th><th>Contacted</th><th>Quote</th><th>Timeline</th><th>Warranty</th><th>Credentials</th><th>Score</th><th>How sure</th><th>Offer</th><th>Next step</th><th>Follow up</th></tr></thead>
+      <table style={{ minWidth: Math.max(600, 170 + shown.length * 110) }}>
+        <thead><tr><th>Firm</th>{shown.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
         <tbody>
           {list.map((d) => (
             <tr key={d.id} onClick={() => onEdit(d)}>
               <td className="firm"><b>{d.firm}</b></td>
-              <td><span className={`pill id-${d.status}`}>{ID_STATUS[d.status]}</span></td>
-              <td><span className="clamp">{d.designer || "—"}</span></td>
-              <td className="nowrap">{d.contactedOn ? day(d.contactedOn) : "—"}{d.channel ? <><br /><small className="muted">{d.channel}</small></> : null}</td>
-              <td className="num">{d.quote ? money(d.quote) : <span className="muted">Not yet</span>}</td>
-              <td><span className="clamp">{d.timeline || "—"}</span><button className="link nowrap" onClick={(e) => { e.stopPropagation(); onPlan(d.id); }}>{d.plan?.length ? planSpan(d.plan) : "+ Their plan"}</button></td>
-              <td><span className="clamp">{d.warranty || "—"}</span></td>
-              <td><Credentials d={d} /></td>
-              <td className="nowrap"><ScoreBadge scores={d.scores} /></td>
-              <td className="nowrap"><Sure value={d.confidence} /></td>
-              <td><Offer d={d} compact /></td>
-              <td><span className="clamp">{d.nextStep || "—"}</span></td>
-              <td className={`nowrap${isDue(d, t) ? " due" : ""}`}>{d.followUp ? day(d.followUp) : "—"}</td>
+              {shown.map((c) => <td key={c.key} className={c.cls?.(d, t)}>{c.cell(d, { t, onPlan, onEdit })}</td>)}
             </tr>
           ))}
         </tbody>
@@ -399,6 +480,8 @@ export default function Designers() {
   const [filter, setFilter] = useState<"active" | "all" | DesignerStatus>("active");
   const [view, setView] = useState<"cards" | "table">(() => (localStorage.getItem("idView") === "table" ? "table" : "cards"));
   const pickView = (v: "cards" | "table") => { setView(v); localStorage.setItem("idView", v); };
+  const [cols, setCols] = useState(savedColumns);
+  const pickCols = (c: string[]) => { setCols(c); localStorage.setItem("idColumns", JSON.stringify(c)); };
   const t = today();
 
   const list = useMemo(() => designers
@@ -430,6 +513,7 @@ export default function Designers() {
           <button className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => pickView("cards")}>Cards</button>
           <button className={view === "table" ? "on" : ""} aria-pressed={view === "table"} onClick={() => pickView("table")}>Table</button>
         </div>
+        {view === "table" && <ColumnPicker cols={cols} onChange={pickCols} />}
         <span className="grow" />
         <button className="primary" onClick={() => setEditing(blankDesigner())}>+ Log an ID</button>
       </div>
@@ -438,7 +522,7 @@ export default function Designers() {
         <Empty>{designers.length ? "No IDs match this filter." : "No IDs logged yet."}<br />{!designers.length && <button className="primary" onClick={() => setEditing(blankDesigner())}>Log the first one</button>}</Empty>
       ) : (
         view === "table"
-          ? <DesignerTable list={list} onEdit={setEditing} onPlan={setPlanFor} />
+          ? <DesignerTable list={list} cols={cols} onEdit={setEditing} onPlan={setPlanFor} />
           : <div className="id-grid">{list.map((d) => <DesignerCard key={d.id} d={d} onEdit={() => setEditing(d)} onPlan={() => setPlanFor(d.id)} />)}</div>
       )}
 
