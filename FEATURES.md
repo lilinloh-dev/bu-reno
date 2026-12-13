@@ -103,8 +103,8 @@ Version 0.1.0 · Last updated 2026-12-13
   Files: `src/views/Designers.tsx` · Added 2026-12-08
 - **Feature Log** (`live`, user) — This list: every feature of the app grouped by category, with search, status and layer filters, technical details and a changelog. Mirrored in FEATURES.md.
   Files: `src/views/FeatureLog.tsx`, `src/data/features.json`, `src/features.ts` · Added 2026-12-12
-- **Floor plan room picker** (`live`, user) — Rooms tab opens on the floor plan on a dotted board. Each room shows its name and size and a badge with its idea count; hover lists the ideas; tap to open the room's ideas (adds the room if it's missing).
-  Files: `src/views/FloorPlan.tsx`, `src/views/Rooms.tsx`, `src/plan.ts` · Added 2026-12-13
+- **Floor plan room picker** (`live`, user) — Rooms tab opens on HDB's own floor plan drawing with each room as a see-through box on top (placed from the plan's dimension ticks). Badges show each room's idea count; hover lists the ideas; tap a room to open its ideas (adds the room if it's missing).
+  Files: `public/plan`, `src/plan.ts`, `src/views/FloorPlan.tsx`, `src/views/Rooms.tsx` · Added 2026-12-13
 - **Floor plan with dimensions** (`live`, user) — SVG floor plan in the tour with each room's width × depth and area; the current room is highlighted and tapping a room walks there. _Sizes marked ≈ are scaled off HDB's drawing rather than labelled._
   Files: `src/plan.ts`, `src/views/FloorPlan.tsx`, `src/views/Tour.tsx` · Added 2026-12-10
 - **HDB show-flat views per room** (`live`, user) — Four flat views (front, right, back, left) of the room as handed over, from HDB's virtual tour, opening in the lightbox.
@@ -397,6 +397,7 @@ Version 0.1.0 · Last updated 2026-12-13
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-13 — Rooms: the plan is now HDB's floor plan drawing, with tappable room boxes laid over it.
 - 2026-12-13 — Rooms: the floor plan sits at the centre; tap a room to see its ideas.
 - 2026-12-13 — Connector: upload_link gives a one-hour link to add pictures (e.g. an ID's floor plan) from a Claude chat.
 - 2026-12-13 — IDs: checklist (Wispr summary, transcript, floor plan), floor plan and next appointment fields, and a column picker for the table.

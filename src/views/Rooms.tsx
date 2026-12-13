@@ -377,7 +377,7 @@ export default function Rooms() {
         <FloorPlan
           selected={room.id}
           onPick={pickOnPlan}
-          overall={false}
+          photo
           name={nameOf}
           badge={(id) => ideas.filter((i) => i.roomId === id && i.status !== "rejected").length}
           tip={(id) => { const t = ideaTitles(id); return `${nameOf(id) || PLAN_ROOMS[id].label}\n${t.length ? t.join("\n") : "No ideas yet"}`; }}

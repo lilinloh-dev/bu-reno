@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { m, PLAN_OTHER, PLAN_ROOMS, PLAN_SIZE } from "../plan";
+import { m, PLAN_IMAGE, PLAN_OTHER, PLAN_ROOMS, PLAN_SIZE } from "../plan";
 
 const PAD = 500;
 type Pt = [number, number];
@@ -11,15 +11,19 @@ const labelAt = (id: string, poly: Pt[]) => (id === "r_living_dining" ? [2880, 4
 /**
  * The flat's floor plan with each room's size. Tap a room to pick it; the picked room is highlighted.
  * `name` overrides a room's label, `badge` puts a count in its top-right corner, `tip` is its hover text.
+ * `photo` draws HDB's own plan drawing underneath, with the rooms as see-through boxes on top and no labels of ours.
  */
-export default function FloorPlan({ selected, onPick, name, badge, tip, sizes = true, overall = true }: {
+export default function FloorPlan({ selected, onPick, name, badge, tip, sizes = true, overall = true, photo = false }: {
   selected?: string; onPick: (id: string) => void;
   name?: (id: string) => string | undefined; badge?: (id: string) => number; tip?: (id: string) => string | undefined;
-  sizes?: boolean; overall?: boolean;
+  sizes?: boolean; overall?: boolean; photo?: boolean;
 }) {
+  const I = PLAN_IMAGE;
+  const box = photo ? `${I.x} ${I.y} ${I.w} ${I.h}` : `${-PAD} ${-PAD} ${PLAN_SIZE.w + PAD * 2} ${PLAN_SIZE.h + PAD * 2}`;
   return (
-    <svg className="floor-plan" viewBox={`${-PAD} ${-PAD} ${PLAN_SIZE.w + PAD * 2} ${PLAN_SIZE.h + PAD * 2}`} role="img" aria-label="Floor plan">
-      {PLAN_OTHER.map((o) => {
+    <svg className={`floor-plan${photo ? " photo" : ""}`} viewBox={box} role="img" aria-label="Floor plan">
+      {photo && <image href={I.src} x={I.x} y={I.y} width={I.w} height={I.h} preserveAspectRatio="none" />}
+      {!photo && PLAN_OTHER.map((o) => {
         const [cx, cy] = centre(o.poly);
         return <g key={o.label} className="plan-other"><polygon points={pts(o.poly)} /><text x={cx} y={cy}>{o.label}</text></g>;
       })}
@@ -43,13 +47,13 @@ export default function FloorPlan({ selected, onPick, name, badge, tip, sizes = 
           <g key={id} className={`plan-room${on ? " on" : ""}`} onClick={() => onPick(id)} role="button" aria-label={own || r.label} aria-pressed={on}>
             {hint && <title>{hint}</title>}
             <polygon points={pts(r.poly)} />
-            <text x={cx} y={sizes ? cy - 120 : cy}>{label}</text>
-            {sizes && <text className="dim" x={cx} y={cy + 380}>{r.approx ? "≈" : ""}{m(r.w)}×{m(r.d)}</text>}
+            {!photo && <text x={cx} y={sizes ? cy - 120 : cy}>{label}</text>}
+            {sizes && !photo && <text className="dim" x={cx} y={cy + 380}>{r.approx ? "≈" : ""}{m(r.w)}×{m(r.d)}</text>}
             {badgeEl}
           </g>
         );
       })}
-      {overall && (
+      {overall && !photo && (
         <g className="plan-overall">
           <line x1={0} y1={-260} x2={PLAN_SIZE.w} y2={-260} />
           <text x={PLAN_SIZE.w / 2} y={-330}>14.82 m</text>

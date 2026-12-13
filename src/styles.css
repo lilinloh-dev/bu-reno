@@ -589,4 +589,8 @@ small.due { color: var(--red); font-weight: 650; }
 .chips-label { font-size: .8rem; align-self: center; }
 .room-detail { scroll-margin-top: 4rem; }
 .room-size { font-size: .85rem; }
+.plan-board .floor-plan.photo { max-width: 960px; background: #fff; border-radius: 10px; }
+.floor-plan.photo .plan-room polygon { fill: rgba(138, 90, 59, 0); stroke: rgba(138, 90, 59, .55); stroke-width: 45; stroke-dasharray: 160 90; }
+.floor-plan.photo .plan-room:hover polygon { fill: rgba(138, 90, 59, .12); stroke: #8a5a3b; stroke-dasharray: none; }
+.floor-plan.photo .plan-room.on polygon { fill: rgba(138, 90, 59, .28); stroke: #8a5a3b; stroke-width: 90; stroke-dasharray: none; }
 @media (max-width: 600px) { .plan-board { padding: .5rem .3rem .4rem; margin-inline: -.4rem; } .plan-board .floor-plan text { font-size: 420px; } .plan-board .floor-plan text.dim { display: none; } }

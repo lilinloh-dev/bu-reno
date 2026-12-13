@@ -460,14 +460,15 @@
       "id": "rooms-floor-plan",
       "name": "Floor plan room picker",
       "category": "Frontend — UI & Interactions",
-      "description": "Rooms tab opens on the floor plan on a dotted board. Each room shows its name and size and a badge with its idea count; hover lists the ideas; tap to open the room's ideas (adds the room if it's missing).",
+      "description": "Rooms tab opens on HDB's own floor plan drawing with each room as a see-through box on top (placed from the plan's dimension ticks). Badges show each room's idea count; hover lists the ideas; tap a room to open its ideas (adds the room if it's missing).",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
+        "public/plan",
+        "src/plan.ts",
         "src/views/FloorPlan.tsx",
-        "src/views/Rooms.tsx",
-        "src/plan.ts"
+        "src/views/Rooms.tsx"
       ],
       "addedOn": "2026-12-13"
     },
@@ -2377,6 +2378,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-13",
+      "summary": "Rooms: the plan is now HDB's floor plan drawing, with tappable room boxes laid over it."
+    },
     {
       "date": "2026-12-13",
       "summary": "Rooms: the floor plan sits at the centre; tap a room to see its ideas."
