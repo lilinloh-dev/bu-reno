@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { imgUrl, money, remove, reportError, save, uid, useApp } from "../store";
+import { api, imgUrl, load, money, remove, reportError, save, uid, useApp } from "../store";
 import type { Expense, Product, ProductStatus } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal } from "../ui";
 
@@ -217,6 +217,42 @@ function FilterPanel({ f, set, products, rooms }: { f: Filters; set: (f: Filters
   );
 }
 
+/** Types of the item to choose between, each with pros and cons; Gemini can fill them in. */
+function ProductTypes({ p }: { p: Product }) {
+  const { ai } = useApp();
+  const [busy, setBusy] = useState(false);
+  const types = p.types || [];
+  if (!types.length && !ai.ready) return null;
+  const generate = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/products/${p.id}/types`, { method: "POST" });
+      await load();
+    } catch (e) {
+      reportError(e instanceof Error ? e.message : "Could not list the types");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const button = ai.ready && <button className="small" disabled={busy} onClick={generate}>{busy ? "Thinking…" : types.length ? "↻ Refresh types" : "✦ Types, pros & cons"}</button>;
+  if (!types.length) return <div className="buy-types">{button}</div>;
+  return (
+    <details className="buy-types">
+      <summary>{types.length} types · pros & cons</summary>
+      {types.map((t) => (
+        <div key={t.name} className="buy-type">
+          <b>{t.name}</b>
+          <ul>
+            {t.pros.map((x) => <li key={`+${x}`} className="pro">{x}</li>)}
+            {t.cons.map((x) => <li key={`-${x}`} className="con">{x}</li>)}
+          </ul>
+        </div>
+      ))}
+      {button}
+    </details>
+  );
+}
+
 type SortKey = "name" | "brand" | "supplier" | "room" | "cost" | "need" | "status" | "delivery";
 
 function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: () => void }) {
@@ -242,6 +278,7 @@ function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: (
         </div>
         {p.dislikes && <div className="note worry"><b>Dislikes</b><p className="pre">{p.dislikes}</p></div>}
       </div>
+      <ProductTypes p={p} />
       {p.link && <a className="idea-src" href={href(p.link)} target="_blank" rel="noreferrer">Product page ↗</a>}
       {open !== null && <Lightbox ids={p.images} start={open} onClose={() => setOpen(null)} />}
     </article>

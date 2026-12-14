@@ -93,6 +93,7 @@ export type Designer = {
 export type PlanStep = { id: string; title: string; group: string; start?: string; due?: string; notes?: string; done: boolean; assignee?: string };
 
 export type ProductStatus = "considering" | "decided" | "ordered" | "delivered" | "dropped";
+export type ProductType = { name: string; pros: string[]; cons: string[] };
 /** A piece of furniture, an appliance or anything else we're buying for the home. */
 export type Product = {
   id: string; name: string; kind: string; roomId?: string; status: ProductStatus; necessity?: "need" | "nice";
@@ -101,6 +102,8 @@ export type Product = {
   priceLow?: number; priceHigh?: number; price?: number; qty?: number;
   specs?: string; size?: string; colour?: string; warranty?: string; deliveryOn?: string;
   dislikes?: string; notes?: string; images: string[];
+  /** Types of this item to choose between (e.g. pedestal vs vanity basin), each with short pros and cons. */
+  types?: ProductType[];
   /** The Spend record made from this item, if any. */
   expenseId?: string; by?: string; createdAt: number;
 };

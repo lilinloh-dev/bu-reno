@@ -202,6 +202,11 @@ const productFields = {
   specs: str("Specs and features, one per line. Send the full list; it replaces what's there"),
   size: str("Dimensions, e.g. 220 × 95 × 85 cm"), colour: str("Colour / finish"), warranty: str("Warranty"),
   deliveryOn: date("Delivery date"), dislikes: str("What we don't like about it"), notes: str("Notes"),
+  types: {
+    type: "array",
+    description: "Types of this item to choose between, each with pros and cons (max 3 bullets each, a few words). Send the full list; it replaces what's there",
+    items: obj({ name: str("Type, e.g. Pedestal basin"), pros: { type: "array", items: { type: "string" }, maxItems: 3 }, cons: { type: "array", items: { type: "string" }, maxItems: 3 } }, ["name", "pros", "cons"]),
+  },
   imageUrl: str("Optional: link to a public JPEG, PNG, WebP or GIF photo of it, to add to its photos"),
 };
 
@@ -461,7 +466,7 @@ export const TOOLS: Tool[] = [
     description: "Add an item to the buy list (furniture, appliances, lighting… we're buying), or update one (with its id from find, collection products): brand, model, specs, supplier, price range seen, actual price, status, room. Only the fields you send change. Before adding, use find with collection products to avoid duplicates.",
     inputSchema: obj(withId(productFields, "item")),
     async run(a, who) {
-      const f = pick(a, ["name", "kind", "status", "necessity", "brand", "model", "supplier", "link", "priceLow", "priceHigh", "price", "qty", "specs", "size", "colour", "warranty", "deliveryOn", "dislikes", "notes"]);
+      const f = pick(a, ["name", "kind", "status", "necessity", "brand", "model", "supplier", "link", "priceLow", "priceHigh", "price", "qty", "specs", "size", "colour", "warranty", "deliveryOn", "dislikes", "notes", "types"]);
       if (a.room !== undefined) f.roomId = (await roomIdFor(a.room, true)) || "";
       let photo: string | undefined;
       if (a.imageUrl) {

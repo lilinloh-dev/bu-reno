@@ -137,6 +137,10 @@ export default async (req: Request) => {
       return json(await analyzeInboxItem(parts[1]));
     }
 
+    if (route === "POST products" && parts[2] === "types" && db.validId(parts[1])) {
+      return json(await productTypes(parts[1]));
+    }
+
     if (route === "POST import") {
       const b = (await req.json()) as { home?: Record<string, unknown>; collections?: Record<string, db.Item[]> };
       if (b.home) await db.patchHome(b.home);
@@ -194,4 +198,43 @@ async function analyzeInboxItem(id: string) {
     required: ["room", "title", "details"],
   });
   return db.upsert("inbox", { id, suggestion });
+}
+
+/** Ask Gemini for the main types of a buy-list item, each with sticky-note pros and cons. */
+async function productTypes(id: string) {
+  if (!hasGemini()) throw new Error("GEMINI_API_KEY is not set in Cloudflare yet");
+  const item = await db.getItem("products", id);
+  if (!item) throw new Error("Item not found");
+  const known = ((item.types as { name: string }[] | undefined) || []).map((t) => t.name);
+  const input: Part[] = [{
+    type: "text",
+    text: [
+      "A couple renovating an HDB flat in Singapore is choosing this item for their home.",
+      `Item: ${item.name}${item.kind ? ` (${item.kind})` : ""}`,
+      item.specs ? `What they want from it: ${String(item.specs).replace(/\n/g, "; ")}` : "",
+      known.length ? `Keep these types in the list: ${known.join(", ")}.` : "",
+      "List the 3 to 6 main types of this item sold in Singapore to choose between.",
+      "Format: bullet points only, 3 max for pros and 3 max for cons, a few words each.",
+      "Just the answer: no intro, background, caveats or summary. Don't repeat the type name in its bullets.",
+    ].filter(Boolean).join("\n"),
+  }];
+  const bullets = (d: string) => ({ type: "array", items: { type: "string" }, maxItems: 3, description: d });
+  const out = await generateJson<{ types: { name: string; pros: string[]; cons: string[] }[] }>(input, {
+    type: "object",
+    properties: {
+      types: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { name: { type: "string", description: "Type name, 1 to 4 words" }, pros: bullets("Pros, a few words each"), cons: bullets("Cons, a few words each") },
+          required: ["name", "pros", "cons"],
+        },
+      },
+    },
+    required: ["types"],
+  });
+  const clean = (l: unknown) => (Array.isArray(l) ? l.map((x) => String(x).trim()).filter(Boolean).slice(0, 3) : []);
+  const types = (out.types || []).filter((t) => t?.name).slice(0, 6).map((t) => ({ name: String(t.name).trim(), pros: clean(t.pros), cons: clean(t.cons) }));
+  if (!types.length) throw new Error("Gemini returned no types");
+  return db.upsert("products", { id, types });
 }
