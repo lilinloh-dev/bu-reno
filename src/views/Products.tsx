@@ -221,7 +221,7 @@ function FilterPanel({ f, set, products, rooms }: { f: Filters; set: (f: Filters
 function ProductTypes({ p }: { p: Product }) {
   const { ai } = useApp();
   const [busy, setBusy] = useState(false);
-  const types = p.types || [];
+  const types = Array.isArray(p.types) ? p.types : [];
   if (!types.length && !ai.ready) return null;
   const generate = async () => {
     setBusy(true);

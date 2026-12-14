@@ -467,6 +467,15 @@ export const TOOLS: Tool[] = [
     inputSchema: obj(withId(productFields, "item")),
     async run(a, who) {
       const f = pick(a, ["name", "kind", "status", "necessity", "brand", "model", "supplier", "link", "priceLow", "priceHigh", "price", "qty", "specs", "size", "colour", "warranty", "deliveryOn", "dislikes", "notes", "types"]);
+      // Some clients send the list as JSON text; store it as a real list.
+      if (typeof f.types === "string") {
+        try { f.types = JSON.parse(f.types as string); } catch { need(false, "types must be a list of { name, pros, cons }"); }
+      }
+      if (f.types !== undefined) {
+        need(Array.isArray(f.types), "types must be a list of { name, pros, cons }");
+        const list = (l: unknown) => (Array.isArray(l) ? l.map((x) => String(x).trim()).filter(Boolean).slice(0, 3) : []);
+        f.types = (f.types as Args[]).filter((t) => t && String(t.name || "").trim()).map((t) => ({ name: String(t.name).trim(), pros: list(t.pros), cons: list(t.cons) }));
+      }
       if (a.room !== undefined) f.roomId = (await roomIdFor(a.room, true)) || "";
       let photo: string | undefined;
       if (a.imageUrl) {
