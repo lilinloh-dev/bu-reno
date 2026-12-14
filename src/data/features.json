@@ -353,7 +353,7 @@
       "id": "buy-types-pros-cons",
       "name": "Buy list types, pros & cons",
       "category": "Frontend — UI & Interactions",
-      "description": "Each buy-list card lists the types of that item to choose between, each with up to 3 pros and 3 cons. Gemini generates or refreshes them (POST /api/products/:id/types); the connector's save_product can set them too.",
+      "description": "Each buy-list card opens a pop-up of the item's types side by side, pros and cons grouped by category (cost, space, performance, upkeep, install, look). Tap the ones that matter: the rest are struck out, each type shows how many matter and the best match is flagged. Gemini generates or refreshes the types (POST /api/products/:id/types); the connector's save_product can set them too.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2395,6 +2395,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-14",
+      "summary": "Buy list types: pop-up with types side by side, grouped by category; pick the pros and cons that matter and the rest are struck out."
+    },
     {
       "date": "2026-12-14",
       "summary": "Buy list: types sent as JSON text by the connector are stored as a list."

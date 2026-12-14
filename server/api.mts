@@ -216,6 +216,7 @@ async function productTypes(id: string) {
       "List the 3 to 6 main types of this item sold in Singapore to choose between.",
       "Format: bullet points only, 3 max for pros and 3 max for cons, a few words each.",
       "Just the answer: no intro, background, caveats or summary. Don't repeat the type name in its bullets.",
+      "Start each bullet with its category and a colon, one of: Cost, Space, Performance, Upkeep, Install, Look, Other. E.g. \"Cost: Cheap\", \"Space: Takes floor\".",
     ].filter(Boolean).join("\n"),
   }];
   const bullets = (d: string) => ({ type: "array", items: { type: "string" }, maxItems: 3, description: d });
@@ -226,7 +227,7 @@ async function productTypes(id: string) {
         type: "array",
         items: {
           type: "object",
-          properties: { name: { type: "string", description: "Type name, 1 to 4 words" }, pros: bullets("Pros, a few words each"), cons: bullets("Cons, a few words each") },
+          properties: { name: { type: "string", description: "Type name, 1 to 4 words" }, pros: bullets("Pros, e.g. \"Cost: Cheap\""), cons: bullets("Cons, e.g. \"Upkeep: Filter changes\"") },
           required: ["name", "pros", "cons"],
         },
       },

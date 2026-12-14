@@ -93,6 +93,7 @@ export type Designer = {
 export type PlanStep = { id: string; title: string; group: string; start?: string; due?: string; notes?: string; done: boolean; assignee?: string };
 
 export type ProductStatus = "considering" | "decided" | "ordered" | "delivered" | "dropped";
+/** Pros and cons may start with a category, e.g. "Cost: Cheap" (see TYPE_CATEGORIES). */
 export type ProductType = { name: string; pros: string[]; cons: string[] };
 /** A piece of furniture, an appliance or anything else we're buying for the home. */
 export type Product = {
@@ -104,6 +105,8 @@ export type Product = {
   dislikes?: string; notes?: string; images: string[];
   /** Types of this item to choose between (e.g. pedestal vs vanity basin), each with short pros and cons. */
   types?: ProductType[];
+  /** Pros and cons that matter to us, as "type|+|text" or "type|-|text"; the rest are struck out. */
+  typePicks?: string[];
   /** The Spend record made from this item, if any. */
   expenseId?: string; by?: string; createdAt: number;
 };

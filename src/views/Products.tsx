@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { api, imgUrl, load, money, remove, reportError, save, uid, useApp } from "../store";
-import type { Expense, Product, ProductStatus } from "../types";
+import type { Expense, Product, ProductStatus, ProductType } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal } from "../ui";
 
 export const PRODUCT_STATUS: Record<ProductStatus, string> = {
@@ -217,10 +217,20 @@ function FilterPanel({ f, set, products, rooms }: { f: Filters; set: (f: Filters
   );
 }
 
-/** Types of the item to choose between, each with pros and cons; Gemini can fill them in. */
+/** Categories that pros and cons are grouped by; a bullet names one as "Cost: Cheap". */
+const TYPE_CATEGORIES = ["Cost", "Space", "Performance", "Upkeep", "Install", "Look", "Other"];
+const splitCat = (b: string) => {
+  const m = b.match(/^\s*([A-Za-z]+)\s*:\s*(.+)$/);
+  const cat = m && TYPE_CATEGORIES.find((c) => c.toLowerCase() === m[1].toLowerCase());
+  return cat ? { cat, text: m![2].trim() } : { cat: "Other", text: b.trim() };
+};
+const pickKey = (type: string, sign: "+" | "-", bullet: string) => `${type}|${sign}|${bullet}`;
+
+/** Card button that opens the types of this item; Gemini can fill them in. */
 function ProductTypes({ p }: { p: Product }) {
   const { ai } = useApp();
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const types = Array.isArray(p.types) ? p.types : [];
   if (!types.length && !ai.ready) return null;
   const generate = async () => {
@@ -234,22 +244,77 @@ function ProductTypes({ p }: { p: Product }) {
       setBusy(false);
     }
   };
-  const button = ai.ready && <button className="small" disabled={busy} onClick={generate}>{busy ? "Thinking…" : types.length ? "↻ Refresh types" : "✦ Types, pros & cons"}</button>;
-  if (!types.length) return <div className="buy-types">{button}</div>;
+  const picks = (p.typePicks || []).length;
   return (
-    <details className="buy-types">
-      <summary>{types.length} types · pros & cons</summary>
-      {types.map((t) => (
-        <div key={t.name} className="buy-type">
-          <b>{t.name}</b>
-          <ul>
-            {t.pros.map((x) => <li key={`+${x}`} className="pro">{x}</li>)}
-            {t.cons.map((x) => <li key={`-${x}`} className="con">{x}</li>)}
-          </ul>
+    <div className="buy-types">
+      {types.length
+        ? <button className="small" onClick={() => setOpen(true)}>⚖ {types.length} types · pros & cons{picks ? ` · ${picks} picked` : ""}</button>
+        : <button className="small" disabled={busy} onClick={generate}>{busy ? "Thinking…" : "✦ Types, pros & cons"}</button>}
+      {open && <TypesModal p={p} busy={busy} onRefresh={ai.ready ? generate : undefined} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/** Types side by side, pros and cons grouped by category. Tap the ones that matter; the rest are struck out. */
+function TypesModal({ p, busy, onRefresh, onClose }: { p: Product; busy: boolean; onRefresh?: () => void; onClose: () => void }) {
+  const types = Array.isArray(p.types) ? p.types : [];
+  const [picked, setPicked] = useState<string[]>(p.typePicks || []);
+  const has = new Set(picked);
+  const toggle = (k: string) => {
+    const next = has.has(k) ? picked.filter((x) => x !== k) : [...picked, k];
+    setPicked(next);
+    save("products", { ...p, typePicks: next });
+  };
+  const cats = TYPE_CATEGORIES.filter((c) => types.some((t) => [...t.pros, ...t.cons].some((b) => splitCat(b).cat === c)));
+  const score = (t: ProductType) => t.pros.filter((b) => has.has(pickKey(t.name, "+", b))).length - t.cons.filter((b) => has.has(pickKey(t.name, "-", b))).length;
+  const best = picked.length ? Math.max(...types.map(score)) : null;
+  const bullet = (t: ProductType, sign: "+" | "-", b: string) => {
+    const k = pickKey(t.name, sign, b);
+    const on = has.has(k);
+    return (
+      <li key={k}>
+        <button type="button" className={`tp-bullet ${sign === "+" ? "pro" : "con"}${on ? " on" : picked.length ? " off" : ""}`} aria-pressed={on} onClick={() => toggle(k)}>
+          {splitCat(b).text}
+        </button>
+      </li>
+    );
+  };
+  return (
+    <Modal title={`${p.name}: types`} onClose={onClose} wide footer={<>
+      {picked.length > 0 && <button onClick={() => { setPicked([]); save("products", { ...p, typePicks: [] }); }}>Clear picks</button>}
+      {onRefresh && <button disabled={busy} onClick={onRefresh}>{busy ? "Thinking…" : "↻ Refresh types"}</button>}
+      <button className="primary" onClick={onClose} style={{ marginLeft: "auto" }}>Done</button>
+    </>}>
+      <p className="muted small">Tap the pros and cons that matter to you; the rest are struck out.</p>
+      <div className="tp-scroll">
+        <div className="tp-grid" style={{ gridTemplateColumns: `5.5rem repeat(${types.length}, minmax(150px, 1fr))` }}>
+          <div className="tp-corner" />
+          {types.map((t) => (
+            <div key={t.name} className={`tp-head${best !== null && score(t) === best && best > 0 ? " best" : ""}`}>
+              {best !== null && score(t) === best && best > 0 && <span className="tp-badge">★ Best match</span>}
+              <b>{t.name}</b>
+            </div>
+          ))}
+          {cats.map((c) => (
+            <Fragment key={c}>
+              <div className="tp-cat">{c}</div>
+              {types.map((t) => (
+                <ul key={t.name} className="tp-cell">
+                  {t.pros.filter((b) => splitCat(b).cat === c).map((b) => bullet(t, "+", b))}
+                  {t.cons.filter((b) => splitCat(b).cat === c).map((b) => bullet(t, "-", b))}
+                </ul>
+              ))}
+            </Fragment>
+          ))}
+          <div className="tp-corner" />
+          {types.map((t) => {
+            const pros = t.pros.filter((b) => has.has(pickKey(t.name, "+", b))).length;
+            const cons = t.cons.filter((b) => has.has(pickKey(t.name, "-", b))).length;
+            return <div key={t.name} className="tp-foot">{picked.length ? <><span className="ok-text">+{pros}</span> · <span className="bad-text">−{cons}</span> that matter</> : null}</div>;
+          })}
         </div>
-      ))}
-      {button}
-    </details>
+      </div>
+    </Modal>
   );
 }
 

@@ -204,7 +204,7 @@ const productFields = {
   deliveryOn: date("Delivery date"), dislikes: str("What we don't like about it"), notes: str("Notes"),
   types: {
     type: "array",
-    description: "Types of this item to choose between, each with pros and cons (max 3 bullets each, a few words). Send the full list; it replaces what's there",
+    description: "Types of this item to choose between, each with pros and cons (max 3 bullets each, a few words, each starting with a category: Cost, Space, Performance, Upkeep, Install, Look or Other, e.g. \"Cost: Cheap\"). Send the full list; it replaces what's there",
     items: obj({ name: str("Type, e.g. Pedestal basin"), pros: { type: "array", items: { type: "string" }, maxItems: 3 }, cons: { type: "array", items: { type: "string" }, maxItems: 3 } }, ["name", "pros", "cons"]),
   },
   imageUrl: str("Optional: link to a public JPEG, PNG, WebP or GIF photo of it, to add to its photos"),
