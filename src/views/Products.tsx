@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
-import { imgUrl, money, remove, reportError, save, uid, useApp } from "../store";
-import type { Expense, Product, ProductStatus } from "../types";
+import { Fragment, useMemo, useState } from "react";
+import { api, imgUrl, load, money, remove, reportError, save, uid, useApp } from "../store";
+import type { Expense, Product, ProductStatus, ProductType } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal } from "../ui";
+import RoomExplorer from "./RoomExplorer";
 
 export const PRODUCT_STATUS: Record<ProductStatus, string> = {
   considering: "Considering", decided: "Decided", ordered: "Ordered", delivered: "Delivered", dropped: "Dropped",
@@ -217,6 +218,107 @@ function FilterPanel({ f, set, products, rooms }: { f: Filters; set: (f: Filters
   );
 }
 
+/** Categories that pros and cons are grouped by; a bullet names one as "Cost: Cheap". */
+const TYPE_CATEGORIES = ["Cost", "Space", "Performance", "Upkeep", "Install", "Look", "Other"];
+const splitCat = (b: string) => {
+  const m = b.match(/^\s*([A-Za-z]+)\s*:\s*(.+)$/);
+  const cat = m && TYPE_CATEGORIES.find((c) => c.toLowerCase() === m[1].toLowerCase());
+  return cat ? { cat, text: m![2].trim() } : { cat: "Other", text: b.trim() };
+};
+const pickKey = (type: string, sign: "+" | "-", bullet: string) => `${type}|${sign}|${bullet}`;
+
+/** Card button that opens the types of this item; Gemini can fill them in. */
+function ProductTypes({ p }: { p: Product }) {
+  const { ai } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const types = Array.isArray(p.types) ? p.types : [];
+  if (!types.length && !ai.ready) return null;
+  const generate = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/products/${p.id}/types`, { method: "POST" });
+      await load();
+    } catch (e) {
+      reportError(e instanceof Error ? e.message : "Could not list the types");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const picks = (p.typePicks || []).length;
+  return (
+    <div className="buy-types">
+      {types.length
+        ? <button className="small" onClick={() => setOpen(true)}>⚖ {types.length} types · pros & cons{picks ? ` · ${picks} picked` : ""}</button>
+        : <button className="small" disabled={busy} onClick={generate}>{busy ? "Thinking…" : "✦ Types, pros & cons"}</button>}
+      {open && <TypesModal p={p} busy={busy} onRefresh={ai.ready ? generate : undefined} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/** Types side by side, pros and cons grouped by category. Tap the ones that matter; the rest are struck out. */
+function TypesModal({ p, busy, onRefresh, onClose }: { p: Product; busy: boolean; onRefresh?: () => void; onClose: () => void }) {
+  const types = Array.isArray(p.types) ? p.types : [];
+  const [picked, setPicked] = useState<string[]>(p.typePicks || []);
+  const has = new Set(picked);
+  const toggle = (k: string) => {
+    const next = has.has(k) ? picked.filter((x) => x !== k) : [...picked, k];
+    setPicked(next);
+    save("products", { ...p, typePicks: next });
+  };
+  const cats = TYPE_CATEGORIES.filter((c) => types.some((t) => [...t.pros, ...t.cons].some((b) => splitCat(b).cat === c)));
+  const score = (t: ProductType) => t.pros.filter((b) => has.has(pickKey(t.name, "+", b))).length - t.cons.filter((b) => has.has(pickKey(t.name, "-", b))).length;
+  const best = picked.length ? Math.max(...types.map(score)) : null;
+  const bullet = (t: ProductType, sign: "+" | "-", b: string) => {
+    const k = pickKey(t.name, sign, b);
+    const on = has.has(k);
+    return (
+      <li key={k}>
+        <button type="button" className={`tp-bullet ${sign === "+" ? "pro" : "con"}${on ? " on" : picked.length ? " off" : ""}`} aria-pressed={on} onClick={() => toggle(k)}>
+          {splitCat(b).text}
+        </button>
+      </li>
+    );
+  };
+  return (
+    <Modal title={`${p.name}: types`} onClose={onClose} wide footer={<>
+      {picked.length > 0 && <button onClick={() => { setPicked([]); save("products", { ...p, typePicks: [] }); }}>Clear picks</button>}
+      {onRefresh && <button disabled={busy} onClick={onRefresh}>{busy ? "Thinking…" : "↻ Refresh types"}</button>}
+      <button className="primary" onClick={onClose} style={{ marginLeft: "auto" }}>Done</button>
+    </>}>
+      <p className="muted small">Tap the pros and cons that matter to you; the rest are struck out.</p>
+      <div className="tp-scroll">
+        <div className="tp-grid" style={{ gridTemplateColumns: `5.5rem repeat(${types.length}, minmax(150px, 1fr))` }}>
+          <div className="tp-corner" />
+          {types.map((t) => (
+            <div key={t.name} className={`tp-head${best !== null && score(t) === best && best > 0 ? " best" : ""}`}>
+              {best !== null && score(t) === best && best > 0 && <span className="tp-badge">★ Best match</span>}
+              <b>{t.name}</b>
+            </div>
+          ))}
+          {cats.map((c) => (
+            <Fragment key={c}>
+              <div className="tp-cat">{c}</div>
+              {types.map((t) => (
+                <ul key={t.name} className="tp-cell">
+                  {t.pros.filter((b) => splitCat(b).cat === c).map((b) => bullet(t, "+", b))}
+                  {t.cons.filter((b) => splitCat(b).cat === c).map((b) => bullet(t, "-", b))}
+                </ul>
+              ))}
+            </Fragment>
+          ))}
+          <div className="tp-corner" />
+          {types.map((t) => {
+            const pros = t.pros.filter((b) => has.has(pickKey(t.name, "+", b))).length;
+            const cons = t.cons.filter((b) => has.has(pickKey(t.name, "-", b))).length;
+            return <div key={t.name} className="tp-foot">{picked.length ? <><span className="ok-text">+{pros}</span> · <span className="bad-text">−{cons}</span> that matter</> : null}</div>;
+          })}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 type SortKey = "name" | "brand" | "supplier" | "room" | "cost" | "need" | "status" | "delivery";
 
 function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: () => void }) {
@@ -242,6 +344,7 @@ function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: (
         </div>
         {p.dislikes && <div className="note worry"><b>Dislikes</b><p className="pre">{p.dislikes}</p></div>}
       </div>
+      <ProductTypes p={p} />
       {p.link && <a className="idea-src" href={href(p.link)} target="_blank" rel="noreferrer">Product page ↗</a>}
       {open !== null && <Lightbox ids={p.images} start={open} onClose={() => setOpen(null)} />}
     </article>
@@ -299,7 +402,7 @@ const STARTER: Array<[string, string, "need" | "nice", Partial<Product>?]> = [
 ];
 
 export default function Products() {
-  const { products, rooms, user } = useApp();
+  const { products, rooms, user, home } = useApp();
   const [editing, setEditing] = useState<Product | null>(null);
   const [status, setStatus] = useState<"active" | ProductStatus>("active");
   const [filters, setFiltersState] = useState<Filters>(loadFilters);
@@ -307,8 +410,9 @@ export default function Products() {
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "status", dir: 1 });
   const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "cost" ? -1 : 1 }));
-  const [view, setView] = useState<"cards" | "table">(() => (localStorage.getItem("buyView") === "table" ? "table" : "cards"));
-  const pickView = (v: "cards" | "table") => { setView(v); localStorage.setItem("buyView", v); };
+  type View = "rooms" | "cards" | "table";
+  const [view, setView] = useState<View>(() => { const v = localStorage.getItem("buyView"); return v === "table" || v === "cards" ? v : "rooms"; });
+  const pickView = (v: View) => { setView(v); localStorage.setItem("buyView", v); };
   const roomName = (id?: string) => rooms.find((r) => r.id === id)?.name || "Whole home";
 
   const byDefault = (a: Product, b: Product) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || (a.necessity === "need" ? 0 : 1) - (b.necessity === "need" ? 0 : 1) || a.name.localeCompare(b.name);
@@ -331,6 +435,22 @@ export default function Products() {
       .sort((a, b) => by[sort.key](a, b) || byDefault(a, b));
   }, [products, rooms, status, filters, sort]);
   const active = (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter((k) => filters[k] !== NO_FILTERS[k]).length;
+
+  // Rooms view: items grouped by room around the floor plan. Items with no room (or a room since deleted) go to Whole home.
+  const whole = rooms.find((r) => /whole/i.test(r.name));
+  const roomKey = (p: Product) => (p.roomId && rooms.some((r) => r.id === p.roomId) ? p.roomId : whole?.id || "home");
+  const byRoom = useMemo(() => {
+    const m = new Map<string, Product[]>();
+    for (const p of list) m.set(roomKey(p), [...(m.get(roomKey(p)) || []), p]);
+    return m;
+  }, [list, rooms]);
+  const roomsWithItems = useMemo(() => [...rooms, ...(whole ? [] : [{ id: "home", name: "Whole home", order: -1 }])].filter((r) => byRoom.has(r.id)), [rooms, byRoom]);
+  const roomStat = (id: string) => {
+    const items = byRoom.get(id) || [];
+    const total = items.filter((p) => p.status !== "dropped").reduce((n, p) => n + cost(p), 0);
+    const cover = items.find((p) => p.images?.length)?.images[0];
+    return { count: items.length, cover: cover && imgUrl(cover), sub: `${items.length} item${items.length === 1 ? "" : "s"}${total ? ` · ${money(total)}` : ""}` };
+  };
 
   const chosen = products.filter(isChosen);
   const chosenTotal = chosen.reduce((s, p) => s + cost(p), 0);
@@ -373,6 +493,7 @@ export default function Products() {
         </button>
         {active > 0 && <button type="button" className="link" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>}
         <div className="seg" role="group" aria-label="View">
+          <button className={view === "rooms" ? "on" : ""} aria-pressed={view === "rooms"} onClick={() => pickView("rooms")}>Rooms</button>
           <button className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => pickView("cards")}>Cards</button>
           <button className={view === "table" ? "on" : ""} aria-pressed={view === "table"} onClick={() => pickView("table")}>Table</button>
         </div>
@@ -390,7 +511,15 @@ export default function Products() {
             <button className="primary" onClick={() => setEditing(blankProduct())}>Add the first item</button>{" "}
             <button onClick={importStarter}>Import our appliance list ({STARTER.length})</button></>}
         </Empty>
-      ) : view === "table"
+      ) : view === "rooms"
+        ? (
+          <div className="mb-wrap buy-rooms">
+            <RoomExplorer rooms={roomsWithItems} stat={roomStat} hint="Tap a room to see what we're buying for it." remember="buyRoom" colours={(home.palette || []).map((c) => c.hex)}>
+              {(room) => <div className="buy-grid">{(byRoom.get(room.id) || []).map((p) => <ProductCard key={p.id} p={p} room={p.roomId ? roomName(p.roomId) : undefined} onEdit={() => setEditing(p)} />)}</div>}
+            </RoomExplorer>
+          </div>
+        )
+        : view === "table"
         ? <ProductTable list={list} roomName={roomName} onEdit={setEditing} sort={sort} onSort={onSort} />
         : <div className="buy-grid">{list.map((p) => <ProductCard key={p.id} p={p} room={p.roomId ? roomName(p.roomId) : undefined} onEdit={() => setEditing(p)} />)}</div>}
 

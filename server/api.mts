@@ -2,6 +2,8 @@ import * as auth from "./lib/auth.mts";
 import * as db from "./lib/store.mts";
 import { createRender, RenderError } from "./lib/render.mts";
 import { addPhotoToInbox, addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_PDF_BYTES } from "./lib/inbox.mts";
+import { handleUpload } from "./lib/upload.mts";
+import * as board from "./lib/board.mts";
 import { generateJson, hasGemini, imageModel, type Part } from "./lib/gemini.mts";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -18,6 +20,8 @@ export default async (req: Request) => {
   const route = `${req.method} ${parts[0] || ""}`;
   try {
     // ---- public routes ----
+    // Upload links from the connector carry their own signed grant.
+    if (parts[0] === "upload" && parts[1]) return handleUpload(req, parts[1]);
     if (route === "GET config") return json(auth.publicConfig());
     if (req.method === "POST" && parts[0] === "auth") {
       if (parts[1] === "google") {
@@ -52,6 +56,23 @@ export default async (req: Request) => {
       if (parts[1] === "logout") return json({ ok: true }, 200, { "Set-Cookie": auth.clearCookie() });
     }
 
+    // ---- the shared mood board: anyone with the link, read-only ----
+    if (req.method === "GET" && parts[0] === "board" && parts[1]) {
+      const share = await board.shareFor(parts[1]);
+      const nope = { "X-Robots-Tag": "noindex" };
+      if (!share) return json({ error: "This link has been turned off" }, 404, nope);
+      const b = await board.sharedBoard(share);
+      if (parts.length === 2) return json(b, 200, nope);
+      // Only the photos of ideas on the board, never any other upload.
+      if (parts[2] === "img" && db.validId(parts[3]) && parts.length === 4 && b.ideas.some((i) => i.images.includes(parts[3]))) {
+        const img = await db.getImage(parts[3]);
+        if (img && img.type.startsWith("image/")) {
+          return new Response(img.bytes, { headers: { "Content-Type": img.type, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", ...nope } });
+        }
+      }
+      return fail(404, "Not found");
+    }
+
     // ---- share shortcut: token OR signed-in user ----
     const user = auth.getUser(req);
     if (route === "POST inbox" && parts.length === 1) {
@@ -72,6 +93,12 @@ export default async (req: Request) => {
     // ---- signed-in routes ----
     if (route === "GET state") {
       return json({ user, ...(await db.getState()), ai: { ready: hasGemini(), imageModel: imageModel() } });
+    }
+
+    if (parts[0] === "board-share" && parts.length === 1) {
+      if (req.method === "GET") return json({ share: await board.getShare() });
+      if (req.method === "PUT") return json({ share: await board.saveShare((await req.json()) as Record<string, boolean>, user.name) });
+      if (req.method === "DELETE") { await board.stopShare(); return json({ share: null }); }
     }
 
     if (parts[0] === "home" && req.method === "PUT") {
@@ -134,6 +161,10 @@ export default async (req: Request) => {
       return json(await analyzeInboxItem(parts[1]));
     }
 
+    if (route === "POST products" && parts[2] === "types" && db.validId(parts[1])) {
+      return json(await productTypes(parts[1]));
+    }
+
     if (route === "POST import") {
       const b = (await req.json()) as { home?: Record<string, unknown>; collections?: Record<string, db.Item[]> };
       if (b.home) await db.patchHome(b.home);
@@ -191,4 +222,44 @@ async function analyzeInboxItem(id: string) {
     required: ["room", "title", "details"],
   });
   return db.upsert("inbox", { id, suggestion });
+}
+
+/** Ask Gemini for the main types of a buy-list item, each with sticky-note pros and cons. */
+async function productTypes(id: string) {
+  if (!hasGemini()) throw new Error("GEMINI_API_KEY is not set in Cloudflare yet");
+  const item = await db.getItem("products", id);
+  if (!item) throw new Error("Item not found");
+  const known = ((item.types as { name: string }[] | undefined) || []).map((t) => t.name);
+  const input: Part[] = [{
+    type: "text",
+    text: [
+      "A couple renovating an HDB flat in Singapore is choosing this item for their home.",
+      `Item: ${item.name}${item.kind ? ` (${item.kind})` : ""}`,
+      item.specs ? `What they want from it: ${String(item.specs).replace(/\n/g, "; ")}` : "",
+      known.length ? `Keep these types in the list: ${known.join(", ")}.` : "",
+      "List the 3 to 6 main types of this item sold in Singapore to choose between.",
+      "Format: bullet points only, 3 max for pros and 3 max for cons, a few words each.",
+      "Just the answer: no intro, background, caveats or summary. Don't repeat the type name in its bullets.",
+      "Start each bullet with its category and a colon, one of: Cost, Space, Performance, Upkeep, Install, Look, Other. E.g. \"Cost: Cheap\", \"Space: Takes floor\".",
+    ].filter(Boolean).join("\n"),
+  }];
+  const bullets = (d: string) => ({ type: "array", items: { type: "string" }, maxItems: 3, description: d });
+  const out = await generateJson<{ types: { name: string; pros: string[]; cons: string[] }[] }>(input, {
+    type: "object",
+    properties: {
+      types: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { name: { type: "string", description: "Type name, 1 to 4 words" }, pros: bullets("Pros, e.g. \"Cost: Cheap\""), cons: bullets("Cons, e.g. \"Upkeep: Filter changes\"") },
+          required: ["name", "pros", "cons"],
+        },
+      },
+    },
+    required: ["types"],
+  });
+  const clean = (l: unknown) => (Array.isArray(l) ? l.map((x) => String(x).trim()).filter(Boolean).slice(0, 3) : []);
+  const types = (out.types || []).filter((t) => t?.name).slice(0, 6).map((t) => ({ name: String(t.name).trim(), pros: clean(t.pros), cons: clean(t.cons) }));
+  if (!types.length) throw new Error("Gemini returned no types");
+  return db.upsert("products", { id, types });
 }

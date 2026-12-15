@@ -3,17 +3,22 @@ export type User = { email: string; name: string; picture?: string };
 export type Home = {
   name?: string; address?: string; type?: string; area?: string; style?: string; notes?: string;
   budget?: number; floorPlanImageId?: string;
+  /** The colours and materials of the look, shown on the mood board. */
+  palette?: Swatch[];
   facts?: { k: string; v: string }[];
   links?: { label: string; url: string }[];
   /** Plans and documents: an image, or a PDF (`pdf`) with a JPEG of its first page (`previewId`). */
   docs?: { imageId: string; title: string; pdf?: boolean; previewId?: string }[];
 };
 
+export type Swatch = { name: string; hex: string; use?: string };
 export type Room = { id: string; name: string; order: number };
 export type IdeaStatus = "considering" | "decided" | "rejected";
 export type Idea = {
   id: string; roomId: string; title: string; details?: string; motivation?: string; worries?: string; pending?: string;
   status: IdeaStatus; images: string[]; sourceUrl?: string; by?: string; createdAt: number;
+  /** Kept off the mood board shared with interior designers. */
+  offBoard?: boolean;
 };
 export type WorryStatus = "open" | "sorted";
 /** A worry about one part of a room (bed, floor, wardrobe…), with the answer or fixes found, e.g. from a Claude chat. */
@@ -40,6 +45,8 @@ export type Contact = { id: string; name: string; role?: string; phone?: string;
 
 export type DesignerStatus = "contacted" | "meeting" | "quoted" | "shortlisted" | "engaged" | "dropped";
 export type DesignerLog = { id: string; date: string; kind: string; note: string; by?: string };
+/** A meeting or call recorded with Wispr Flow: the shared note's link, its summary and the full transcript. */
+export type WisprNote = { id: string; date: string; title: string; link?: string; summary?: string; transcript?: string; by?: string };
 /** What we score each ID on after meeting them, 1–5 each. Same keys as the connector (server/lib/tools.mts). */
 export const ID_CRITERIA = [
   { key: "listening", label: "Listens to what we want", hint: "Or pushes their own style?" },
@@ -69,12 +76,30 @@ export type Designer = {
   timeline?: string; paymentTerms?: string; warranty?: string;
   caseTrust?: boolean; hdbLicensed?: boolean; experience?: string;
   rating?: number; pros?: string; cons?: string; notes?: string;
+  /** How sure we are we'd go with them, 0–10. */
+  confidence?: number;
+  /** A promo or deal (e.g. GST waived) and the date we must commit by to get it. */
+  offer?: string; offerBy?: string;
   scores?: Scores; scoreNotes?: string;
   nextStep?: string; followUp?: string;
+  /** Meeting photos and sketches, e.g. samples or a sketch. */
+  photos?: string[];
+  /** The floor plan we went through with them (usually marked up). */
+  floorPlan?: string[];
+  /** Our next appointment with them (YYYY-MM-DD or YYYY-MM-DDTHH:mm) and what it's for. */
+  nextAppt?: string; nextApptWhat?: string;
+  /** Their proposed timeline for our reno, shown as its own Gantt chart. */
+  plan?: PlanStep[];
+  /** Wispr Flow notes from meetings and calls with them. */
+  wisprNotes?: WisprNote[];
   log: DesignerLog[]; by?: string; createdAt: number;
 };
+/** One step of an ID's timeline; group is its phase. */
+export type PlanStep = { id: string; title: string; group: string; start?: string; due?: string; notes?: string; done: boolean; assignee?: string };
 
 export type ProductStatus = "considering" | "decided" | "ordered" | "delivered" | "dropped";
+/** Pros and cons may start with a category, e.g. "Cost: Cheap" (see TYPE_CATEGORIES). */
+export type ProductType = { name: string; pros: string[]; cons: string[] };
 /** A piece of furniture, an appliance or anything else we're buying for the home. */
 export type Product = {
   id: string; name: string; kind: string; roomId?: string; status: ProductStatus; necessity?: "need" | "nice";
@@ -83,6 +108,10 @@ export type Product = {
   priceLow?: number; priceHigh?: number; price?: number; qty?: number;
   specs?: string; size?: string; colour?: string; warranty?: string; deliveryOn?: string;
   dislikes?: string; notes?: string; images: string[];
+  /** Types of this item to choose between (e.g. pedestal vs vanity basin), each with short pros and cons. */
+  types?: ProductType[];
+  /** Pros and cons that matter to us, as "type|+|text" or "type|-|text"; the rest are struck out. */
+  typePicks?: string[];
   /** The Spend record made from this item, if any. */
   expenseId?: string; by?: string; createdAt: number;
 };

@@ -5,11 +5,9 @@ import { Pano, project, type FloorDecal, type View } from "../pano";
 import { floorDecal, gridDecal, hasFloorSizes } from "../floor";
 import type { Render } from "../types";
 import { when } from "../ui";
-import { area, m, metres, PLAN_OTHER, PLAN_ROOMS, PLAN_SIZE } from "../plan";
+import { area, metres, PLAN_ROOMS } from "../plan";
+import FloorPlan from "./FloorPlan";
 
-const PAD = 500;
-const centre = (poly: [number, number][]) => [poly.reduce((n, p) => n + p[0], 0) / poly.length, poly.reduce((n, p) => n + p[1], 0) / poly.length];
-const pts = (poly: [number, number][]) => poly.map((p) => p.join(",")).join(" ");
 
 /** The floor plan with dimensions; the room you're in is highlighted with its width and depth. Tap a room to walk there. */
 function PlanPanel({ roomId, onGo, onClose }: { roomId: string; onGo: (id: string) => void; onClose: () => void }) {
@@ -26,29 +24,7 @@ function PlanPanel({ roomId, onGo, onClose }: { roomId: string; onGo: (id: strin
           {here.approx ? "≈ " : ""}{here.w.toLocaleString()} × {here.d.toLocaleString()} mm <span>({metres(here.w, here.d)} · about {area(here.poly)} m²)</span>
         </p>
       )}
-      <svg viewBox={`${-PAD} ${-PAD} ${PLAN_SIZE.w + PAD * 2} ${PLAN_SIZE.h + PAD * 2}`} role="img" aria-label="Floor plan">
-        {PLAN_OTHER.map((o) => {
-          const [cx, cy] = centre(o.poly);
-          return <g key={o.label} className="plan-other"><polygon points={pts(o.poly)} /><text x={cx} y={cy}>{o.label}</text></g>;
-        })}
-        {Object.entries(PLAN_ROOMS).map(([id, r]) => {
-          const [cx, cy] = id === "r_living_dining" ? [2880, 4100] : id === "r_master_bedroom" ? [13190, 2000] : centre(r.poly);
-          const on = id === roomId;
-          return (
-            <g key={id} className={`plan-room${on ? " on" : ""}`} onClick={() => !on && onGo(id)}>
-              <polygon points={pts(r.poly)} />
-              <text x={cx} y={cy - 120}>{r.label}</text>
-              <text className="dim" x={cx} y={cy + 380}>{r.approx ? "≈" : ""}{m(r.w)}×{m(r.d)}</text>
-            </g>
-          );
-        })}
-        <g className="plan-overall">
-          <line x1={0} y1={-260} x2={PLAN_SIZE.w} y2={-260} />
-          <text x={PLAN_SIZE.w / 2} y={-330}>14.82 m</text>
-          <line x1={PLAN_SIZE.w + 260} y1={0} x2={PLAN_SIZE.w + 260} y2={PLAN_SIZE.h} />
-          <text x={PLAN_SIZE.w + 330} y={PLAN_SIZE.h / 2} transform={`rotate(90 ${PLAN_SIZE.w + 330} ${PLAN_SIZE.h / 2})`}>9.60 m</text>
-        </g>
-      </svg>
+      <FloorPlan selected={roomId} onPick={(id) => id !== roomId && onGo(id)} />
     </aside>
   );
 }

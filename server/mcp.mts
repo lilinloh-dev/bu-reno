@@ -277,10 +277,12 @@ async function handle(m: Rpc, who: Who) {
           "Reno HQ is a couple's shared home renovation planner (Singapore, amounts in S$): home details, rooms and renovation ideas, worries about each part of a room, to-dos, spending, interior designers (IDs) they've contacted, a buy list of furniture and appliances, contacts and an inbox of saved TikTok/Instagram posts.",
           "Call get_overview first for rooms, sections, totals and today's date. Use find to look things up and get ids before updating.",
           "save_* tools create when no id is given and otherwise change only the fields sent. Resolve relative dates against today's date.",
-          "To render a room from an idea and a photo: the person shares the picture to Reno HQ from their phone (it lands in the inbox as a \"photo\" post); find it with find (collection inbox), attach it with add_idea_photo, then start render_room and check on it with render_status. Images pasted into the chat can't be sent to these tools.",
-          "When the person says they contacted, met or got a quote from an interior designer, check find (collection designers) for the firm first, then save_designer with the details and a log entry describing what happened; set nextStep and followUp when there is one.",
+          "To render a room from an idea and a photo: the person shares the picture to Reno HQ from their phone (it lands in the inbox as a \"photo\" post); find it with find (collection inbox), attach it with add_idea_photo, then start render_room and check on it with render_status.",
+          "Pictures pasted into the chat can't be passed to these tools. To add one (e.g. the floor plan discussed with an ID, a quotation, a photo of a product or idea), call upload_link for the item and give the person the link: they open it and pick or paste the picture. If you can read the picture's file yourself (e.g. a file on disk), POST its bytes to the link with its Content-Type instead. Check with find afterwards.",
+          "When the person says they contacted, met or got a quote from an interior designer, check find (collection designers) for the firm first, then save_designer with the details and a log entry describing what happened; set nextStep and followUp when there is one. When they share a Wispr Flow note of a meeting with an ID (link, summary, transcript), save it with save_designer wisprNote.",
           "When the person raises a worry about part of a room (e.g. the bed, floor, a window) or asks to keep what you worked out together, check find (collection worries, with the room) first, then save_worry with the room, the part, the worry in their words and a short summary of the answer and fixes; update the existing one instead of adding a duplicate. Mark it sorted only when they say they're happy with it.",
           "When the person decides on, prices or buys a piece of furniture or an appliance, check find (collection products) first, then save_product with what they said (brand, model, specs, supplier, price, status).",
+          "Write like a sticky note: every text field is at most 3 short \"- \" bullets (a few words each) or one short line. No intro, background, sources, dates or caveats; don't repeat the title or what another field says. Exception: a Wispr note's summary and transcript are saved in full, as given.",
           "Confirm before delete_item. Reply with a short summary of what was saved.",
         ].join("\n"),
       });
@@ -293,7 +295,7 @@ async function handle(m: Rpc, who: Who) {
       const tool = TOOLS.find((t) => t.name === m.params?.name);
       if (!tool) return err(-32602, `Unknown tool: ${String(m.params?.name)}`);
       try {
-        const result = await tool.run((m.params?.arguments as Record<string, unknown>) || {}, who);
+        const result = await tool.run((m.params?.arguments as Record<string, unknown>) || {}, { ...who, origin });
         return ok({ content: [{ type: "text", text: JSON.stringify(result, null, 1) }] });
       } catch (e) {
         if (!isUserError(e)) console.error(e);
