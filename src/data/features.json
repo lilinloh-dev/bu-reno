@@ -656,7 +656,7 @@
       "id": "rooms-mood-board",
       "name": "Mood board view",
       "category": "Frontend — UI & Interactions",
-      "description": "Rooms → Mood board: every idea with its photos as cards around the floor plan, each room beside where it sits in the flat (rooms off the plan next to their neighbour, Whole home above, the rest below). Tap a room on the plan to jump to its ideas; hovering a room's cards highlights it. Filter by status, switch the plan between sizes and HDB's drawing, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows.",
+      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -1533,12 +1533,13 @@
       "id": "mcp-update-home",
       "name": "Tool: update_home",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Change home details: name, address, type, area, style, notes, budget, facts, links.",
+      "description": "Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used).",
       "audience": "user",
       "status": "live",
       "layer": "backend",
       "files": [
-        "server/lib/tools.mts"
+        "server/lib/tools.mts",
+        "src/board.ts"
       ],
       "addedOn": "2026-12-04"
     },
@@ -2442,6 +2443,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-15",
+      "summary": "Mood board: one room at a time under the plan instead of every idea at once, plus the style and a colour palette (editable, and settable from Claude with update_home)."
+    },
     {
       "date": "2026-12-15",
       "summary": "Mood board: ideas and photos around the floor plan in the Rooms tab, plus a live read-only share link for IDs (prices hidden by default)."

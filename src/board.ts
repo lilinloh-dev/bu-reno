@@ -4,14 +4,14 @@
  * Worker with `buildBoard` so only what's on the board ever leaves the server.
  * No DOM or React here: the Worker imports this file too.
  */
-import type { Home, Idea, Room } from "./types";
+import type { Home, Idea, Room, Swatch } from "./types";
 
 export type BoardOptions = { hidePrices: boolean; showDropped: boolean };
 /** The share link's settings, kept by the Worker (meta key "board"). */
 export type BoardShare = BoardOptions & { token: string; createdAt: number; by?: string };
 export type BoardIdea = Pick<Idea, "id" | "roomId" | "title" | "details" | "motivation" | "worries" | "pending" | "status" | "images">;
 export type Board = {
-  home: { name?: string; type?: string; area?: string; style?: string };
+  home: { name?: string; type?: string; area?: string; style?: string; palette: Swatch[] };
   rooms: Pick<Room, "id" | "name" | "order">[];
   ideas: BoardIdea[];
   updatedAt: number;
@@ -40,6 +40,18 @@ export function stripPrices(text?: string): string | undefined {
   return out.join("\n") || undefined;
 }
 
+/** Swatches with a usable colour, in "#rrggbb". */
+export const cleanPalette = (p?: unknown): Swatch[] => (Array.isArray(p) ? p : [])
+  .filter((x): x is Swatch => !!x && typeof x.name === "string" && typeof x.hex === "string" && /^#[0-9a-f]{6}$/i.test(x.hex))
+  .slice(0, 24)
+  .map((x) => ({ name: x.name.slice(0, 40), hex: x.hex.toLowerCase(), use: typeof x.use === "string" && x.use ? x.use.slice(0, 60) : undefined }));
+
+/** Dark or light text on a swatch, whichever reads better. */
+export function inkOn(hex: string) {
+  const n = parseInt(hex.slice(1), 16), [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255];
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#2b2723" : "#fbf8f3";
+}
+
 /** What goes on the board: ideas with something to show, minus any kept off it, prices and dropped ones as set. */
 export function buildBoard(home: Home, rooms: Room[], ideas: Idea[], opts: BoardOptions): Board {
   const clean = opts.hidePrices ? stripPrices : (s?: string) => s;
@@ -53,7 +65,7 @@ export function buildBoard(home: Home, rooms: Room[], ideas: Idea[], opts: Board
   const used = new Set(shown.map((i) => i.roomId));
   const stamp = (x: object) => { const t = x as { updatedAt?: unknown; createdAt?: unknown }; return Number(t.updatedAt || t.createdAt) || 0; };
   return {
-    home: { name: home.name, type: home.type, area: home.area, style: home.style },
+    home: { name: home.name, type: home.type, area: home.area, style: home.style, palette: cleanPalette(home.palette) },
     rooms: rooms.filter((r) => used.has(r.id)).map((r) => ({ id: r.id, name: r.name, order: r.order })),
     ideas: shown,
     updatedAt: Math.max(0, ...ideas.map(stamp), ...rooms.map(stamp)),

@@ -129,7 +129,7 @@ Version 0.1.0 · Last updated 2026-12-15
   Files: `src/views/LiveDemo.tsx`, `src/views/Home.tsx`, `src/App.tsx`, `src/styles.css` · Added 2026-12-12
 - **Modal dialogs** (`live`, user) — Shared modal with Escape to close, click-outside to close, body scroll lock, and a bottom sheet layout on narrow screens.
   Files: `src/ui.tsx`, `src/styles.css` · Added 2026-11-16
-- **Mood board view** (`live`, user) — Rooms → Mood board: every idea with its photos as cards around the floor plan, each room beside where it sits in the flat (rooms off the plan next to their neighbour, Whole home above, the rest below). Tap a room on the plan to jump to its ideas; hovering a room's cards highlights it. Filter by status, switch the plan between sizes and HDB's drawing, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows.
+- **Mood board view** (`live`, user) — Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows.
   Files: `src/views/MoodBoard.tsx`, `src/board.ts`, `src/views/Rooms.tsx`, `src/styles.css` · Added 2026-12-15
 - **Photo lightbox** (`live`, user) — Full-screen photo viewer: click or arrow keys to step through, Escape to close, with an n / total counter.
   Files: `src/ui.tsx` · Added 2026-11-16
@@ -261,8 +261,8 @@ Version 0.1.0 · Last updated 2026-12-15
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: save_worry** (`live`, user) — Add or update a worry about part of a room. Inputs: id?, room, part, worry, answer, status, idea, sourceUrl.
   Files: `server/lib/tools.mts` · Added 2026-12-10
-- **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links.
-  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used).
+  Files: `server/lib/tools.mts`, `src/board.ts` · Added 2026-12-04
 - **Upload links for pictures from Claude** (`live`, user) — Pictures pasted into a Claude chat can't reach the connector, so its upload_link tool returns a signed link, valid for an hour, that adds pictures straight to one place: an ID's floor plan (ticking its checklist), meeting photos or quotation, an idea's or buy-list item's photos, or the inbox. Opening the link shows a small page to choose, drag or paste pictures; large screenshots and HEIC photos are converted to JPEG in the browser. Claude can also POST a picture file it can read to the same link.
   Files: `server/lib/upload.mts`, `server/api.mts`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-13
 
@@ -405,6 +405,7 @@ Version 0.1.0 · Last updated 2026-12-15
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-15 — Mood board: one room at a time under the plan instead of every idea at once, plus the style and a colour palette (editable, and settable from Claude with update_home).
 - 2026-12-15 — Mood board: ideas and photos around the floor plan in the Rooms tab, plus a live read-only share link for IDs (prices hidden by default).
 - 2026-12-14 — Buy list types: pop-up with types side by side, grouped by category; pick the pros and cons that matter and the rest are struck out.
 - 2026-12-14 — Buy list: types sent as JSON text by the connector are stored as a list.

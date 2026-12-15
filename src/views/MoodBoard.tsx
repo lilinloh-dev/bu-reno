@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, HttpError, imgUrl, reportError, useApp } from "../store";
-import { buildBoard, DEFAULT_BOARD, type Board, type BoardIdea, type BoardShare } from "../board";
-import type { Idea, IdeaStatus } from "../types";
-import { Lightbox } from "../ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, HttpError, imgUrl, reportError, saveHome, useApp } from "../store";
+import { buildBoard, cleanPalette, DEFAULT_BOARD, inkOn, type Board, type BoardIdea, type BoardShare } from "../board";
+import type { Idea, IdeaStatus, Swatch } from "../types";
+import { Field, Lightbox, Modal } from "../ui";
 import FloorPlan from "./FloorPlan";
 import { PLAN_ROOMS } from "../plan";
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
-type Spot = "top" | "left" | "right" | "bottom";
+type Side = "left" | "right" | "under";
 
 /** Rooms that aren't drawn on the plan sit beside the one they belong to. */
 const near = (name: string) => (/shoe/i.test(name) ? "r_entrance" : /study/i.test(name) ? "r_living_dining" : undefined);
@@ -17,24 +17,24 @@ const centre = (id: string) => {
 };
 
 /**
- * Where each room's ideas go around the plan: rooms at the far left of the flat on the left, the far right
- * on the right, and those in the middle to whichever side has fewer ideas so far, top to bottom.
+ * Each room's tile around the plan: rooms at the far left of the flat on the left, the far right on the
+ * right, those in the middle to whichever side has fewer, top to bottom; rooms off the plan go under it.
+ * `order` is the order Previous / Next walks through: Whole home first, then down the left, the right, the rest.
  */
 function layout(board: Board) {
-  const n = (id: string) => board.ideas.filter((i) => i.roomId === id).length;
   const placed = board.rooms.map((r) => {
     const anchor = PLAN_ROOMS[r.id] ? r.id : near(r.name);
     const [x, y] = anchor ? centre(anchor) : [0, r.order];
-    return { room: r, anchor, x, y: y + (anchor && anchor !== r.id ? 1 : 0), spot: (/whole/i.test(r.name) ? "top" : "bottom") as Spot };
+    return { room: r, anchor, x, y: y + (anchor && anchor !== r.id ? 1 : 0), side: "under" as Side, whole: /whole/i.test(r.name) };
   });
-  const load = { left: 0, right: 0 };
+  const count = { left: 0, right: 0, under: 0 };
   const onPlan = placed.filter((p) => p.anchor);
-  for (const p of onPlan.filter((p) => p.x < 5000 || p.x > 10500)) { p.spot = p.x < 5000 ? "left" : "right"; load[p.spot] += n(p.room.id) + 1; }
-  for (const p of onPlan.filter((p) => p.x >= 5000 && p.x <= 10500).sort((a, b) => a.x - b.x)) {
-    p.spot = load.left <= load.right ? "left" : "right";
-    load[p.spot] += n(p.room.id) + 1;
-  }
-  return placed;
+  for (const p of onPlan.filter((p) => p.x < 5000 || p.x > 10500)) { p.side = p.x < 5000 ? "left" : "right"; count[p.side]++; }
+  for (const p of onPlan.filter((p) => p.x >= 5000 && p.x <= 10500).sort((a, b) => a.x - b.x)) { p.side = count.left <= count.right ? "left" : "right"; count[p.side]++; }
+  const by = (side: Side) => placed.filter((p) => p.side === side).sort((a, b) => (side === "under" ? Number(b.whole) - Number(a.whole) || a.room.order - b.room.order : a.y - b.y));
+  const sides = { left: by("left"), right: by("right"), under: by("under") };
+  const order = [...sides.under.filter((p) => p.whole), ...sides.left, ...sides.right, ...sides.under.filter((p) => !p.whole)];
+  return { sides, order };
 }
 
 /** A note written as "- " bullets becomes a list; anything else stays a paragraph. */
@@ -47,7 +47,6 @@ function Lines({ text, className }: { text?: string; className?: string }) {
 
 function Card({ idea, img, onEdit }: { idea: BoardIdea; img: (id: string) => string; onEdit?: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
-  const more = !!(idea.worries || idea.pending);
   return (
     <article className={`mb-card ${idea.status}`}>
       {idea.images.length > 0 && (
@@ -63,7 +62,7 @@ function Card({ idea, img, onEdit }: { idea: BoardIdea; img: (id: string) => str
         </div>
         <Lines className="mb-why" text={idea.motivation} />
         <Lines text={idea.details} />
-        {more && (
+        {(idea.worries || idea.pending) && (
           <details className="mb-more">
             <summary>Concerns and open questions</summary>
             {idea.worries && <div className="note worry"><b>Our concerns</b><Lines text={idea.worries} /></div>}
@@ -77,69 +76,149 @@ function Card({ idea, img, onEdit }: { idea: BoardIdea; img: (id: string) => str
   );
 }
 
-/** The board itself: the plan in the middle, each room's ideas beside where the room is. */
-export function BoardView({ board, img, onEdit }: { board: Board; img: (id: string) => string; onEdit?: (id: string) => void }) {
-  const [status, setStatus] = useState<"all" | IdeaStatus>("all");
-  const [active, setActive] = useState<string | undefined>();
-  const [drawing, setDrawing] = useState(true);
-  const spots = useMemo(() => layout(board), [board]);
-  const ideas = board.ideas.filter((i) => status === "all" || i.status === status);
-  const counts = (s: IdeaStatus) => board.ideas.filter((i) => i.status === s).length;
+/** The look: style in words and the palette as swatches, on a dark band. */
+function StyleBand({ board, title, onEditStyle }: { board: Board; title: string; onEditStyle?: () => void }) {
+  const h = board.home;
+  const meta = [h.type, h.area].filter(Boolean).join(" · ");
+  return (
+    <header className="mb-band">
+      <div className="mb-band-text">
+        {meta && <p className="mb-meta">{meta}</p>}
+        <h1>{title}</h1>
+        {h.style ? <p>{h.style}</p> : onEditStyle && <p className="mb-dim">Describe the look you're going for, and add its colours.</p>}
+        {onEditStyle && <button type="button" className="mb-band-btn" onClick={onEditStyle}>{h.style || h.palette.length ? "Edit style and colours" : "Add style and colours"}</button>}
+      </div>
+      {h.palette.length > 0 && (
+        <ul className="mb-palette" aria-label="Colours and materials">
+          {h.palette.map((s, i) => (
+            <li key={i} style={{ background: s.hex, color: inkOn(s.hex) }}>
+              <b>{s.name}</b>{s.use && <span>{s.use}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </header>
+  );
+}
 
-  const pick = (id: string) => {
-    setActive(id);
-    const g = spots.find((s) => s.room.id === id) || spots.find((s) => s.anchor === id);
-    if (g) document.getElementById(`mb-${g.room.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+/** The board: the look, then the plan with a tile per room around it, then the picked room's ideas. */
+export function BoardView({ board, img, title, onEdit, onEditStyle }: {
+  board: Board; img: (id: string) => string; title: string; onEdit?: (id: string) => void; onEditStyle?: () => void;
+}) {
+  const { sides, order } = useMemo(() => layout(board), [board]);
+  const [picked, setPicked] = useState<string | undefined>();
+  const [status, setStatus] = useState<"all" | IdeaStatus>("all");
+  const [drawing, setDrawing] = useState(true);
+  const view = useRef<HTMLElement>(null);
+  const current = order.find((p) => p.room.id === picked) || order[0];
+  const ofRoom = (id: string) => board.ideas.filter((i) => i.roomId === id);
+
+  const pick = (id: string, scroll = true) => {
+    setPicked(id);
+    setStatus("all");
+    if (!scroll) return;
+    requestAnimationFrame(() => {
+      const top = view.current?.getBoundingClientRect().top ?? 0;
+      if (top > window.innerHeight * 0.75 || top < 0) view.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+  /** Tapping the plan opens that room, or the off-plan room drawn beside it. */
+  const pickOnPlan = (id: string) => { const p = order.find((x) => x.room.id === id) || order.find((x) => x.anchor === id); if (p) pick(p.room.id); };
+
+  const tile = (p: (typeof order)[number]) => {
+    const list = ofRoom(p.room.id);
+    const cover = list.find((i) => i.images.length)?.images[0];
+    const decided = list.filter((i) => i.status === "decided").length;
+    const on = p.room.id === current?.room.id;
+    return (
+      <button key={p.room.id} type="button" className={`mb-tile${on ? " on" : ""}`} aria-pressed={on} onClick={() => pick(p.room.id)}>
+        {cover ? <img src={img(cover)} alt="" loading="lazy" /> : <span className="mb-tile-blank" style={{ background: board.home.palette[order.indexOf(p) % Math.max(1, board.home.palette.length)]?.hex }} />}
+        <span className="mb-tile-text"><b>{p.room.name}</b><small>{list.length} idea{list.length === 1 ? "" : "s"}{decided ? ` · ${decided} decided` : ""}</small></span>
+      </button>
+    );
   };
 
-  const column = (spot: Spot) => spots
-    .filter((s) => s.spot === spot)
-    .sort((a, b) => a.y - b.y || a.room.order - b.room.order)
-    .map((s) => {
-      const list = ideas.filter((i) => i.roomId === s.room.id);
-      if (!list.length) return null;
-      return (
-        <section key={s.room.id} id={`mb-${s.room.id}`} className={`mb-room${s.anchor && s.anchor === active ? " on" : ""}`}
-          onMouseEnter={() => s.anchor && setActive(s.anchor)} onFocus={() => s.anchor && setActive(s.anchor)}>
-          <h3>{s.room.name}<span>{list.length}</span></h3>
-          <div className="mb-cards">{list.map((i) => <Card key={i.id} idea={i} img={img} onEdit={onEdit && (() => onEdit(i.id))} />)}</div>
-        </section>
-      );
-    });
+  if (!current) return <><StyleBand board={board} title={title} onEditStyle={onEditStyle} /><p className="muted">No ideas on the board yet.</p></>;
+  const all = ofRoom(current.room.id);
+  const shown = all.filter((i) => status === "all" || i.status === status);
+  const at = order.indexOf(current);
+  const step = (d: number) => pick(order[(at + d + order.length) % order.length].room.id);
 
   return (
-    <>
-      <div className="chips" aria-label="Show">
-        {(["all", "decided", "considering", "rejected"] as const).map((k) => {
-          const n = k === "all" ? board.ideas.length : counts(k);
-          if (k === "rejected" && !n) return null;
-          return <button key={k} className={`chip${status === k ? " on" : ""}`} aria-pressed={status === k} onClick={() => setStatus(k)}>{k === "all" ? "Everything" : STATUS[k]}<span>{n}</span></button>;
-        })}
-      </div>
-      <div className="mb">
-        <div className="mb-top">{column("top")}</div>
-        <div className="mb-side mb-left">{column("left")}</div>
+    <div className="mb-wrap">
+      <StyleBand board={board} title={title} onEditStyle={onEditStyle} />
+      <div className="mb-explore">
+        <div className="mb-tiles mb-left">{sides.left.map(tile)}</div>
         <figure className="mb-plan">
           <FloorPlan
-            selected={active}
-            onPick={pick}
+            selected={current.anchor}
+            onPick={pickOnPlan}
             photo={!drawing}
             name={(id) => board.rooms.find((r) => r.id === id)?.name}
-            badge={(id) => ideas.filter((i) => i.roomId === id || spots.some((s) => s.anchor === id && s.room.id === i.roomId)).length}
+            badge={(id) => board.ideas.filter((i) => order.some((p) => p.anchor === id && p.room.id === i.roomId)).length}
           />
           <figcaption>
-            <span className="muted">Tap a room to jump to its ideas.</span>
+            <span className="muted">Tap a room to see its ideas.</span>
             <span className="seg">
               <button className={drawing ? "on" : ""} onClick={() => setDrawing(true)}>With sizes</button>
               <button className={drawing ? "" : "on"} onClick={() => setDrawing(false)}>HDB plan</button>
             </span>
           </figcaption>
         </figure>
-        <div className="mb-side mb-right">{column("right")}</div>
-        <div className="mb-top mb-bottom">{column("bottom")}</div>
+        <div className="mb-tiles mb-right">{sides.right.map(tile)}</div>
+        {sides.under.length > 0 && <div className="mb-tiles mb-under">{sides.under.map(tile)}</div>}
       </div>
-      {!ideas.length && <p className="muted">No ideas with that status.</p>}
-    </>
+
+      <section ref={view} className="mb-roomview" aria-live="polite">
+        <div className="mb-roomhead">
+          <button type="button" className="mb-step" onClick={() => step(-1)} aria-label="Previous room">‹</button>
+          <div className="grow">
+            <h2>{current.room.name}</h2>
+            <p className="muted">{at + 1} of {order.length} rooms · {all.length} idea{all.length === 1 ? "" : "s"}</p>
+          </div>
+          <button type="button" className="mb-step" onClick={() => step(1)} aria-label="Next room">›</button>
+        </div>
+        {new Set(all.map((i) => i.status)).size > 1 && (
+          <div className="chips" aria-label="Show">
+            {(["all", "decided", "considering", "rejected"] as const).map((k) => {
+              const n = k === "all" ? all.length : all.filter((i) => i.status === k).length;
+              if (!n) return null;
+              return <button key={k} className={`chip${status === k ? " on" : ""}`} aria-pressed={status === k} onClick={() => setStatus(k)}>{k === "all" ? "All" : STATUS[k]}<span>{n}</span></button>;
+            })}
+          </div>
+        )}
+        <div className="mb-cards">{shown.map((i) => <Card key={i.id} idea={i} img={img} onEdit={onEdit && (() => onEdit(i.id))} />)}</div>
+        <div className="mb-roomfoot">
+          <button type="button" onClick={() => step(-1)}>‹ {order[(at - 1 + order.length) % order.length].room.name}</button>
+          <button type="button" onClick={() => step(1)}>{order[(at + 1) % order.length].room.name} ›</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** Edit the look: a few words on the style, and its colours and materials. */
+function StyleForm({ onClose }: { onClose: () => void }) {
+  const { home } = useApp();
+  const [style, setStyle] = useState(home.style || "");
+  const [pal, setPal] = useState<Swatch[]>(() => cleanPalette(home.palette));
+  const up = (i: number, p: Partial<Swatch>) => setPal((xs) => xs.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const submit = () => { saveHome({ style: style.trim(), palette: cleanPalette(pal.filter((s) => s.name.trim())) }); onClose(); };
+  return (
+    <Modal title="Style and colours" onClose={onClose} footer={<><span className="grow" /><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" onClick={submit}>Save</button></>}>
+      <Field label="Overall style" hint="Shown on the mood board and used in every room render."><textarea rows={3} value={style} onChange={(e) => setStyle(e.target.value)} placeholder="e.g. Japandi with warm oak, oatmeal walls and soft indirect light" /></Field>
+      <div className="field"><span>Colours and materials</span>
+        {pal.map((s, i) => (
+          <div className="mb-swatch-row" key={i}>
+            <input type="color" value={s.hex} onChange={(e) => up(i, { hex: e.target.value })} aria-label={`Colour of ${s.name || "swatch"}`} />
+            <input value={s.name} onChange={(e) => up(i, { name: e.target.value })} placeholder="Name, e.g. Royal Oak" aria-label="Name" />
+            <input value={s.use || ""} onChange={(e) => up(i, { use: e.target.value })} placeholder="Where, e.g. floors" aria-label="Where it's used" />
+            <button type="button" className="icon" aria-label="Remove" onClick={() => setPal((xs) => xs.filter((_, j) => j !== i))}>✕</button>
+          </div>
+        ))}
+        <button type="button" className="ghost" onClick={() => setPal((xs) => [...xs, { name: "", hex: "#d6c3a3" }])}>+ Colour</button>
+      </div>
+    </Modal>
   );
 }
 
@@ -192,6 +271,7 @@ function ShareBar({ share, setShare }: { share: BoardShare | null | undefined; s
 export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) {
   const { home, rooms, ideas } = useApp();
   const [share, setShare] = useState<BoardShare | null | undefined>(undefined);
+  const [styling, setStyling] = useState(false);
   useEffect(() => { api<{ share: BoardShare | null }>("/api/board-share").then((r) => setShare(r.share), () => setShare(null)); }, []);
   const opts = share || DEFAULT_BOARD;
   const board = useMemo(() => buildBoard(home, rooms, ideas, opts), [home, rooms, ideas, opts.hidePrices, opts.showDropped]);
@@ -203,7 +283,8 @@ export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) 
         This is what IDs see{opts.hidePrices ? ", without prices" : ""}{opts.showDropped ? "" : " and without dropped ideas"}.
         {kept > 0 && ` ${kept} idea${kept > 1 ? "s are" : " is"} kept off the board.`} To keep one off, edit it.
       </p>
-      <BoardView board={board} img={imgUrl} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />
+      <BoardView board={board} img={imgUrl} title="Our renovation ideas" onEditStyle={() => setStyling(true)} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />
+      {styling && <StyleForm onClose={() => setStyling(false)} />}
     </>
   );
 }
@@ -229,16 +310,11 @@ export function PublicBoard({ token }: { token: string }) {
   const img = useCallback((id: string) => `/api/board/${encodeURIComponent(token)}/img/${id}`, [token]);
 
   if (!board) return <main className="signin">{error ? <p>{error}</p> : <span className="spinner big" />}</main>;
-  const h = board.home;
   return (
     <main className="mb-page">
-      <header className="mb-hero">
-        <h1>Our renovation ideas</h1>
-        <p>{[h.type, h.area, h.style].filter(Boolean).join(" · ")}</p>
-        <p className="muted">Each room's ideas sit beside it on the floor plan. Open a card for our concerns and what we still need to decide. Updated {new Date(board.updatedAt || Date.now()).toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric" })}.</p>
-      </header>
       {error && <p className="callout">{error}</p>}
-      <BoardView board={board} img={img} />
+      <BoardView board={board} img={img} title="Our renovation ideas" />
+      <p className="muted mb-updated">Updated {new Date(board.updatedAt || Date.now()).toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric" })}. This page keeps itself up to date.</p>
     </main>
   );
 }

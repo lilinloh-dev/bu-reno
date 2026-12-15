@@ -1,3 +1,4 @@
+import { cleanPalette } from "../../src/board.ts";
 import * as db from "./store.mts";
 import { addToInbox, storeRemoteImage } from "./inbox.mts";
 import { createRender, RenderError } from "./render.mts";
@@ -308,10 +309,12 @@ export const TOOLS: Tool[] = [
       style: str("Overall style"), notes: str("Notes"), budget: num("Total budget in S$"),
       facts: { type: "array", description: "Key facts: sizes, key dates, specs", items: obj({ k: str("Label"), v: str("Value") }, ["k", "v"]) },
       links: { type: "array", items: obj({ label: str("Label"), url: str("URL") }, ["url"]) },
+      palette: { type: "array", description: "The look's colours and materials for the mood board (replaces the whole list), e.g. Royal Oak #a87b4f for floors", items: obj({ name: str("Colour or material name"), hex: str("Colour as #rrggbb"), use: str("Where it's used, a few words") }, ["name", "hex"]) },
     }),
     annotations: { idempotentHint: true },
     async run(a) {
       const patch = pick(a, ["name", "address", "type", "area", "style", "notes", "budget", "facts", "links"]);
+      if (a.palette !== undefined) patch.palette = cleanPalette(a.palette);
       need(Object.keys(patch).length, "Nothing to change");
       const { docs, floorPlanImageId, ...home } = (await db.patchHome(patch)) as Args;
       return home;

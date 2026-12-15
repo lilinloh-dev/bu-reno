@@ -627,45 +627,75 @@ small.due { color: var(--red); font-weight: 650; }
 .mb-share-link, .mb-share-opts { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .mb-share-link input { flex: 1 1 260px; font-size: 16px; }
 .button-like { display: inline-flex; align-items: center; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: .5rem .85rem; min-height: 38px; font-weight: 550; text-decoration: none; }
-.mb-note { font-size: .85rem; margin: 0 0 .4rem; }
-.mb { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); grid-template-areas: "top top top" "left plan right" "bottom bottom bottom"; gap: 1rem 1.2rem; align-items: start; }
-.mb-top { grid-area: top; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 1rem; }
-.mb-top .mb-room { grid-column: 1 / -1; }
-.mb-top .mb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: .8rem; align-items: start; }
-.mb-bottom { grid-area: bottom; }
+.mb-note { font-size: .85rem; margin: 0 0 .6rem; }
+.mb-wrap { display: flex; flex-direction: column; gap: 1.4rem; }
+
+/* The look: style and palette on a dark band */
+.mb-band { background: #2f2c28; color: #f4efe7; border-radius: 18px; padding: clamp(1.4rem, 4vw, 2.6rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(1.2rem, 3vw, 2.4rem); align-items: end; }
+.mb-band h1 { color: #f4efe7; font-size: clamp(2rem, 4.4vw, 3.1rem); line-height: 1.05; margin: 0 0 .7rem; letter-spacing: -.02em; }
+.mb-band p { margin: 0; color: #e6ddcf; font-size: 1.02rem; line-height: 1.55; max-width: 60ch; }
+.mb-band .mb-meta { color: #cdbfa8; font-size: .9rem; margin-bottom: .5rem; }
+.mb-band .mb-dim { color: #a89c8c; }
+.mb-band-btn { margin-top: 1rem; background: transparent; color: #f4efe7; border-color: #6b645b; }
+.mb-band-btn:hover { border-color: #cdbfa8; }
+.mb-palette { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.mb-palette li { aspect-ratio: 1 / 1.05; border-radius: 6px; padding: .55rem; display: flex; flex-direction: column; justify-content: flex-end; gap: .1rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.mb-palette b { font-size: .86rem; line-height: 1.2; }
+.mb-palette span { font-size: .78rem; opacity: .82; line-height: 1.2; }
+.mb-swatch-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) auto; gap: .4rem; align-items: center; margin-bottom: .4rem; }
+.mb-swatch-row input[type="color"] { padding: 2px; height: 40px; cursor: pointer; }
+
+/* The plan with a tile per room around it */
+.mb-explore { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1fr); grid-template-areas: "left plan right" "under under under"; gap: .8rem 1rem; align-items: center; }
 .mb-left { grid-area: left; } .mb-right { grid-area: right; }
-.mb-side { display: flex; flex-direction: column; gap: 1rem; }
-.mb-side .mb-cards { display: flex; flex-direction: column; gap: .8rem; }
-.mb-plan { grid-area: plan; position: sticky; top: 1rem; margin: 0; padding: .8rem; border-radius: 16px; border: 1px solid #e6ddd1; background-color: #fbf8f3; background-image: radial-gradient(#ddd2c4 1px, transparent 1px); background-size: 18px 18px; }
-.mb-plan .floor-plan text { font-size: 400px; } .mb-plan .floor-plan text.dim { font-size: 330px; }
+.mb-tiles { display: flex; flex-direction: column; gap: .5rem; }
+.mb-under { grid-area: under; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.mb-under .mb-tile { flex: 0 1 220px; }
+.mb-tile { display: flex; align-items: center; gap: .6rem; padding: .35rem .6rem .35rem .35rem; border-radius: 12px; text-align: left; background: var(--surface); border: 1px solid var(--line); min-height: 56px; width: 100%; }
+.mb-tile img, .mb-tile-blank { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; flex: none; background: #e7dccb; display: block; }
+.mb-tile-text { display: flex; flex-direction: column; min-width: 0; }
+.mb-tile-text b { font-size: .92rem; line-height: 1.2; } .mb-tile-text small { color: var(--muted); font-size: .78rem; }
+.mb-tile:hover { border-color: #cdbfa8; }
+.mb-tile.on { background: #2f2c28; border-color: #2f2c28; color: #f4efe7; } .mb-tile.on small { color: #cdbfa8; }
+.mb-plan { grid-area: plan; margin: 0; padding: .8rem; border-radius: 16px; border: 1px solid #e6ddd1; background-color: #fbf8f3; background-image: radial-gradient(#ddd2c4 1px, transparent 1px); background-size: 18px 18px; }
+.mb-plan .floor-plan text { font-size: 380px; } .mb-plan .floor-plan text.dim { font-size: 310px; }
 .mb-plan .floor-plan.photo { background: #fff; border-radius: 10px; }
 .mb-plan figcaption { display: flex; gap: .6rem; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: .8rem; margin-top: .4rem; }
-.mb-room { border-radius: 14px; padding: .2rem; transition: background .15s; scroll-margin-top: 1rem; }
-.mb-room.on { background: var(--accent-soft); }
-.mb-room h3 { display: flex; align-items: baseline; gap: .5rem; margin: .2rem .2rem .5rem; color: var(--ink); font-size: .85rem; }
-.mb-room h3 span { color: var(--muted); font-weight: 500; }
+
+/* The picked room's ideas */
+.mb-roomview { scroll-margin-top: 1rem; }
+.mb-roomhead { display: flex; align-items: center; gap: .8rem; margin-bottom: .6rem; border-top: 1px solid var(--line); padding-top: 1.2rem; }
+.mb-roomhead h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.1; }
+.mb-roomhead p { margin: .15rem 0 0; font-size: .85rem; }
+.mb-step { width: 44px; height: 44px; border-radius: 50%; padding: 0; font-size: 1.5rem; line-height: 1; flex: none; }
+.mb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 1rem; align-items: start; }
+.mb-roomfoot { display: flex; justify-content: space-between; gap: .6rem; margin-top: 1rem; flex-wrap: wrap; }
 .mb-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .mb-card.decided { border-color: #b9cdbb; }
 .mb-card.rejected { opacity: .62; } .mb-card.rejected h4 { text-decoration: line-through; }
 .mb-cover { display: block; position: relative; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: 0; background: #eee6da; cursor: zoom-in; }
-.mb-side .mb-cover { aspect-ratio: 16 / 10; }
 .mb-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.mb-body { padding: .75rem .9rem .85rem; font-size: .9rem; }
+.mb-body { padding: .75rem .9rem .85rem; font-size: .92rem; }
 .mb-body p, .mb-body ul { margin: .3rem 0 0; } .mb-body ul { padding-left: 1.1rem; }
 .mb-head { display: flex; gap: .5rem; align-items: start; justify-content: space-between; }
-.mb-head h4 { margin: 0; font-size: 1rem; line-height: 1.25; }
+.mb-head h4 { margin: 0; font-size: 1.02rem; line-height: 1.25; }
 .mb-why { color: var(--muted); font-style: italic; }
 .mb-more { margin-top: .5rem; }
 .mb-more summary { cursor: pointer; color: var(--accent); font-weight: 550; font-size: .85rem; min-height: 32px; display: flex; align-items: center; }
 .mb-more .note { margin-top: .4rem; }
 .mb-edit { margin-top: .3rem; padding-left: 0; }
-.mb-page { max-width: 1400px; margin: 0 auto; padding: 1.4rem clamp(1rem, 3vw, 2.4rem) 3rem; }
-.mb-hero { margin-bottom: .8rem; } .mb-hero h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.05; margin: 0 0 .3rem; } .mb-hero p { margin: .2rem 0; max-width: 70ch; }
-@media (max-width: 1100px) {
-  .mb { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "plan plan" "top top" "left right" "bottom bottom"; }
-  .mb-plan { position: static; max-width: 760px; width: 100%; justify-self: center; }
+.mb-page { max-width: 1280px; margin: 0 auto; padding: 1.2rem clamp(1rem, 3vw, 2.4rem) 3rem; }
+.mb-updated { font-size: .8rem; margin-top: 2rem; text-align: center; }
+@media (max-width: 1000px) {
+  .mb-band { grid-template-columns: minmax(0, 1fr); }
+  .mb-explore { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "plan plan" "left right" "under under"; align-items: start; }
 }
-@media (max-width: 680px) {
-  .mb { grid-template-columns: minmax(0, 1fr); grid-template-areas: "plan" "top" "left" "right" "bottom"; }
+@media (max-width: 600px) {
+  .mb-band { border-radius: 14px; }
+  .mb-palette { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 4px; }
+  .mb-palette li { aspect-ratio: auto; min-height: 58px; padding: .4rem; } .mb-palette b { font-size: .78rem; } .mb-palette span { display: none; }
+  .mb-explore { gap: .5rem; } .mb-tile { gap: .45rem; } .mb-tile img, .mb-tile-blank { width: 38px; height: 38px; }
+  .mb-under .mb-tile { flex: 1 1 140px; }
   .mb-plan { padding: .4rem; } .mb-plan .floor-plan text { font-size: 460px; } .mb-plan .floor-plan text.dim { display: none; }
+  .mb-swatch-row { grid-template-columns: 44px minmax(0, 1fr) auto; } .mb-swatch-row input:nth-child(3) { grid-column: 2; }
 }

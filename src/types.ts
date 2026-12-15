@@ -3,12 +3,15 @@ export type User = { email: string; name: string; picture?: string };
 export type Home = {
   name?: string; address?: string; type?: string; area?: string; style?: string; notes?: string;
   budget?: number; floorPlanImageId?: string;
+  /** The colours and materials of the look, shown on the mood board. */
+  palette?: Swatch[];
   facts?: { k: string; v: string }[];
   links?: { label: string; url: string }[];
   /** Plans and documents: an image, or a PDF (`pdf`) with a JPEG of its first page (`previewId`). */
   docs?: { imageId: string; title: string; pdf?: boolean; previewId?: string }[];
 };
 
+export type Swatch = { name: string; hex: string; use?: string };
 export type Room = { id: string; name: string; order: number };
 export type IdeaStatus = "considering" | "decided" | "rejected";
 export type Idea = {
