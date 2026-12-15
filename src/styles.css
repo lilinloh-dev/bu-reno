@@ -600,7 +600,7 @@ small.due { color: var(--red); font-weight: 650; }
 .id-rows dd .link { padding: 0; text-align: left; }
 
 /* Rooms tab: the floor plan at the centre of a board; tap a room to see its ideas. */
-.plan-board { margin: .6rem 0 .4rem; padding: 1rem 1rem .5rem; border-radius: 16px; border: 1px solid #e6ddd1; background-color: #fbf8f3; background-image: radial-gradient(#ddd2c4 1px, transparent 1px); background-size: 18px 18px; }
+.plan-board { margin: .6rem 0 .4rem; padding: 1rem 1rem .5rem; border-radius: 16px; border: 1px solid #e6ddd1; background: #fbf8f3; }
 .plan-board .floor-plan { width: 100%; max-width: 820px; margin: 0 auto; }
 .plan-board .floor-plan text { font-size: 360px; }
 .plan-board .floor-plan text.dim { font-size: 300px; }
@@ -657,8 +657,8 @@ small.due { color: var(--red); font-weight: 650; }
 .mb-tile-text b { font-size: .92rem; line-height: 1.2; } .mb-tile-text small { color: var(--muted); font-size: .78rem; }
 .mb-tile:hover { border-color: #cdbfa8; }
 .mb-tile.on { background: #2f2c28; border-color: #2f2c28; color: #f4efe7; } .mb-tile.on small { color: #cdbfa8; }
-.mb-plan { grid-area: plan; margin: 0; padding: .8rem; border-radius: 16px; border: 1px solid #e6ddd1; background-color: #fbf8f3; background-image: radial-gradient(#ddd2c4 1px, transparent 1px); background-size: 18px 18px; }
-.mb-plan .floor-plan text { font-size: 380px; } .mb-plan .floor-plan text.dim { font-size: 310px; }
+.mb-plan { grid-area: plan; margin: 0; padding: .8rem; border-radius: 16px; border: 1px solid #e6ddd1; background: #fbf8f3; }
+.mb-plan .floor-plan text { font-size: 320px; }
 .mb-plan .floor-plan.photo { background: #fff; border-radius: 10px; }
 .mb-plan figcaption { display: flex; gap: .6rem; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: .8rem; margin-top: .4rem; }
 
@@ -696,6 +696,6 @@ small.due { color: var(--red); font-weight: 650; }
   .mb-palette li { aspect-ratio: auto; min-height: 58px; padding: .4rem; } .mb-palette b { font-size: .78rem; } .mb-palette span { display: none; }
   .mb-explore { gap: .5rem; } .mb-tile { gap: .45rem; } .mb-tile img, .mb-tile-blank { width: 38px; height: 38px; }
   .mb-under .mb-tile { flex: 1 1 140px; }
-  .mb-plan { padding: .4rem; } .mb-plan .floor-plan text { font-size: 460px; } .mb-plan .floor-plan text.dim { display: none; }
+  .mb-plan { padding: .4rem; } .mb-plan .floor-plan text { font-size: 340px; }
   .mb-swatch-row { grid-template-columns: 44px minmax(0, 1fr) auto; } .mb-swatch-row input:nth-child(3) { grid-column: 2; }
 }

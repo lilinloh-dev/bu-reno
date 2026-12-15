@@ -656,7 +656,7 @@
       "id": "rooms-mood-board",
       "name": "Mood board view",
       "category": "Frontend — UI & Interactions",
-      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows.",
+      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2443,6 +2443,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-15",
+      "summary": "Mood board plan: room names only (no sizes or dotted background), short names where a room is narrow."
+    },
     {
       "date": "2026-12-15",
       "summary": "Mood board: one room at a time under the plan instead of every idea at once, plus the style and a colour palette (editable, and settable from Claude with update_home)."

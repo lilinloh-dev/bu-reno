@@ -37,6 +37,12 @@ function layout(board: Board) {
   return { sides, order };
 }
 
+/** A room's label on the plan: the plan's own short name, or its last word where even that won't fit (Service yard → Yard). */
+function planLabel(id: string) {
+  const r = PLAN_ROOMS[id];
+  return r.label.length * 170 <= r.w - 200 ? r.label : r.label.split(" ").pop()!.replace(/^./, (c) => c.toUpperCase());
+}
+
 /** A note written as "- " bullets becomes a list; anything else stays a paragraph. */
 function Lines({ text, className }: { text?: string; className?: string }) {
   if (!text) return null;
@@ -154,13 +160,15 @@ export function BoardView({ board, img, title, onEdit, onEditStyle }: {
             selected={current.anchor}
             onPick={pickOnPlan}
             photo={!drawing}
-            name={(id) => board.rooms.find((r) => r.id === id)?.name}
+            sizes={false}
+            overall={false}
+            name={planLabel}
             badge={(id) => board.ideas.filter((i) => order.some((p) => p.anchor === id && p.room.id === i.roomId)).length}
           />
           <figcaption>
             <span className="muted">Tap a room to see its ideas.</span>
             <span className="seg">
-              <button className={drawing ? "on" : ""} onClick={() => setDrawing(true)}>With sizes</button>
+              <button className={drawing ? "on" : ""} onClick={() => setDrawing(true)}>Simple</button>
               <button className={drawing ? "" : "on"} onClick={() => setDrawing(false)}>HDB plan</button>
             </span>
           </figcaption>
