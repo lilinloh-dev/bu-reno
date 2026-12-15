@@ -20,7 +20,7 @@ Version 0.1.0 · Last updated 2026-12-15
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 16 | 16 | 0 |
-| Frontend — UI & Interactions | 45 | 45 | 0 |
+| Frontend — UI & Interactions | 46 | 46 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-15
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **166** | **165** | **1** |
+| **Total** | **167** | **166** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -81,6 +81,8 @@ Version 0.1.0 · Last updated 2026-12-15
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Budget and category breakdown** (`live`, user) — Set a total budget; tiles for committed, paid, still owed and left/over budget; per-category paid vs owed bars that filter the list.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
+- **Buy list by room on the floor plan** (`live`, user) — Buy list → Rooms (the default view): the floor plan with a tile per room (photo, item count, cost), the same layout as the mood board. Tap a room on the plan or a tile to show just its items, step through rooms with Previous / Next; items with no room are under Whole home. The status chips and filters still apply. Cards and Table stay as before.
+  Files: `src/views/Products.tsx`, `src/views/RoomExplorer.tsx`, `src/views/FloorPlan.tsx` · Added 2026-12-15
 - **Buy list filters** (`live`, user) — Filter panel for cards and table: text search (name, brand, model, supplier, specs, size, colour, warranty, notes, dislikes), necessity, type, room, total cost range (a price range matches if it overlaps), price set/estimate/none, brand, supplier, added to Spending, delivery date set. Shows how many match, with Clear filters.
   Files: `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-12
 - **Buy list items** (`live`, user) — Photos, type, room, brand, model, specs (one per line), size, colour, supplier and link, price range seen, actual price and quantity, delivery date, warranty, dislikes and notes; status considering → decided → ordered → delivered / dropped; need or nice-to-have.
@@ -130,7 +132,7 @@ Version 0.1.0 · Last updated 2026-12-15
 - **Modal dialogs** (`live`, user) — Shared modal with Escape to close, click-outside to close, body scroll lock, and a bottom sheet layout on narrow screens.
   Files: `src/ui.tsx`, `src/styles.css` · Added 2026-11-16
 - **Mood board view** (`live`, user) — Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing.
-  Files: `src/views/MoodBoard.tsx`, `src/board.ts`, `src/views/Rooms.tsx`, `src/styles.css` · Added 2026-12-15
+  Files: `src/board.ts`, `src/styles.css`, `src/views/MoodBoard.tsx`, `src/views/RoomExplorer.tsx`, `src/views/Rooms.tsx` · Added 2026-12-15
 - **Photo lightbox** (`live`, user) — Full-screen photo viewer: click or arrow keys to step through, Escape to close, with an n / total counter.
   Files: `src/ui.tsx` · Added 2026-11-16
 - **Photo thumbnails with add/remove** (`live`, user) — Reusable thumbnail strip that opens the lightbox and, when editable, uploads several photos at once and removes them.
@@ -405,6 +407,7 @@ Version 0.1.0 · Last updated 2026-12-15
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-15 — Buy list: Rooms view with the floor plan and one room's items at a time (shared with the mood board). Plan count bubbles now always show, including Living / Dining's.
 - 2026-12-15 — Mood board plan: room names only (no sizes or dotted background), short names where a room is narrow.
 - 2026-12-15 — Mood board: one room at a time under the plan instead of every idea at once, plus the style and a colour palette (editable, and settable from Claude with update_home).
 - 2026-12-15 — Mood board: ideas and photos around the floor plan in the Rooms tab, plus a live read-only share link for IDs (prices hidden by default).

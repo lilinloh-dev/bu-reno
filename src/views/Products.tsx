@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from "react";
 import { api, imgUrl, load, money, remove, reportError, save, uid, useApp } from "../store";
 import type { Expense, Product, ProductStatus, ProductType } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal } from "../ui";
+import RoomExplorer from "./RoomExplorer";
 
 export const PRODUCT_STATUS: Record<ProductStatus, string> = {
   considering: "Considering", decided: "Decided", ordered: "Ordered", delivered: "Delivered", dropped: "Dropped",
@@ -401,7 +402,7 @@ const STARTER: Array<[string, string, "need" | "nice", Partial<Product>?]> = [
 ];
 
 export default function Products() {
-  const { products, rooms, user } = useApp();
+  const { products, rooms, user, home } = useApp();
   const [editing, setEditing] = useState<Product | null>(null);
   const [status, setStatus] = useState<"active" | ProductStatus>("active");
   const [filters, setFiltersState] = useState<Filters>(loadFilters);
@@ -409,8 +410,9 @@ export default function Products() {
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "status", dir: 1 });
   const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "cost" ? -1 : 1 }));
-  const [view, setView] = useState<"cards" | "table">(() => (localStorage.getItem("buyView") === "table" ? "table" : "cards"));
-  const pickView = (v: "cards" | "table") => { setView(v); localStorage.setItem("buyView", v); };
+  type View = "rooms" | "cards" | "table";
+  const [view, setView] = useState<View>(() => { const v = localStorage.getItem("buyView"); return v === "table" || v === "cards" ? v : "rooms"; });
+  const pickView = (v: View) => { setView(v); localStorage.setItem("buyView", v); };
   const roomName = (id?: string) => rooms.find((r) => r.id === id)?.name || "Whole home";
 
   const byDefault = (a: Product, b: Product) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || (a.necessity === "need" ? 0 : 1) - (b.necessity === "need" ? 0 : 1) || a.name.localeCompare(b.name);
@@ -433,6 +435,22 @@ export default function Products() {
       .sort((a, b) => by[sort.key](a, b) || byDefault(a, b));
   }, [products, rooms, status, filters, sort]);
   const active = (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter((k) => filters[k] !== NO_FILTERS[k]).length;
+
+  // Rooms view: items grouped by room around the floor plan. Items with no room (or a room since deleted) go to Whole home.
+  const whole = rooms.find((r) => /whole/i.test(r.name));
+  const roomKey = (p: Product) => (p.roomId && rooms.some((r) => r.id === p.roomId) ? p.roomId : whole?.id || "home");
+  const byRoom = useMemo(() => {
+    const m = new Map<string, Product[]>();
+    for (const p of list) m.set(roomKey(p), [...(m.get(roomKey(p)) || []), p]);
+    return m;
+  }, [list, rooms]);
+  const roomsWithItems = useMemo(() => [...rooms, ...(whole ? [] : [{ id: "home", name: "Whole home", order: -1 }])].filter((r) => byRoom.has(r.id)), [rooms, byRoom]);
+  const roomStat = (id: string) => {
+    const items = byRoom.get(id) || [];
+    const total = items.filter((p) => p.status !== "dropped").reduce((n, p) => n + cost(p), 0);
+    const cover = items.find((p) => p.images?.length)?.images[0];
+    return { count: items.length, cover: cover && imgUrl(cover), sub: `${items.length} item${items.length === 1 ? "" : "s"}${total ? ` · ${money(total)}` : ""}` };
+  };
 
   const chosen = products.filter(isChosen);
   const chosenTotal = chosen.reduce((s, p) => s + cost(p), 0);
@@ -475,6 +493,7 @@ export default function Products() {
         </button>
         {active > 0 && <button type="button" className="link" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>}
         <div className="seg" role="group" aria-label="View">
+          <button className={view === "rooms" ? "on" : ""} aria-pressed={view === "rooms"} onClick={() => pickView("rooms")}>Rooms</button>
           <button className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => pickView("cards")}>Cards</button>
           <button className={view === "table" ? "on" : ""} aria-pressed={view === "table"} onClick={() => pickView("table")}>Table</button>
         </div>
@@ -492,7 +511,15 @@ export default function Products() {
             <button className="primary" onClick={() => setEditing(blankProduct())}>Add the first item</button>{" "}
             <button onClick={importStarter}>Import our appliance list ({STARTER.length})</button></>}
         </Empty>
-      ) : view === "table"
+      ) : view === "rooms"
+        ? (
+          <div className="mb-wrap buy-rooms">
+            <RoomExplorer rooms={roomsWithItems} stat={roomStat} hint="Tap a room to see what we're buying for it." remember="buyRoom" colours={(home.palette || []).map((c) => c.hex)}>
+              {(room) => <div className="buy-grid">{(byRoom.get(room.id) || []).map((p) => <ProductCard key={p.id} p={p} room={p.roomId ? roomName(p.roomId) : undefined} onEdit={() => setEditing(p)} />)}</div>}
+            </RoomExplorer>
+          </div>
+        )
+        : view === "table"
         ? <ProductTable list={list} roomName={roomName} onEdit={setEditing} sort={sort} onSort={onSort} />
         : <div className="buy-grid">{list.map((p) => <ProductCard key={p.id} p={p} room={p.roomId ? roomName(p.roomId) : undefined} onEdit={() => setEditing(p)} />)}</div>}
 

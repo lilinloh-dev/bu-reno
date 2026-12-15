@@ -311,6 +311,21 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "buy-rooms-view",
+      "name": "Buy list by room on the floor plan",
+      "category": "Frontend — UI & Interactions",
+      "description": "Buy list → Rooms (the default view): the floor plan with a tile per room (photo, item count, cost), the same layout as the mood board. Tap a room on the plan or a tile to show just its items, step through rooms with Previous / Next; items with no room are under Whole home. The status chips and filters still apply. Cards and Table stay as before.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Products.tsx",
+        "src/views/RoomExplorer.tsx",
+        "src/views/FloorPlan.tsx"
+      ],
+      "addedOn": "2026-12-15"
+    },
+    {
       "id": "buy-filters",
       "name": "Buy list filters",
       "category": "Frontend — UI & Interactions",
@@ -661,10 +676,11 @@
       "status": "live",
       "layer": "frontend",
       "files": [
-        "src/views/MoodBoard.tsx",
         "src/board.ts",
-        "src/views/Rooms.tsx",
-        "src/styles.css"
+        "src/styles.css",
+        "src/views/MoodBoard.tsx",
+        "src/views/RoomExplorer.tsx",
+        "src/views/Rooms.tsx"
       ],
       "addedOn": "2026-12-15"
     },
@@ -2443,6 +2459,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-15",
+      "summary": "Buy list: Rooms view with the floor plan and one room's items at a time (shared with the mood board). Plan count bubbles now always show, including Living / Dining's."
+    },
     {
       "date": "2026-12-15",
       "summary": "Mood board plan: room names only (no sizes or dotted background), short names where a room is narrow."

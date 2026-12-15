@@ -607,8 +607,9 @@ small.due { color: var(--red); font-weight: 650; }
 .plan-board-hint { text-align: center; font-size: .8rem; margin: .3rem 0 0; }
 .plan-badge circle { fill: #c0563b; stroke: #fff; stroke-width: 50; }
 .floor-plan .plan-badge text { fill: #fff; font-size: 280px; font-weight: 700; }
-.plan-room.on .plan-badge circle { fill: #fff; stroke: #5a3a25; }
-.floor-plan .plan-room.on .plan-badge text { fill: #8a5a3b; }
+.plan-badges { pointer-events: none; }
+.plan-badge.on circle { fill: #fff; stroke: #5a3a25; }
+.floor-plan .plan-badge.on text { fill: #8a5a3b; }
 .plan-room polygon { transition: fill .15s; }
 .chips-label { font-size: .8rem; align-self: center; }
 .room-detail { scroll-margin-top: 4rem; }
