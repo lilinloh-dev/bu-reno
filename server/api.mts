@@ -3,6 +3,7 @@ import * as db from "./lib/store.mts";
 import { createRender, RenderError } from "./lib/render.mts";
 import { addPhotoToInbox, addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_PDF_BYTES } from "./lib/inbox.mts";
 import { handleUpload } from "./lib/upload.mts";
+import * as board from "./lib/board.mts";
 import { generateJson, hasGemini, imageModel, type Part } from "./lib/gemini.mts";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -55,6 +56,23 @@ export default async (req: Request) => {
       if (parts[1] === "logout") return json({ ok: true }, 200, { "Set-Cookie": auth.clearCookie() });
     }
 
+    // ---- the shared mood board: anyone with the link, read-only ----
+    if (req.method === "GET" && parts[0] === "board" && parts[1]) {
+      const share = await board.shareFor(parts[1]);
+      const nope = { "X-Robots-Tag": "noindex" };
+      if (!share) return json({ error: "This link has been turned off" }, 404, nope);
+      const b = await board.sharedBoard(share);
+      if (parts.length === 2) return json(b, 200, nope);
+      // Only the photos of ideas on the board, never any other upload.
+      if (parts[2] === "img" && db.validId(parts[3]) && parts.length === 4 && b.ideas.some((i) => i.images.includes(parts[3]))) {
+        const img = await db.getImage(parts[3]);
+        if (img && img.type.startsWith("image/")) {
+          return new Response(img.bytes, { headers: { "Content-Type": img.type, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", ...nope } });
+        }
+      }
+      return fail(404, "Not found");
+    }
+
     // ---- share shortcut: token OR signed-in user ----
     const user = auth.getUser(req);
     if (route === "POST inbox" && parts.length === 1) {
@@ -75,6 +93,12 @@ export default async (req: Request) => {
     // ---- signed-in routes ----
     if (route === "GET state") {
       return json({ user, ...(await db.getState()), ai: { ready: hasGemini(), imageModel: imageModel() } });
+    }
+
+    if (parts[0] === "board-share" && parts.length === 1) {
+      if (req.method === "GET") return json({ share: await board.getShare() });
+      if (req.method === "PUT") return json({ share: await board.saveShare((await req.json()) as Record<string, boolean>, user.name) });
+      if (req.method === "DELETE") { await board.stopShare(); return json({ share: null }); }
     }
 
     if (parts[0] === "home" && req.method === "PUT") {

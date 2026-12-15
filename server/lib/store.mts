@@ -69,6 +69,19 @@ export async function patchHome(patch: Record<string, unknown>) {
   return JSON.parse(row!.value) as Record<string, unknown>;
 }
 
+/** A small JSON setting kept beside the home details (e.g. the mood board's share link). */
+export async function getMeta<T>(key: string): Promise<T | null> {
+  await schema();
+  const row = await db().prepare("SELECT value FROM meta WHERE key = ?").bind(key).first<{ value: string }>();
+  return row ? (JSON.parse(row.value) as T) : null;
+}
+
+export async function setMeta(key: string, value: unknown) {
+  await schema();
+  if (value === null) await db().prepare("DELETE FROM meta WHERE key = ?").bind(key).run();
+  else await db().prepare("INSERT INTO meta (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(key, JSON.stringify(value)).run();
+}
+
 export async function getState() {
   await schema();
   const [home, { results }] = await Promise.all([getHome(), db().prepare("SELECT col, data FROM items").all<{ col: string; data: string }>()]);

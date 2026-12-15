@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-14
+Version 0.1.0 · Last updated 2026-12-15
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -19,8 +19,8 @@ Version 0.1.0 · Last updated 2026-12-14
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 15 | 15 | 0 |
-| Frontend — UI & Interactions | 44 | 44 | 0 |
+| Frontend — Pages & Navigation | 16 | 16 | 0 |
+| Frontend — UI & Interactions | 45 | 45 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -29,14 +29,14 @@ Version 0.1.0 · Last updated 2026-12-14
 | Integrations & Third-party Services | 8 | 8 | 0 |
 | AI / ML | 4 | 4 | 0 |
 | Notifications & Messaging | 4 | 4 | 0 |
-| Security & Privacy | 9 | 9 | 0 |
+| Security & Privacy | 10 | 10 | 0 |
 | Performance & Offline | 5 | 5 | 0 |
 | Accessibility & Localisation | 5 | 5 | 0 |
 | Analytics & Logging | 2 | 2 | 0 |
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **163** | **162** | **1** |
+| **Total** | **166** | **165** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -57,7 +57,9 @@ Version 0.1.0 · Last updated 2026-12-14
   Files: `src/views/Inbox.tsx` · Added 2026-11-16
 - **Interior designers (IDs) tab** (`live`, user) — Log of every interior designer contacted: summary tiles (incl. front-runner), status filter, cards or table view and a quote comparison table.
   Files: `src/views/Designers.tsx` · Added 2026-12-04
-- **Rooms & ideas tab** (`live`, user) — The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries).
+- **Mood board share link for IDs** (`live`, user) — A read-only page at /board/<link> that interior designers open with no sign-in: the live mood board with photos and floor plan, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices and show dropped ideas; an idea can be kept off it from its edit form.
+  Files: `src/views/MoodBoard.tsx`, `src/App.tsx`, `server/lib/board.mts`, `server/api.mts` · Added 2026-12-15
+- **Rooms & ideas tab** (`live`, user) — The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries). A switch at the top flips between this and the mood board.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Settings section** (`live`, user) — Settings on the Home tab: account, render status, sign out, backup, and the Feature Log. Reachable from the user's name in the sidebar.
   Files: `src/views/Home.tsx`, `src/App.tsx` · Added 2026-11-16
@@ -127,6 +129,8 @@ Version 0.1.0 · Last updated 2026-12-14
   Files: `src/views/LiveDemo.tsx`, `src/views/Home.tsx`, `src/App.tsx`, `src/styles.css` · Added 2026-12-12
 - **Modal dialogs** (`live`, user) — Shared modal with Escape to close, click-outside to close, body scroll lock, and a bottom sheet layout on narrow screens.
   Files: `src/ui.tsx`, `src/styles.css` · Added 2026-11-16
+- **Mood board view** (`live`, user) — Rooms → Mood board: every idea with its photos as cards around the floor plan, each room beside where it sits in the flat (rooms off the plan next to their neighbour, Whole home above, the rest below). Tap a room on the plan to jump to its ideas; hovering a room's cards highlights it. Filter by status, switch the plan between sizes and HDB's drawing, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows.
+  Files: `src/views/MoodBoard.tsx`, `src/board.ts`, `src/views/Rooms.tsx`, `src/styles.css` · Added 2026-12-15
 - **Photo lightbox** (`live`, user) — Full-screen photo viewer: click or arrow keys to step through, Escape to close, with an n / total counter.
   Files: `src/ui.tsx` · Added 2026-11-16
 - **Photo thumbnails with add/remove** (`live`, user) — Reusable thumbnail strip that opens the lightbox and, when editable, uploads several photos at once and removes them.
@@ -327,6 +331,8 @@ Version 0.1.0 · Last updated 2026-12-14
   Files: `server/mcp.mts` · Added 2026-12-04
 - **Input validation** (`live`, internal) — Ids match ^[A-Za-z0-9_-]{1,64}$, collections are allow-listed, upload types and sizes are checked, and text fields are length-capped.
   Files: `server/lib/store.mts`, `server/api.mts`, `server/lib/inbox.mts` · Added 2026-11-16
+- **Mood board share link limits** (`live`, developer) — The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size) with prices stripped by default, and serve only photos of ideas on the board. Responses carry noindex. Everything else still needs a signed-in session.
+  Files: `server/lib/board.mts`, `src/board.ts`, `server/lib/store.mts` · Added 2026-12-15
 - **No personal data in the repo** (`live`, developer) — .gitignore excludes .dev.vars, .env, backups and import files; all data lives in the Cloudflare account.
   Files: `.gitignore` · Added 2026-11-16
 - **Not indexed by search engines** (`live`, internal) — robots noindex, nofollow meta tag on the app.
@@ -399,6 +405,7 @@ Version 0.1.0 · Last updated 2026-12-14
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-15 — Mood board: ideas and photos around the floor plan in the Rooms tab, plus a live read-only share link for IDs (prices hidden by default).
 - 2026-12-14 — Buy list types: pop-up with types side by side, grouped by category; pick the pros and cons that matter and the rest are struck out.
 - 2026-12-14 — Buy list: types sent as JSON text by the connector are stored as a list.
 - 2026-12-14 — Buy list: types of each item with short pros and cons, generated by Gemini or set from Claude.

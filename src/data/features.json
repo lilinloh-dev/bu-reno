@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-14",
+  "lastUpdated": "2026-12-15",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -163,10 +163,26 @@
       "addedOn": "2026-12-04"
     },
     {
+      "id": "page-shared-board",
+      "name": "Mood board share link for IDs",
+      "category": "Frontend — Pages & Navigation",
+      "description": "A read-only page at /board/<link> that interior designers open with no sign-in: the live mood board with photos and floor plan, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices and show dropped ideas; an idea can be kept off it from its edit form.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "src/views/MoodBoard.tsx",
+        "src/App.tsx",
+        "server/lib/board.mts",
+        "server/api.mts"
+      ],
+      "addedOn": "2026-12-15"
+    },
+    {
       "id": "page-rooms",
       "name": "Rooms & ideas tab",
       "category": "Frontend — Pages & Navigation",
-      "description": "The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries).",
+      "description": "The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries). A switch at the top flips between this and the mood board.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -635,6 +651,22 @@
         "src/styles.css"
       ],
       "addedOn": "2026-11-16"
+    },
+    {
+      "id": "rooms-mood-board",
+      "name": "Mood board view",
+      "category": "Frontend — UI & Interactions",
+      "description": "Rooms → Mood board: every idea with its photos as cards around the floor plan, each room beside where it sits in the flat (rooms off the plan next to their neighbour, Whole home above, the rest below). Tap a room on the plan to jump to its ideas; hovering a room's cards highlights it. Filter by status, switch the plan between sizes and HDB's drawing, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/MoodBoard.tsx",
+        "src/board.ts",
+        "src/views/Rooms.tsx",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-15"
     },
     {
       "id": "ui-lightbox",
@@ -1967,6 +1999,21 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "sec-board-share",
+      "name": "Mood board share link limits",
+      "category": "Security & Privacy",
+      "description": "The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size) with prices stripped by default, and serve only photos of ideas on the board. Responses carry noindex. Everything else still needs a signed-in session.",
+      "audience": "developer",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "server/lib/board.mts",
+        "src/board.ts",
+        "server/lib/store.mts"
+      ],
+      "addedOn": "2026-12-15"
+    },
+    {
       "id": "sec-no-personal-data",
       "name": "No personal data in the repo",
       "category": "Security & Privacy",
@@ -2395,6 +2442,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-15",
+      "summary": "Mood board: ideas and photos around the floor plan in the Rooms tab, plus a live read-only share link for IDs (prices hidden by default)."
+    },
     {
       "date": "2026-12-14",
       "summary": "Buy list types: pop-up with types side by side, grouped by category; pick the pros and cons that matter and the rest are struck out."

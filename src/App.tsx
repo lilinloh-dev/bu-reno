@@ -8,6 +8,7 @@ import Spend from "./views/Spend";
 import Inbox, { addLink } from "./views/Inbox";
 import Designers from "./views/Designers";
 import Products from "./views/Products";
+import { PublicBoard } from "./views/MoodBoard";
 
 type Config = { googleClientId: string; devLogin: boolean; configured: boolean };
 declare global {
@@ -116,7 +117,14 @@ function Shell() {
   );
 }
 
+/** The mood board shared with IDs (/board/<token>) needs no sign-in. */
+const boardToken = location.pathname.match(/^\/board\/([A-Za-z0-9_-]+)\/?$/)?.[1];
+
 export default function App() {
+  return boardToken ? <PublicBoard token={boardToken} /> : <Private />;
+}
+
+function Private() {
   const [status, setStatus] = useState<"loading" | "in" | "out" | "error">("loading");
   const [toast, setToast] = useState("");
   const boot = useCallback(() => {

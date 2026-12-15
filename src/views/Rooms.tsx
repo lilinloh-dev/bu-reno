@@ -5,6 +5,7 @@ import { confirmDelete, Empty, Field, Images, Lightbox, Modal, when } from "../u
 import { hasTour, needsMirror, TOUR_SOURCE, tourViews } from "../tour";
 import Tour from "./Tour";
 import FloorPlan from "./FloorPlan";
+import MoodBoard from "./MoodBoard";
 import { area, metres, PLAN_ROOMS } from "../plan";
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
@@ -47,6 +48,7 @@ export function IdeaForm({ idea, onClose }: { idea: Idea; onClose: () => void })
       <Field label="Still to decide"><textarea rows={2} value={d.pending || ""} onChange={(e) => up({ pending: e.target.value })} /></Field>
       <Field label="Photos"><Images ids={d.images} onChange={(images) => up({ images })} /></Field>
       <Field label="Source link"><input type="url" value={d.sourceUrl || ""} onChange={(e) => up({ sourceUrl: e.target.value })} placeholder="TikTok / Instagram / shop link" /></Field>
+      <label className="check"><input type="checkbox" checked={!!d.offBoard} onChange={(e) => up({ offBoard: e.target.checked })} />Keep off the mood board we share with IDs</label>
     </Modal>
   );
 }
@@ -325,6 +327,8 @@ export default function Rooms() {
   const [rendering, setRendering] = useState<"flat" | "tour" | null>(null);
   const [touring, setTouring] = useState<{ room: string; render?: string } | null>(null);
   const [filter, setFilter] = useState<"all" | IdeaStatus>("all");
+  const [view, setView] = useState<"plan" | "board">(() => (localStorage.getItem("reno.roomsView") === "board" ? "board" : "plan"));
+  const pickView = (v: "plan" | "board") => { setView(v); localStorage.setItem("reno.roomsView", v); };
   const detail = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (room) localStorage.setItem("reno.room", room.id); }, [room?.id]);
@@ -358,6 +362,20 @@ export default function Rooms() {
   const ideaTitles = (id: string) => ideas.filter((i) => i.roomId === id && i.status !== "rejected").map((i) => `• ${i.title}`);
   const offPlan = sorted.filter((r) => !PLAN_ROOMS[r.id]);
 
+  const views = (
+    <div className="seg rooms-view" role="tablist" aria-label="View">
+      <button role="tab" aria-selected={view === "plan"} className={view === "plan" ? "on" : ""} onClick={() => pickView("plan")}>Plan & ideas</button>
+      <button role="tab" aria-selected={view === "board"} className={view === "board" ? "on" : ""} onClick={() => pickView("board")}>Mood board</button>
+    </div>
+  );
+  if (view === "board" && ideas.length) return (
+    <section>
+      <div className="bar tight rooms-top"><h1>Rooms & ideas</h1><span className="grow" />{views}</div>
+      <MoodBoard onEdit={setEditing} />
+      {editing && <IdeaForm idea={editing} onClose={() => setEditing(null)} />}
+    </section>
+  );
+
   if (!room) return <section><h1>Rooms & ideas</h1><Empty>No rooms yet.<br /><button className="primary" onClick={addRoom}>Add your first room</button></Empty></section>;
 
   const plan = PLAN_ROOMS[room.id];
@@ -372,7 +390,7 @@ export default function Rooms() {
 
   return (
     <section>
-      <h1>Rooms & ideas</h1>
+      <div className="bar tight rooms-top"><h1>Rooms & ideas</h1><span className="grow" />{views}</div>
       <div className="plan-board" data-tour="plan">
         <FloorPlan
           selected={room.id}

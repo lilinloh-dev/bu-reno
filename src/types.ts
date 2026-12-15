@@ -14,6 +14,8 @@ export type IdeaStatus = "considering" | "decided" | "rejected";
 export type Idea = {
   id: string; roomId: string; title: string; details?: string; motivation?: string; worries?: string; pending?: string;
   status: IdeaStatus; images: string[]; sourceUrl?: string; by?: string; createdAt: number;
+  /** Kept off the mood board shared with interior designers. */
+  offBoard?: boolean;
 };
 export type WorryStatus = "open" | "sorted";
 /** A worry about one part of a room (bed, floor, wardrobe…), with the answer or fixes found, e.g. from a Claude chat. */

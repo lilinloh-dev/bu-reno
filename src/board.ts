@@ -1,0 +1,61 @@
+/**
+ * The mood board: the ideas, room by room, around the floor plan. Signed in, it's a view of the Rooms tab;
+ * shared, it's a read-only page at /board/<token> for the interior designers we talk to, built by the
+ * Worker with `buildBoard` so only what's on the board ever leaves the server.
+ * No DOM or React here: the Worker imports this file too.
+ */
+import type { Home, Idea, Room } from "./types";
+
+export type BoardOptions = { hidePrices: boolean; showDropped: boolean };
+/** The share link's settings, kept by the Worker (meta key "board"). */
+export type BoardShare = BoardOptions & { token: string; createdAt: number; by?: string };
+export type BoardIdea = Pick<Idea, "id" | "roomId" | "title" | "details" | "motivation" | "worries" | "pending" | "status" | "images">;
+export type Board = {
+  home: { name?: string; type?: string; area?: string; style?: string };
+  rooms: Pick<Room, "id" | "name" | "order">[];
+  ideas: BoardIdea[];
+  updatedAt: number;
+};
+
+export const DEFAULT_BOARD: BoardOptions = { hidePrices: true, showDropped: false };
+
+const AMOUNT = String.raw`(?:S\$|SGD\s?|\$)\s?\d[\d,]*(?:\.\d+)?\s*k?`;
+const PRICE = new RegExp(
+  String.raw`\s*\(?\s*(?:about\s+|around\s+|approx\.?\s+)?~?\s*${AMOUNT}(?:\s*(?:[–-]|to)\s*(?:${AMOUNT}|\d[\d,]*(?:\.\d+)?\s*k?))?(?:\s*\b(?:each|for both|in total|total|per \w+)\b)?\s*\)?`,
+  "gi",
+);
+
+/** Takes amounts like "~S$1,500", "(S$640–1,830)" or "S$350 each" out of a note, and lines left empty by that. */
+export function stripPrices(text?: string): string | undefined {
+  if (!text) return text;
+  const out = text.split("\n").map((line) => line
+    .replace(PRICE, "")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/[\s,;:–-]+$/, "")
+    .replace(/^(\s*[-•*])(?=\S)/, "$1 ")
+    .replace(/^(\s*[-•*]\s*)(?:incl\.?|including)\s+/i, "$1Includes ")
+    .trimEnd(),
+  ).filter((line) => !/^\s*[-•*]?\s*$/.test(line));
+  return out.join("\n") || undefined;
+}
+
+/** What goes on the board: ideas with something to show, minus any kept off it, prices and dropped ones as set. */
+export function buildBoard(home: Home, rooms: Room[], ideas: Idea[], opts: BoardOptions): Board {
+  const clean = opts.hidePrices ? stripPrices : (s?: string) => s;
+  const shown = ideas
+    .filter((i) => !i.offBoard && (opts.showDropped || i.status !== "rejected"))
+    .map((i): BoardIdea => ({
+      id: i.id, roomId: i.roomId, title: i.title, status: i.status, images: (i.images || []).slice(0, 12),
+      details: clean(i.details), motivation: clean(i.motivation), worries: clean(i.worries), pending: clean(i.pending),
+    }))
+    .filter((i) => i.images.length || i.details || i.motivation || i.worries || i.pending || !/^untitled/i.test(i.title));
+  const used = new Set(shown.map((i) => i.roomId));
+  const stamp = (x: object) => { const t = x as { updatedAt?: unknown; createdAt?: unknown }; return Number(t.updatedAt || t.createdAt) || 0; };
+  return {
+    home: { name: home.name, type: home.type, area: home.area, style: home.style },
+    rooms: rooms.filter((r) => used.has(r.id)).map((r) => ({ id: r.id, name: r.name, order: r.order })),
+    ideas: shown,
+    updatedAt: Math.max(0, ...ideas.map(stamp), ...rooms.map(stamp)),
+  };
+}
