@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { api, imgUrl, load, remove, reportError, save, uid, useApp } from "../store";
 import type { Idea, IdeaStatus, Render, Room, Worry } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal, when } from "../ui";
 import { hasTour, needsMirror, TOUR_SOURCE, tourViews } from "../tour";
 import Tour from "./Tour";
+import { hasModel } from "../model3d";
+
+const Room3D = lazy(() => import("./Room3D"));
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
 
@@ -323,6 +326,7 @@ export default function Rooms() {
   const [rendering, setRendering] = useState<"flat" | "tour" | null>(null);
   const [touring, setTouring] = useState<{ room: string; render?: string } | null>(null);
   const [filter, setFilter] = useState<"all" | IdeaStatus>("all");
+  const [viewing3d, setViewing3d] = useState(false);
 
   useEffect(() => { if (room) localStorage.setItem("reno.room", room.id); }, [room?.id]);
 
@@ -372,6 +376,7 @@ export default function Rooms() {
         <select className="compact" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter ideas">
           <option value="all">All ideas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
+        {hasModel(room.id) && <button onClick={() => setViewing3d(true)}>🧊 3D view</button>}
         <button onClick={() => setRendering("flat")}>✦ Render room</button>
         <button className="primary" onClick={() => setEditing(blankIdea(room.id))}>+ Idea</button>
       </div>
@@ -392,6 +397,11 @@ export default function Rooms() {
       {editingWorry && <WorryForm worry={editingWorry} onClose={() => setEditingWorry(null)} />}
       {editing && <IdeaForm idea={editing} onClose={() => setEditing(null)} />}
       {rendering && <RenderDialog room={room} tour={rendering === "tour"} onClose={() => setRendering(null)} />}
+      {viewing3d && hasModel(room.id) && (
+        <Suspense fallback={<div className="tour"><div className="tour-wait"><span className="spinner big" /></div></div>}>
+          <Room3D roomId={room.id} roomName={room.name} onClose={() => setViewing3d(false)} />
+        </Suspense>
+      )}
       {touring && <Tour startRoom={touring.room} startRender={touring.render} onClose={() => setTouring(null)} />}
     </section>
   );

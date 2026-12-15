@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-12
+Version 0.1.0 · Last updated 2026-12-16
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -15,11 +15,12 @@ Version 0.1.0 · Last updated 2026-12-12
 - Auth: Google Identity Services + signed cookies; own OAuth server for the connector
 - AI: Google Gemini (Interactions API)
 - Styling: Plain CSS with custom properties (src/styles.css)
+- 3D: three.js (loaded only when the 3D view opens)
 
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 13 | 13 | 0 |
+| Frontend — Pages & Navigation | 14 | 13 | 1 |
 | Frontend — UI & Interactions | 39 | 39 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -36,11 +37,13 @@ Version 0.1.0 · Last updated 2026-12-12
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **155** | **154** | **1** |
+| **Total** | **156** | **154** | **2** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
   Files: `src/views/Tour.tsx`, `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
+- **3D room view** (`partial`, user) — Full-screen 3D model of a room built from the dimensioned floor plan: doll's-house 3D, from-above and stand-in-it views, doors and windows, overall sizes, rough furniture from the room's ideas. Master bedroom only so far.
+  Files: `src/views/Room3D.tsx`, `src/model3d.ts`, `src/plan.ts` · Added 2026-12-16
 - **App shell with tab navigation** (`live`, user) — Seven tabs (Home, Rooms, To-do, IDs, Buy list, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
 - **Buy list tab** (`live`, user) — Furniture and appliances being bought: summary tiles, status chips with counts, a filter panel, cards or sortable table view.
@@ -383,6 +386,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-16 — Rooms: 3D view of the master bedroom from the floor plan (first room; the rest of the flat to follow).
 - 2026-12-12 — To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start.
 - 2026-12-12 — Buy list: filter by necessity, cost, brand, supplier and more; sortable table columns.
 - 2026-12-12 — Added the Feature Log (Settings), FEATURES.md and its generator.

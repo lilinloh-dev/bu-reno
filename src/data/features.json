@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-12",
+  "lastUpdated": "2026-12-16",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -13,7 +13,8 @@
     "Hosting": "Cloudflare Workers (static assets + Worker)",
     "Auth": "Google Identity Services + signed cookies; own OAuth server for the connector",
     "AI": "Google Gemini (Interactions API)",
-    "Styling": "Plain CSS with custom properties (src/styles.css)"
+    "Styling": "Plain CSS with custom properties (src/styles.css)",
+    "3D": "three.js (loaded only when the 3D view opens)"
   },
   "categories": [
     "Frontend — Pages & Navigation",
@@ -49,6 +50,21 @@
         "src/pano.ts"
       ],
       "addedOn": "2026-12-10"
+    },
+    {
+      "id": "page-room-3d",
+      "name": "3D room view",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Full-screen 3D model of a room built from the dimensioned floor plan: doll's-house 3D, from-above and stand-in-it views, doors and windows, overall sizes, rough furniture from the room's ideas. Master bedroom only so far.",
+      "audience": "user",
+      "status": "partial",
+      "layer": "frontend",
+      "files": [
+        "src/views/Room3D.tsx",
+        "src/model3d.ts",
+        "src/plan.ts"
+      ],
+      "addedOn": "2026-12-16"
     },
     {
       "id": "nav-shell",
@@ -2261,6 +2277,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-16",
+      "summary": "Rooms: 3D view of the master bedroom from the floor plan (first room; the rest of the flat to follow)."
+    },
     {
       "date": "2026-12-12",
       "summary": "To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start."
