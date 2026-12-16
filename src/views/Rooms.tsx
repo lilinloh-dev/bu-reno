@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, imgUrl, load, remove, reportError, save, uid, useApp } from "../store";
 import type { Idea, IdeaStatus, Render, Room, Worry } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal, when } from "../ui";
 import { hasTour, needsMirror, TOUR_SOURCE, tourViews } from "../tour";
 import Tour from "./Tour";
+import FloorPlan from "./FloorPlan";
+import MoodBoard from "./MoodBoard";
+import { area, metres, PLAN_ROOMS } from "../plan";
+import { hasModel } from "../model3d";
+
+const Room3D = lazy(() => import("./Room3D"));
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
 
@@ -45,6 +51,7 @@ export function IdeaForm({ idea, onClose }: { idea: Idea; onClose: () => void })
       <Field label="Still to decide"><textarea rows={2} value={d.pending || ""} onChange={(e) => up({ pending: e.target.value })} /></Field>
       <Field label="Photos"><Images ids={d.images} onChange={(images) => up({ images })} /></Field>
       <Field label="Source link"><input type="url" value={d.sourceUrl || ""} onChange={(e) => up({ sourceUrl: e.target.value })} placeholder="TikTok / Instagram / shop link" /></Field>
+      <label className="check"><input type="checkbox" checked={!!d.offBoard} onChange={(e) => up({ offBoard: e.target.checked })} />Keep off the mood board we share with IDs</label>
     </Modal>
   );
 }
@@ -149,7 +156,7 @@ function WorriesSection({ room, onEdit }: { room: Room; onEdit: (w: Worry) => vo
   const parts = [...byPart.keys()].sort((a, b) => (a === "Whole room" ? -1 : b === "Whole room" ? 1 : a.localeCompare(b)));
   return (
     <>
-      <div className="bar tour-head">
+      <div className="bar tour-head" data-tour="worries">
         <h2 className="section">Worries</h2>
         <span className="grow" />
         {sortedCount > 0 && <button className="link" onClick={() => setShowSorted(!showSorted)}>{showSorted ? "Hide" : "Show"} {sortedCount} sorted</button>}
@@ -296,7 +303,7 @@ function TourSection({ roomId, onWalk, onRender }: { roomId: string; onWalk: () 
   if (!views.length) return null;
   return (
     <>
-      <div className="bar tour-head">
+      <div className="bar tour-head" data-tour="tour360">
         <h2 className="section">Virtual tour</h2>
         <span className="grow" />
         <button onClick={onRender}>✦ Render 360°</button>
@@ -326,6 +333,10 @@ export default function Rooms() {
   const [rendering, setRendering] = useState<"flat" | "tour" | null>(null);
   const [touring, setTouring] = useState<{ room: string; render?: string } | null>(null);
   const [filter, setFilter] = useState<"all" | IdeaStatus>("all");
+  const [view, setView] = useState<"plan" | "board">(() => (localStorage.getItem("reno.roomsView") === "board" ? "board" : "plan"));
+  const pickView = (v: "plan" | "board") => { setView(v); localStorage.setItem("reno.roomsView", v); };
+  const detail = useRef<HTMLDivElement>(null);
+  const [viewing3d, setViewing3d] = useState<string | null>(null);
 
   useEffect(() => { if (room) localStorage.setItem("reno.room", room.id); }, [room?.id]);
 
@@ -345,8 +356,36 @@ export default function Rooms() {
     setRoomId(r.id);
   };
 
+  /** Tap a room on the plan: open its ideas (adding the room if it isn't in the list yet). */
+  const pickOnPlan = (id: string) => {
+    if (!rooms.some((r) => r.id === id)) save("rooms", { id, name: PLAN_ROOMS[id].label, order: Math.max(0, ...rooms.map((x) => x.order)) + 1 });
+    setRoomId(id);
+    requestAnimationFrame(() => {
+      const top = detail.current?.getBoundingClientRect().top ?? 0;
+      if (top > window.innerHeight * 0.6) detail.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+  const nameOf = (id: string) => rooms.find((r) => r.id === id)?.name;
+  const ideaTitles = (id: string) => ideas.filter((i) => i.roomId === id && i.status !== "rejected").map((i) => `• ${i.title}`);
+  const offPlan = sorted.filter((r) => !PLAN_ROOMS[r.id]);
+
+  const views = (
+    <div className="seg rooms-view" role="tablist" aria-label="View">
+      <button role="tab" aria-selected={view === "plan"} className={view === "plan" ? "on" : ""} onClick={() => pickView("plan")}>Plan & ideas</button>
+      <button role="tab" aria-selected={view === "board"} className={view === "board" ? "on" : ""} onClick={() => pickView("board")}>Mood board</button>
+    </div>
+  );
+  if (view === "board" && ideas.length) return (
+    <section>
+      <div className="bar tight rooms-top"><h1>Rooms & ideas</h1><span className="grow" />{views}</div>
+      <MoodBoard onEdit={setEditing} />
+      {editing && <IdeaForm idea={editing} onClose={() => setEditing(null)} />}
+    </section>
+  );
+
   if (!room) return <section><h1>Rooms & ideas</h1><Empty>No rooms yet.<br /><button className="primary" onClick={addRoom}>Add your first room</button></Empty></section>;
 
+  const plan = PLAN_ROOMS[room.id];
   const roomIdeas = ideas.filter((i) => i.roomId === room.id && (filter === "all" || i.status === filter)).sort((a, b) => a.createdAt - b.createdAt);
   const roomRenders = renders.filter((r) => r.roomId === room.id).sort((a, b) => b.createdAt - a.createdAt);
   const renameRoom = () => { const name = window.prompt("Rename room", room.name)?.trim(); if (name) save("rooms", { ...room, name }); };
@@ -358,29 +397,44 @@ export default function Rooms() {
 
   return (
     <section>
-      <h1>Rooms & ideas</h1>
-      <div className="chips" role="tablist">
-        {sorted.map((r) => {
+      <div className="bar tight rooms-top"><h1>Rooms & ideas</h1><span className="grow" />{views}</div>
+      <div className="plan-board" data-tour="plan">
+        <FloorPlan
+          selected={room.id}
+          onPick={pickOnPlan}
+          photo
+          name={nameOf}
+          badge={(id) => ideas.filter((i) => i.roomId === id && i.status !== "rejected").length}
+          tip={(id) => { const t = ideaTitles(id); return `${nameOf(id) || PLAN_ROOMS[id].label}\n${t.length ? t.join("\n") : "No ideas yet"}`; }}
+        />
+        <p className="muted plan-board-hint">Tap a room to see its ideas. The number is how many ideas it has. <button className="link" onClick={() => setViewing3d("flat")}>🧊 Whole flat in 3D</button></p>
+      </div>
+      <div className="chips" role="tablist" aria-label="Other rooms">
+        {offPlan.length > 0 && <span className="muted chips-label">Not on the plan:</span>}
+        {offPlan.map((r) => {
           const n = ideas.filter((i) => i.roomId === r.id).length;
           return <button key={r.id} role="tab" aria-selected={r.id === room.id} className={`chip${r.id === room.id ? " on" : ""}`} onClick={() => setRoomId(r.id)}>{r.name}{n > 0 && <span>{n}</span>}</button>;
         })}
         <button className="chip dashed" onClick={addRoom}>+ Room</button>
       </div>
 
+      <div ref={detail} className="room-detail" />
       <div className="bar">
         <h2>{room.name}</h2>
+        {plan && <span className="muted room-size">{plan.approx ? "≈ " : ""}{metres(plan.w, plan.d)} · about {area(plan.poly)} m²</span>}
         <button className="link" onClick={renameRoom}>Rename</button>
         <button className="link danger" onClick={deleteRoom}>Delete</button>
         <span className="grow" />
         <select className="compact" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter ideas">
           <option value="all">All ideas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <button onClick={() => setRendering("flat")}>✦ Render room</button>
+        {hasModel(room.id) && <button onClick={() => setViewing3d(room.id)}>🧊 3D view</button>}
+        <button data-tour="render" onClick={() => setRendering("flat")}>✦ Render room</button>
         <button className="primary" onClick={() => setEditing(blankIdea(room.id))}>+ Idea</button>
       </div>
 
       {roomIdeas.length === 0 ? <Empty>No ideas here yet.</Empty> : (
-        <div className="grid">{roomIdeas.map((i) => <IdeaCard key={i.id} idea={i} onEdit={() => setEditing(i)} />)}</div>
+        <div className="grid" data-tour="ideas">{roomIdeas.map((i) => <IdeaCard key={i.id} idea={i} onEdit={() => setEditing(i)} />)}</div>
       )}
 
       <WorriesSection room={room} onEdit={setEditingWorry} />
@@ -395,6 +449,11 @@ export default function Rooms() {
       {editingWorry && <WorryForm worry={editingWorry} onClose={() => setEditingWorry(null)} />}
       {editing && <IdeaForm idea={editing} onClose={() => setEditing(null)} />}
       {rendering && <RenderDialog room={room} tour={rendering === "tour"} onClose={() => setRendering(null)} />}
+      {viewing3d && (
+        <Suspense fallback={<div className="tour"><div className="tour-wait"><span className="spinner big" /></div></div>}>
+          <Room3D roomId={viewing3d} onClose={() => setViewing3d(null)} />
+        </Suspense>
+      )}
       {touring && <Tour startRoom={touring.room} startRender={touring.render} onClose={() => setTouring(null)} />}
     </section>
   );

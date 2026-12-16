@@ -15,45 +15,54 @@ Version 0.1.0 · Last updated 2026-12-16
 - Auth: Google Identity Services + signed cookies; own OAuth server for the connector
 - AI: Google Gemini (Interactions API)
 - Styling: Plain CSS with custom properties (src/styles.css)
+- 3D: three.js (loaded only when the 3D view opens)
 
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 13 | 13 | 0 |
-| Frontend — UI & Interactions | 39 | 39 | 0 |
+| Frontend — Pages & Navigation | 17 | 17 | 0 |
+| Frontend — UI & Interactions | 46 | 46 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
-| Backend — MCP / Agent Tools | 18 | 18 | 0 |
+| Backend — MCP / Agent Tools | 19 | 19 | 0 |
 | Data & Database | 8 | 8 | 0 |
 | Integrations & Third-party Services | 8 | 8 | 0 |
 | AI / ML | 4 | 4 | 0 |
 | Notifications & Messaging | 4 | 4 | 0 |
-| Security & Privacy | 9 | 9 | 0 |
+| Security & Privacy | 10 | 10 | 0 |
 | Performance & Offline | 5 | 5 | 0 |
 | Accessibility & Localisation | 5 | 5 | 0 |
 | Analytics & Logging | 2 | 2 | 0 |
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **155** | **154** | **1** |
+| **Total** | **168** | **167** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
   Files: `src/views/Tour.tsx`, `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
+- **3D view of the flat** (`live`, user) — Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, rough furniture from a room's ideas. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size, read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you.
+  Files: `src/views/Room3D.tsx`, `src/model3d.ts`, `src/furniture3d.ts`, `src/views/Rooms.tsx` · Added 2026-12-15
 - **App shell with tab navigation** (`live`, user) — Seven tabs (Home, Rooms, To-do, IDs, Buy list, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
 - **Buy list tab** (`live`, user) — Furniture and appliances being bought: summary tiles, status chips with counts, a filter panel, cards or sortable table view.
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #buy…) via history.replaceState, so reloads and bookmarks land on the same tab.
   Files: `src/App.tsx` · Added 2026-11-16
+- **Each ID's own timeline (Gantt)** (`live`, user) — Every ID card has a Timeline button that opens that ID's proposed schedule for our reno as its own Gantt chart, kept apart from our to-do timeline: phases (design & quote, contract, keys & defects, permits, works, handover), drag to move or resize steps, zoom, shift all steps, add/edit/delete steps, or start from typical steps built from today and our key collection date. Cards and the table show each plan's date span. IDs also get a 'Meeting photos & sketches' field (e.g. the floor plan they marked up).
+  Files: `src/views/IdTimeline.tsx`, `src/views/Gantt.tsx`, `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-12
 - **Home tab** (`live`, user) — Home details hero (name, type, address with Google Maps link, area), summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.
   Files: `src/views/Home.tsx` · Added 2026-11-16
+- **ID confidence, offers and meeting notes** (`live`, user) — Each ID gets a 'how sure are we' rating out of 10 (shown as a badge, a Front-runner tile and a column in the cards, table and quote comparison), an offer/promo with a commit-by date and days left, and meeting notes in the contact log that keep their headings and bullet points, folding long notes behind 'Show all'.
+  Files: `src/views/Designers.tsx`, `src/types.ts`, `server/lib/tools.mts`, `src/styles.css` · Added 2026-12-12
 - **Inbox tab** (`live`, user) — Saved social posts and photos, newest first, with paste-a-link box, archive toggle and per-post actions.
   Files: `src/views/Inbox.tsx` · Added 2026-11-16
-- **Interior designers (IDs) tab** (`live`, user) — Log of every interior designer contacted: summary tiles, status filter, cards or table view and a quote comparison table.
+- **Interior designers (IDs) tab** (`live`, user) — Log of every interior designer contacted: summary tiles (incl. front-runner), status filter, cards or table view and a quote comparison table.
   Files: `src/views/Designers.tsx` · Added 2026-12-04
-- **Rooms & ideas tab** (`live`, user) — Room chips (with idea counts), the room's ideas, worries, HDB virtual tour and renders. Add, rename and delete rooms (deletion blocked while it has ideas or worries).
+- **Mood board share link for IDs** (`live`, user) — A read-only page at /board/<link> that interior designers open with no sign-in: the live mood board with photos and floor plan, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices and show dropped ideas; an idea can be kept off it from its edit form.
+  Files: `src/views/MoodBoard.tsx`, `src/App.tsx`, `server/lib/board.mts`, `server/api.mts` · Added 2026-12-15
+- **Rooms & ideas tab** (`live`, user) — The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries). A switch at the top flips between this and the mood board.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Settings section** (`live`, user) — Settings on the Home tab: account, render status, sign out, backup, and the Feature Log. Reachable from the user's name in the sidebar.
   Files: `src/views/Home.tsx`, `src/App.tsx` · Added 2026-11-16
@@ -61,7 +70,7 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `src/App.tsx` · Added 2026-11-16
 - **Spending tab** (`live`, user) — Budget, committed and paid tiles, category breakdown bars (click to filter) and the list of spending records.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
-- **To-do tab** (`live`, user) — Checklist grouped into sections with a progress bar, hide-done toggle, inline add per section and new sections, and a List / Timeline switch (remembered on the device).
+- **To-do tab** (`live`, user) — Checklist grouped into sections (the section with the soonest open to-do first) with a progress bar, hide-done toggle, inline add per section and new sections, and a List / Timeline switch (remembered on the device).
   Files: `src/views/Todos.tsx` · Added 2026-11-16
 - **Unsorted inbox badge** (`live`, user) — The Inbox tab shows how many saved posts haven't been turned into an idea or archived.
   Files: `src/App.tsx`, `src/store.ts` · Added 2026-11-16
@@ -75,6 +84,8 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Budget and category breakdown** (`live`, user) — Set a total budget; tiles for committed, paid, still owed and left/over budget; per-category paid vs owed bars that filter the list.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
+- **Buy list by room on the floor plan** (`live`, user) — Buy list → Rooms (the default view): the floor plan with a tile per room (photo, item count, cost), the same layout as the mood board. Tap a room on the plan or a tile to show just its items, step through rooms with Previous / Next; items with no room are under Whole home. The status chips and filters still apply. Cards and Table stay as before.
+  Files: `src/views/Products.tsx`, `src/views/RoomExplorer.tsx`, `src/views/FloorPlan.tsx` · Added 2026-12-15
 - **Buy list filters** (`live`, user) — Filter panel for cards and table: text search (name, brand, model, supplier, specs, size, colour, warranty, notes, dislikes), necessity, type, room, total cost range (a price range matches if it overlaps), price set/estimate/none, brand, supplier, added to Spending, delivery date set. Shows how many match, with Clear filters.
   Files: `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-12
 - **Buy list items** (`live`, user) — Photos, type, room, brand, model, specs (one per line), size, colour, supplier and link, price range seen, actual price and quantity, delivery date, warranty, dislikes and notes; status considering → decided → ordered → delivered / dropped; need or nice-to-have.
@@ -83,6 +94,8 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Buy list totals** (`live`, user) — Tiles for decided total (and unpriced count), bought total, considering estimate range and necessities still undecided.
   Files: `src/views/Products.tsx` · Added 2026-12-11
+- **Buy list types, pros & cons** (`live`, user) — Each buy-list card opens a pop-up of the item's types side by side, pros and cons grouped by category (cost, space, performance, upkeep, install, look). Tap the ones that matter: the rest are struck out, each type shows how many matter and the best match is flagged. Gemini generates or refreshes the types (POST /api/products/:id/types); the connector's save_product can set them too.
+  Files: `src/views/Products.tsx`, `server/api.mts`, `server/lib/tools.mts`, `src/types.ts`, `src/styles.css` · Added 2026-12-14
 - **Compare design with handed-over room** (`live`, user) — Lays the 360° design over the original, turning together: Fade (opacity slider) or Split (draggable, keyboard-movable divider).
   Files: `src/views/Tour.tsx` · Added 2026-12-10
 - **Compare designer quotes** (`live`, user) — Side-by-side table of quoted designers, cheapest first: quote, timeline, payment terms, warranty and rating.
@@ -99,22 +112,30 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `src/views/Designers.tsx` · Added 2026-12-08
 - **Feature Log** (`live`, user) — This list: every feature of the app grouped by category, with search, status and layer filters, technical details and a changelog. Mirrored in FEATURES.md.
   Files: `src/views/FeatureLog.tsx`, `src/data/features.json`, `src/features.ts` · Added 2026-12-12
+- **Floor plan room picker** (`live`, user) — Rooms tab opens on HDB's own floor plan drawing with each room as a see-through box on top (placed from the plan's dimension ticks). Badges show each room's idea count; hover lists the ideas; tap a room to open its ideas (adds the room if it's missing).
+  Files: `public/plan`, `src/plan.ts`, `src/views/FloorPlan.tsx`, `src/views/Rooms.tsx` · Added 2026-12-13
 - **Floor plan with dimensions** (`live`, user) — SVG floor plan in the tour with each room's width × depth and area; the current room is highlighted and tapping a room walks there. _Sizes marked ≈ are scaled off HDB's drawing rather than labelled._
-  Files: `src/views/Tour.tsx`, `src/plan.ts` · Added 2026-12-10
+  Files: `src/plan.ts`, `src/views/FloorPlan.tsx`, `src/views/Tour.tsx` · Added 2026-12-10
 - **HDB show-flat views per room** (`live`, user) — Four flat views (front, right, back, left) of the room as handed over, from HDB's virtual tour, opening in the lightbox.
   Files: `src/views/Rooms.tsx`, `src/tour.ts`, `public/tour` · Services: HDB virtual tour (static copies) · Added 2026-12-09
 - **Home details editor** (`live`, user) — Edit name, flat type, address, floor area, overall style (used in every render), key facts (label/value pairs), links and notes.
   Files: `src/views/Home.tsx` · Added 2026-11-16
 - **Home summary tiles** (`live`, user) — Committed spend vs budget, open to-dos, ideas decided and unsorted inbox, each linking to its tab.
   Files: `src/views/Home.tsx` · Added 2026-11-16
+- **ID checklist, next appointment and table columns** (`live`, user) — Each ID shows a checklist of what's on file (Wispr summary, Wispr transcript, floor plan), worked out from what's saved, on its card, in its form and as a table column. IDs get a 'Floor plan discussed' photo field and a next appointment (date, optional time, what for). The table has a Columns picker, remembered on the device, to show any of ~23 fields (status, phone, met on, next appt, quote, payment, rating, score, how sure, offer, pros, cons, checklist, Wispr, last contact, follow-up…). The connector's save_designer takes nextAppt and floorPlanPost, find shows each ID's checklist, and get_overview lists upcoming appointments.
+  Files: `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css`, `src/views/Home.tsx`, `server/lib/tools.mts` · Added 2026-12-13
 - **Import starter appliance list** (`live`, user) — One click adds the couple's starter appliance list (skipping names already present).
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Inbox notes, screenshots and archive** (`live`, user) — Note what you like, add screenshots of key moments, archive or delete posts; archived posts hidden by default.
   Files: `src/views/Inbox.tsx` · Added 2026-11-16
 - **Interior designer records** (`live`, user) — Firm, designer, contacts, source, channel, status, meeting, site visit, quote with quotation photos, scope, timeline, payment terms, warranty, CaseTrust / HDB licence, experience, rating, pros/cons, next step and follow-up date.
   Files: `src/views/Designers.tsx`, `src/types.ts` · Added 2026-12-04
+- **Live demo (guided tour)** (`live`, user) — Settings → Live demo plays a 25-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.
+  Files: `src/views/LiveDemo.tsx`, `src/views/Home.tsx`, `src/App.tsx`, `src/styles.css` · Added 2026-12-12
 - **Modal dialogs** (`live`, user) — Shared modal with Escape to close, click-outside to close, body scroll lock, and a bottom sheet layout on narrow screens.
   Files: `src/ui.tsx`, `src/styles.css` · Added 2026-11-16
+- **Mood board view** (`live`, user) — Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing.
+  Files: `src/board.ts`, `src/styles.css`, `src/views/MoodBoard.tsx`, `src/views/RoomExplorer.tsx`, `src/views/Rooms.tsx` · Added 2026-12-15
 - **Photo lightbox** (`live`, user) — Full-screen photo viewer: click or arrow keys to step through, Escape to close, with an n / total counter.
   Files: `src/ui.tsx` · Added 2026-11-16
 - **Photo thumbnails with add/remove** (`live`, user) — Reusable thumbnail strip that opens the lightbox and, when editable, uploads several photos at once and removes them.
@@ -135,14 +156,16 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `src/views/Inbox.tsx`, `server/lib/inbox.mts` · Added 2026-11-16
 - **Spending records** (`live`, user) — Item, total cost, paid so far (with Mark fully paid), category, room, vendor, date, paid by and notes; status Not paid / Part paid / Paid.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
-- **To-do timeline** (`live`, user) — Gantt-style view of dated to-dos: one bar per to-do from start to due (a diamond for single-day ones), grouped by section in date order, month gridlines, a line for today, overdue bars in red, done ones faded; tap a bar to edit. Counts open to-dos with no date.
-  Files: `src/views/Todos.tsx`, `src/styles.css` · Added 2026-12-12
+- **To-do Gantt chart** (`live`, user) — Interactive Gantt chart of dated to-dos (Timeline view): task names on the left, a coloured bar per to-do from start to due (a diamond for single-day ones) grouped into collapsible sections with summary bars, month and week headers, a line for today and a Today button, and Weeks / Months / Overview zoom (remembered on the device). Drag a bar to move it or its ends to change start or due (saved on release, with a live date tip); arrow keys nudge a focused bar by a day. Tap a bar for a details card with tick-off, ±1 week and Edit. Shift dates moves every open to-do from a date onwards by days or weeks, e.g. when key collection moves.
+  Files: `src/views/Gantt.tsx`, `src/views/Todos.tsx`, `src/styles.css` · Added 2026-12-12
 - **To-dos with details, dates and owners** (`live`, user) — Short titles with a + that opens the details (steps as a bulleted list), who and when; edit title, section, start and due dates, who and details; overdue dates are highlighted.
   Files: `src/views/Todos.tsx` · Added 2026-11-16
 - **Tour mirrored to our unit** (`live`, internal) — Tour photos are mirrored to match the unit's floor plan; 360° renders made before the flip are mirrored when shown.
   Files: `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
 - **Turn an inbox post into an idea** (`live`, user) — Prefills the idea form from the AI suggestion (or caption and note) with the post's photos and link; the post then counts as converted.
   Files: `src/views/Inbox.tsx`, `src/views/Rooms.tsx` · Added 2026-11-16
+- **Wispr Flow notes per ID** (`live`, user) — Each ID has a 'Wispr notes' section for meetings and calls recorded with Wispr Flow: date, title, the shared-note link, the summary (headings and bullets kept) and the full transcript (folded, with a word count). Notes can be edited or removed; cards show how many there are with a link to the latest. The connector's save_designer takes a wisprNote (saved in full, not shortened), and find returns transcript word counts unless asked for full transcripts.
+  Files: `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-13
 - **Worries per part of a room** (`live`, user) — Worries grouped by part of the room (Bed, Floor…), each with the answer and fixes, open/sorted status, optional linked idea and source link; part names suggested from common parts and the room's own.
   Files: `src/views/Rooms.tsx` · Added 2026-12-10
 
@@ -209,7 +232,7 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `server/index.ts`, `server/lib/render.mts`, `wrangler.jsonc` · Services: Cloudflare Workflows · Added 2026-12-04
 
 ## Backend — MCP / Agent Tools
-- **Claude connector (MCP server)** (`live`, user) — Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude. Bearer token required.
+- **Claude connector (MCP server)** (`live`, user) — Remote MCP server at /mcp over streamable HTTP (stateless, JSON responses, batching), protocol versions 2024-11-05 to 2025-11-25, with server instructions for Claude (including a short, bulleted writing style for saved text). Bearer token required.
   Files: `server/mcp.mts` · Added 2026-12-04
 - **Connector entries show who added them** (`live`, user) — Each person connects with their own Google account; items created through Claude record their name.
   Files: `server/mcp.mts`, `server/lib/tools.mts` · Added 2026-12-04
@@ -229,7 +252,7 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `server/lib/tools.mts` · Added 2026-12-10
 - **Tool: save_contact** (`live`, user) — Add or update a contact. Inputs: id?, name, role, phone, email, link, notes.
   Files: `server/lib/tools.mts` · Added 2026-12-04
-- **Tool: save_designer** (`live`, user) — Log or update an interior designer, including scorecard scores and a dated contact-log entry (log: date, kind, note).
+- **Tool: save_designer** (`live`, user) — Log or update an interior designer, including scorecard scores, how sure we are we'd go with them (confidence 0–10), their current offer and its commit-by date, and a dated contact-log entry (log: date, kind, note; notes can use ### headings and - bullets). Also takes plan (the ID's proposed timeline as steps with phase, start and end; replaces the whole timeline) and inboxPost (attach photos shared to the inbox as meeting photos & sketches).
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: save_expense** (`live`, user) — Record or update spending in S$. Inputs: id?, item, amount, paid, category, room, vendor, date, paidBy, notes.
   Files: `server/lib/tools.mts` · Added 2026-12-04
@@ -243,8 +266,10 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: save_worry** (`live`, user) — Add or update a worry about part of a room. Inputs: id?, room, part, worry, answer, status, idea, sourceUrl.
   Files: `server/lib/tools.mts` · Added 2026-12-10
-- **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links.
-  Files: `server/lib/tools.mts` · Added 2026-12-04
+- **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used).
+  Files: `server/lib/tools.mts`, `src/board.ts` · Added 2026-12-04
+- **Upload links for pictures from Claude** (`live`, user) — Pictures pasted into a Claude chat can't reach the connector, so its upload_link tool returns a signed link, valid for an hour, that adds pictures straight to one place: an ID's floor plan (ticking its checklist), meeting photos or quotation, an idea's or buy-list item's photos, or the inbox. Opening the link shows a small page to choose, drag or paste pictures; large screenshots and HEIC photos are converted to JPEG in the browser. Claude can also POST a picture file it can read to the same link.
+  Files: `server/lib/upload.mts`, `server/api.mts`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-13
 
 ## Data & Database
 - **Bundled tour photos** (`live`, internal) — HDB show-flat photos for 10 rooms (6 cube faces, 4 views and thumbnails each) shipped as static files.
@@ -311,6 +336,8 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `server/mcp.mts` · Added 2026-12-04
 - **Input validation** (`live`, internal) — Ids match ^[A-Za-z0-9_-]{1,64}$, collections are allow-listed, upload types and sizes are checked, and text fields are length-capped.
   Files: `server/lib/store.mts`, `server/api.mts`, `server/lib/inbox.mts` · Added 2026-11-16
+- **Mood board share link limits** (`live`, developer) — The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size) with prices stripped by default, and serve only photos of ideas on the board. Responses carry noindex. Everything else still needs a signed-in session.
+  Files: `server/lib/board.mts`, `src/board.ts`, `server/lib/store.mts` · Added 2026-12-15
 - **No personal data in the repo** (`live`, developer) — .gitignore excludes .dev.vars, .env, backups and import files; all data lives in the Cloudflare account.
   Files: `.gitignore` · Added 2026-11-16
 - **Not indexed by search engines** (`live`, internal) — robots noindex, nofollow meta tag on the app.
@@ -363,8 +390,8 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `server/lib/settings.mts`, `wrangler.jsonc` · Env: `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, `SESSION_SECRET`, `GEMINI_API_KEY`, `INGEST_TOKEN`, `GEMINI_IMAGE_MODEL`, `GEMINI_TEXT_MODEL`, `DEV`, `DEV_LOGIN_EMAIL` · Added 2026-12-04
 
 ## Developer Tooling & Testing
-- **CLAUDE.md maintenance rule** (`live`, developer) — Tells future Claude sessions to update the Feature Log whenever a feature changes.
-  Files: `CLAUDE.md` · Added 2026-12-12
+- **CLAUDE.md maintenance rule** (`live`, developer) — Tells future Claude sessions to update the Feature Log whenever a feature changes. AGENTS.md points other coding agents (such as OpenAI Codex) to CLAUDE.md.
+  Files: `AGENTS.md`, `CLAUDE.md` · Added 2026-12-12
 - **Feature Log generator** (`live`, developer) — npm run features:md checks src/data/features.json (unique ids, known categories, real file paths, no secret-looking values), sorts it and writes FEATURES.md.
   Files: `scripts/features-md.mjs`, `package.json` · Added 2026-12-12
 - **Floor calibration grid** (`live`, developer) — Setting localStorage reno.floorDebug to an angle draws a calibration grid on the tour floor, used to fit room sizes.
@@ -384,6 +411,29 @@ Version 0.1.0 · Last updated 2026-12-16
 
 ## Changelog
 - 2026-12-16 — Ideas: a Remove button on each idea card.
+- 2026-12-16 — AGENTS.md points other coding agents (such as OpenAI Codex) to CLAUDE.md, so they follow the same rules.
+- 2026-12-16 — 3D view: Arrange to move and turn furniture, and place confirmed Buy list items at their real size (layout saved for both).
+- 2026-12-16 — 3D view: the whole flat and every room, measured from the SketchUp model; Whole flat in 3D on the Rooms tab.
+- 2026-12-16 — 3D view: master bedroom walls, window and doors measured from a SketchUp model (clear 2.90 × 4.79 m, real wall thicknesses).
+- 2026-12-15 — Rooms: 3D view of the master bedroom from the floor plan (first room; the rest of the flat to follow).
+- 2026-12-15 — Buy list: Rooms view with the floor plan and one room's items at a time (shared with the mood board). Plan count bubbles now always show, including Living / Dining's.
+- 2026-12-15 — Mood board plan: room names only (no sizes or dotted background), short names where a room is narrow.
+- 2026-12-15 — Mood board: one room at a time under the plan instead of every idea at once, plus the style and a colour palette (editable, and settable from Claude with update_home).
+- 2026-12-15 — Mood board: ideas and photos around the floor plan in the Rooms tab, plus a live read-only share link for IDs (prices hidden by default).
+- 2026-12-14 — Buy list types: pop-up with types side by side, grouped by category; pick the pros and cons that matter and the rest are struck out.
+- 2026-12-14 — Buy list: types sent as JSON text by the connector are stored as a list.
+- 2026-12-14 — Buy list: types of each item with short pros and cons, generated by Gemini or set from Claude.
+- 2026-12-13 — Rooms: the plan is now HDB's floor plan drawing, with tappable room boxes laid over it.
+- 2026-12-13 — Rooms: the floor plan sits at the centre; tap a room to see its ideas.
+- 2026-12-13 — Connector: upload_link gives a one-hour link to add pictures (e.g. an ID's floor plan) from a Claude chat.
+- 2026-12-13 — IDs: checklist (Wispr summary, transcript, floor plan), floor plan and next appointment fields, and a column picker for the table.
+- 2026-12-13 — IDs: Wispr Flow notes per ID — link, summary and full transcript, also savable from the connector.
+- 2026-12-13 — Connector asks Claude to write ideas and notes as short bullets (max 3), no background or caveats.
+- 2026-12-12 — IDs: each ID has its own timeline as a Gantt chart, plus meeting photos & sketches.
+- 2026-12-12 — IDs: how sure we are (/10), offers with commit-by dates, and formatted meeting notes.
+- 2026-12-12 — To-do sections are listed soonest first.
+- 2026-12-12 — Live demo in Settings: a guided tour of every feature, like the Portfolio demos.
+- 2026-12-12 — To-do timeline is now an interactive Gantt chart: drag to reschedule, zoom, collapsible sections, details card and Shift dates.
 - 2026-12-12 — To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start.
 - 2026-12-12 — Buy list: filter by necessity, cost, brand, supplier and more; sortable table columns.
 - 2026-12-12 — Added the Feature Log (Settings), FEATURES.md and its generator.

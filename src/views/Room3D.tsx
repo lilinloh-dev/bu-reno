@@ -1,0 +1,805 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { m } from "../plan";
+import { FLAT, NOTES, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
+import { save, saveHome, useApp } from "../store";
+import { clampPlace, footprint, furnitureOf, gaps, type Dims, type Piece } from "../furniture3d";
+import type { Place3D, Product } from "../types";
+
+/**
+ * The flat in 3D, from src/model3d.ts: one room at a time, or the whole flat.
+ * The scene is in metres: plan x → x, plan y → z, height → y. The walls are the flat's outline minus each
+ * room's clear floor, cut into blocks on a grid of every measured line, with the doors and windows cut out.
+ * In a room, the walls nearest the camera are cut down so you can see in (like a doll's house); standing at
+ * eye level shows them all, with the ceiling. The whole flat has low or full-height walls.
+ */
+
+type ViewName = "overview" | "top" | "eye";
+export const WHOLE_FLAT = "flat";
+
+const STUB = 120; // height of a cut-away wall, mm
+const LOW = 1200; // height of the walls in the whole flat's low-wall view, mm
+const MARGIN = 400; // how far past a room's edge its walls reach, mm (thicker than any wall)
+const WALL = "#f3f1ec", FRAME_WINDOW = "#4a4340", FRAME_DOOR = "#8a5a33", THRESHOLD = "#bdb5a9";
+const FONT = "system-ui, -apple-system, Segoe UI, sans-serif";
+
+function inside([x, y]: Pt, poly: Pt[]) {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+const within = (o: { x0: number; y0: number; x1: number; y1: number }, [x, y]: Pt) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1;
+
+function canvasTexture(wMm: number, hMm: number, draw: (g: CanvasRenderingContext2D, s: number) => void) {
+  const s = 0.5, c = document.createElement("canvas");
+  c.width = wMm * s; c.height = hMm * s;
+  draw(c.getContext("2d")!, s);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1000 / wMm, 1000 / hMm);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+const shade = (hex: string, k: number) => `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
+
+/** Vinyl planks (1216 × 180 mm, Royal Oak): 2 planks long, 8 rows, joints staggered. */
+function plankTexture() {
+  return canvasTexture(1216 * 2, 180 * 8, (g, s) => {
+    for (let r = 0; r < 8; r++) {
+      const off = ((r * 3) % 8) * 152;
+      for (let k = -1; k < 3; k++) {
+        const x = (off + k * 1216) * s;
+        g.fillStyle = shade("#a87b4f", 0.9 + ((r * 7 + k * 3 + 8) % 5) * 0.035);
+        g.fillRect(x, r * 180 * s, 1216 * s, 180 * s);
+        g.strokeStyle = "rgba(60,35,15,.35)"; g.lineWidth = 1.5;
+        g.strokeRect(x, r * 180 * s, 1216 * s, 180 * s);
+        g.strokeStyle = "rgba(70,40,15,.12)"; g.lineWidth = 1;
+        for (let q = 0; q < 4; q++) {
+          const y = (r * 180 + 30 + q * 38 + ((k + r) % 3) * 6) * s;
+          g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 400 * s, y - 6, x + 800 * s, y + 6, x + 1216 * s, y); g.stroke();
+        }
+      }
+    }
+  });
+}
+
+/** Tiles w × h mm, 4 × 4 of them with a little variation, and grout lines. */
+function tileTexture(w: number, h: number, color: string, speckle = 0) {
+  return canvasTexture(w * 4, h * 4, (g, s) => {
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) {
+      g.fillStyle = shade(color, 0.96 + ((r * 5 + k * 3) % 4) * 0.02);
+      g.fillRect(k * w * s, r * h * s, w * s, h * s);
+      for (let q = 0; q < speckle; q++) {
+        g.fillStyle = `rgba(60,60,60,${0.08 + ((q * 7) % 5) * 0.03})`;
+        g.fillRect((k * w + ((q * 97 + r * 31) % w)) * s, (r * h + ((q * 53 + k * 17) % h)) * s, 2, 2);
+      }
+      g.strokeStyle = "rgba(90,80,70,.45)"; g.lineWidth = 2;
+      g.strokeRect(k * w * s, r * h * s, w * s, h * s);
+    }
+  });
+}
+
+/** Floors from the flat's finishes (Home tab facts and sample board). */
+function floorMaterials(): Record<FloorKind, THREE.MeshStandardMaterial> {
+  const make = (map: THREE.Texture, roughness = 0.7) => new THREE.MeshStandardMaterial({ map, roughness, side: THREE.DoubleSide });
+  return {
+    vinyl: make(plankTexture()),
+    kitchen: make(tileTexture(600, 600, "#ece4d4"), 0.5),
+    bath: make(tileTexture(600, 300, "#cbcac6", 40), 0.55),
+    yard: make(tileTexture(300, 600, "#d8d2c8"), 0.6),
+    entrance: make(tileTexture(600, 300, "#8f8a84", 30), 0.6),
+  };
+}
+
+/** A text label that always faces the camera, `h` metres tall. */
+function label(text: string, h = 0.16, strong = false, onTop = false) {
+  const c = document.createElement("canvas"), g = c.getContext("2d")!, px = 64;
+  g.font = `${strong ? 700 : 600} ${px}px ${FONT}`;
+  c.width = Math.ceil(g.measureText(text).width) + px; c.height = Math.round(px * 1.6);
+  g.font = `${strong ? 700 : 600} ${px}px ${FONT}`;
+  g.fillStyle = "rgba(255,253,249,.94)";
+  g.beginPath(); g.roundRect(0, 0, c.width, c.height, c.height / 2); g.fill();
+  g.fillStyle = "#3b2f26"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(text, c.width / 2, c.height / 2 + 3);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: !onTop, transparent: true }));
+  sprite.scale.set((h * c.width) / c.height, h, 1);
+  sprite.renderOrder = 10;
+  return sprite;
+}
+
+/**
+ * The walls on a grid of every measured line: each grid cell is wall or not, and each height band of it is
+ * solid unless a door or window is there. `geometry` merges the cells `pick` chooses into boxes.
+ */
+function wallGrid(extraX: number[], extraY: number[]) {
+  const coords = (k: 0 | 1, extra: number[]) => {
+    const all = [...FLAT.outer, ...FLAT.holes.flat()].map((p) => p[k]);
+    for (const o of FLAT.openings) all.push(k ? o.y0 : o.x0, k ? o.y1 : o.x1);
+    return [...new Set([...all, ...extra])].sort((a, b) => a - b);
+  };
+  const xs = coords(0, extraX), ys = coords(1, extraY);
+  const nx = xs.length - 1, ny = ys.length - 1;
+  const centre = (i: number, j: number): Pt => [(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2];
+  const wall: boolean[][] = [];
+  for (let j = 0; j < ny; j++) {
+    wall.push([]);
+    for (let i = 0; i < nx; i++) {
+      const c = centre(i, j);
+      wall[j].push(inside(c, FLAT.outer) && !FLAT.holes.some((h) => inside(c, h)));
+    }
+  }
+  const openAt = (i: number, j: number, z0: number, z1: number) => FLAT.openings.some((o) => within(o, centre(i, j)) && o.bottom <= z0 && o.top >= z1);
+
+  /** Merged boxes for the wall cells where `pick` is true, up to `cut` mm high. */
+  function geometry(pick: (i: number, j: number) => boolean, cut: number, toScene: (x: number, y: number) => THREE.Vector3) {
+    const zs = [...new Set([0, FLAT.height, ...FLAT.openings.flatMap((o) => [o.bottom, o.top])])].filter((z) => z < cut).sort((a, b) => a - b);
+    zs.push(Math.min(cut, FLAT.height));
+    const boxes: THREE.BufferGeometry[] = [];
+    for (let b = 0; b + 1 < zs.length; b++) {
+      const z0 = zs[b], z1 = zs[b + 1];
+      const on = (i: number, j: number) => wall[j][i] && pick(i, j) && !openAt(i, j, z0, z1);
+      // Runs along each row, merged down the rows while they stay the same.
+      let open = new Map<string, { i0: number; i1: number; j0: number }>();
+      for (let j = 0; j <= ny; j++) {
+        const next = new Map<string, { i0: number; i1: number; j0: number }>();
+        if (j < ny) {
+          for (let i = 0; i < nx;) {
+            if (!on(i, j)) { i++; continue; }
+            let k = i;
+            while (k < nx && on(k, j)) k++;
+            const key = `${i},${k}`;
+            next.set(key, open.get(key) ?? { i0: i, i1: k, j0: j });
+            i = k;
+          }
+        }
+        for (const [key, r] of open) {
+          if (next.has(key)) continue;
+          const a = toScene(xs[r.i0], ys[r.j0]), c = toScene(xs[r.i1], ys[j]);
+          const g = new THREE.BoxGeometry(c.x - a.x, (z1 - z0) / 1000, c.z - a.z);
+          g.translate((a.x + c.x) / 2, (z0 + z1) / 2000, (a.z + c.z) / 2);
+          boxes.push(g);
+        }
+        open = next;
+      }
+    }
+    return boxes.length ? mergeGeometries(boxes) : null;
+  }
+  return { nx, ny, centre, wall, geometry };
+}
+
+/** Frames (and glass) for a door or window, laid along its wall. */
+function openingFrame(o: Opening, at: THREE.Vector3, mats: { window: THREE.Material; door: THREE.Material; glass: THREE.Material }) {
+  const g = new THREE.Group();
+  const alongX = o.x1 - o.x0 >= o.y1 - o.y0;
+  const W = (alongX ? o.x1 - o.x0 : o.y1 - o.y0) / 1000, t = (alongX ? o.y1 - o.y0 : o.x1 - o.x0) / 1000 + 0.02;
+  const bot = o.bottom / 1000, top = o.top / 1000, f = 0.05, mat = o.kind === "window" ? mats.window : mats.door;
+  const bar = (x0: number, x1: number, y0: number, y1: number, depth = t) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, depth), mat);
+    mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0);
+    mesh.castShadow = true;
+    g.add(mesh);
+  };
+  const x0 = -W / 2, x1 = W / 2;
+  bar(x0, x0 + f, bot, top); bar(x1 - f, x1, bot, top); bar(x0, x1, top - f, top);
+  if (o.kind === "window") {
+    bar(x0, x1, bot, bot + f);
+    if (o.label.startsWith("Louvred")) {
+      for (let y = bot + 0.1; y < top - 0.05; y += 0.1) bar(x0, x1, y - 0.012, y + 0.012, 0.06);
+    } else {
+      const cols = W > 1.2 ? 3 : W > 0.7 ? 2 : 1;
+      for (let k = 1; k < cols; k++) bar(x0 + (W * k) / cols - f / 2, x0 + (W * k) / cols + f / 2, bot, top);
+      for (const r of top - bot > 1.2 ? [0.22, 0.75] : [0.5]) bar(x0, x1, bot + (top - bot) * r - f / 2, bot + (top - bot) * r + f / 2);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(W, top - bot), mats.glass);
+      glass.position.set(0, (bot + top) / 2, 0);
+      g.add(glass);
+    }
+  }
+  g.position.copy(at);
+  if (!alongX) g.rotation.y = Math.PI / 2;
+  return g;
+}
+
+type WallGroup = { full: THREE.Group; stub: THREE.Group; tags: THREE.Group; mid: THREE.Vector3; out: THREE.Vector3 };
+
+function buildScene(focus: string, names: (id: string) => string) {
+  const flat = focus === WHOLE_FLAT;
+  const room = flat ? null : ROOMS3D[focus];
+  const H = FLAT.height / 1000;
+  const extent = flat ? FLAT.outer : room!.outline;
+  const xs = extent.map((p) => p[0]), ys = extent.map((p) => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const cx = (minX + maxX) / 2000, cz = (minY + maxY) / 2000;
+  const P = (x: number, y: number) => new THREE.Vector3(x / 1000 - cx, 0, y / 1000 - cz);
+  // How big a space the camera frames: small rooms (bathrooms, yard) get some room around them.
+  const size = Math.max(4.5, Math.max(maxX - minX, maxY - minY) / 1000);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#2a231d");
+  const labels = new THREE.Group(), furniture = new THREE.Group(), ceiling = new THREE.Group(), dims = new THREE.Group();
+  scene.add(labels, furniture, ceiling, dims);
+  scene.add(new THREE.HemisphereLight("#fffaf0", "#8a7560", 1.4), new THREE.AmbientLight("#fff6ea", 0.5));
+  const sun = new THREE.DirectionalLight("#fff4e0", 1.6);
+  const reach = size / 2 + 1;
+  sun.position.set(-reach * 0.4, 6 + size * 0.3, -reach * 0.8);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 20 + size * 2 });
+  sun.shadow.bias = -0.0005;
+  scene.add(sun);
+
+  const shapeOf = (poly: Pt[]) => new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x / 1000 - cx, -(y / 1000 - cz))));
+  const floors = floorMaterials();
+  for (const [id, r] of flat ? Object.entries(ROOMS3D) : [[focus, room!] as const]) {
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(r.outline)), floors[r.floor]);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    if (flat) {
+      const s = roomSize(id), c = P((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2);
+      const tag = label(`${names(id)} · ${m(s.w)} × ${m(s.d)}`, 0.24, true, true);
+      tag.position.set(c.x, 1.45, c.z);
+      labels.add(tag);
+    }
+  }
+  if (room) {
+    const ceil = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(room.outline)), new THREE.MeshStandardMaterial({ color: "#fbfaf7", emissive: "#e9e4da", emissiveIntensity: 0.55, side: THREE.DoubleSide }));
+    ceil.rotation.x = -Math.PI / 2;
+    ceil.position.y = H;
+    ceiling.add(ceil);
+    ceiling.visible = false;
+  }
+
+  // In a room: one group of walls for each edge of its floor, reaching MARGIN outwards (and past corners
+  // that point outwards), so the walls between the camera and the room can be cut down.
+  const poly = room?.outline ?? [];
+  let area2 = 0;
+  poly.forEach(([x, y], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; area2 += x * y2 - x2 * y; });
+  const convex = (i: number) => {
+    const n = poly.length, [a, b, c] = [poly[(i - 1 + n) % n], poly[i], poly[(i + 1) % n]];
+    return Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) === Math.sign(area2);
+  };
+  const zones = poly.map((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    const dx = Math.sign(b[0] - a[0]), dy = Math.sign(b[1] - a[1]);
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    const n: Pt = [-dy, dx];
+    const sgn = inside([mx + n[0] * 20, my + n[1] * 20], poly) ? -1 : 1; // along n is outwards when 1
+    const e0 = convex(i) ? MARGIN : 0, e1 = convex((i + 1) % poly.length) ? MARGIN : 0;
+    // The zone: along the edge (extended at outward corners), and MARGIN deep on the outside.
+    const ends = dx ? [a[0] - dx * e0, b[0] + dx * e1] : [a[1] - dy * e0, b[1] + dy * e1];
+    const fixed = dx ? a[1] : a[0], deep = fixed + sgn * MARGIN * (dx ? n[1] : n[0]);
+    const along0 = Math.min(...ends), along1 = Math.max(...ends), across0 = Math.min(fixed, deep), across1 = Math.max(fixed, deep);
+    const r = dx ? { x0: along0, x1: along1, y0: across0, y1: across1 } : { x0: across0, x1: across1, y0: along0, y1: along1 };
+    return { ...r, mid: P(mx, my), out: new THREE.Vector3(n[0] * sgn, 0, n[1] * sgn) };
+  });
+  const grid = wallGrid(zones.flatMap((z) => [z.x0, z.x1]), zones.flatMap((z) => [z.y0, z.y1]));
+  const zoneOf = (p: Pt) => zones.findIndex((z) => p[0] >= z.x0 && p[0] <= z.x1 && p[1] >= z.y0 && p[1] <= z.y1);
+  const groupOf: number[][] = [];
+  for (let j = 0; j < grid.ny; j++) {
+    groupOf.push([]);
+    for (let i = 0; i < grid.nx; i++) groupOf[j].push(flat ? 0 : grid.wall[j][i] ? zoneOf(grid.centre(i, j)) : -1);
+  }
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: WALL, roughness: 0.95 });
+  const lowPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), LOW / 1000);
+  const frameMats = {
+    window: new THREE.MeshStandardMaterial({ color: FRAME_WINDOW, roughness: 0.6 }),
+    door: new THREE.MeshStandardMaterial({ color: FRAME_DOOR, roughness: 0.6 }),
+    glass: new THREE.MeshStandardMaterial({ color: "#cfe3ee", transparent: true, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide }),
+  };
+  const meshOf = (geo: THREE.BufferGeometry | null) => {
+    const mesh = new THREE.Mesh(geo ?? new THREE.BufferGeometry(), wallMat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  };
+  const groups: WallGroup[] = (flat ? [{ mid: new THREE.Vector3(), out: new THREE.Vector3() }] : zones).map((z, k) => {
+    const pick = (i: number, j: number) => groupOf[j][i] === k;
+    const full = new THREE.Group(), stub = new THREE.Group(), tags = new THREE.Group();
+    full.add(meshOf(grid.geometry(pick, FLAT.height, P)));
+    stub.add(meshOf(grid.geometry(pick, flat ? LOW : STUB, P)));
+    stub.visible = false;
+    scene.add(full, stub);
+    labels.add(tags);
+    return { full, stub, tags, mid: z.mid, out: z.out };
+  });
+
+  // Doors and windows: frames in the openings (and a threshold under doors); in a room, only its own.
+  const roomOpenings: Opening[] = [];
+  for (const o of FLAT.openings) {
+    const c: Pt = [(o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2];
+    const k = flat ? 0 : zoneOf(c);
+    if (k < 0) continue;
+    const g = groups[k], at = P(...c);
+    // In the whole flat, frames sit outside the wall groups so they stay when the walls are low (clipped instead).
+    (flat ? scene : g.full).add(openingFrame(o, at, frameMats));
+    if (o.bottom === 0) {
+      const sill = new THREE.Mesh(new THREE.BoxGeometry((o.x1 - o.x0) / 1000, 0.004, (o.y1 - o.y0) / 1000), new THREE.MeshStandardMaterial({ color: THRESHOLD, roughness: 0.8 }));
+      sill.position.set(at.x, 0.002, at.z);
+      sill.receiveShadow = true;
+      scene.add(sill);
+    }
+    if (!flat) {
+      roomOpenings.push(o);
+      const w = Math.max(o.x1 - o.x0, o.y1 - o.y0);
+      const s = label(`${o.label} · ${m(w)} m`, 0.13);
+      s.position.copy(at).addScaledVector(zones[k].out, -0.45);
+      s.position.y = o.kind === "window" ? o.top / 1000 + 0.18 : 2.3;
+      g.tags.add(s);
+    }
+  }
+
+  // Fixtures and furniture.
+  const addBlock = (parent: THREE.Object3D, b: Block) => {
+    const z0 = (b.z0 ?? 0) / 1000, z1 = b.z1 / 1000;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry((b.x1 - b.x0) / 1000, z1 - z0, (b.y1 - b.y0) / 1000), new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.85 }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    const c = P((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
+    mesh.position.set(c.x, (z0 + z1) / 2, c.z);
+    parent.add(mesh);
+    if (!b.quiet && !flat) {
+      const s = label(`${b.approx ? "≈ " : ""}${b.label}`, 0.12);
+      s.position.set(c.x, z1 + 0.35, c.z);
+      labels.add(s);
+    }
+  };
+  // (Furniture is added separately, by addPieces, so it can move.)
+  const fixtures = new THREE.Group();
+  scene.add(fixtures);
+  for (const r of flat ? Object.values(ROOMS3D) : [room!]) r.fixtures?.forEach((b) => addBlock(fixtures, b));
+
+  // The room's width and depth, on the floor just outside it: along the top and down the right.
+  if (!flat) {
+    const s = roomSize(focus);
+    const dimLine = (from: THREE.Vector3, to: THREE.Vector3, text: string) => {
+      const mat = new THREE.LineBasicMaterial({ color: "#fff" });
+      const tick = to.clone().sub(from).normalize().cross(new THREE.Vector3(0, 1, 0)).multiplyScalar(0.12);
+      for (const [p, q] of [[from, to], [from.clone().add(tick), from.clone().sub(tick)], [to.clone().add(tick), to.clone().sub(tick)]]) {
+        dims.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, q]), mat));
+      }
+      const tag = label(text, 0.2, true, true);
+      tag.position.copy(from).add(to).multiplyScalar(0.5);
+      tag.position.y = 0.15;
+      dims.add(tag);
+    };
+    const gap = 0.7;
+    dimLine(P(s.x0, s.y0).setY(0.01).add(new THREE.Vector3(0, 0, -gap)), P(s.x1, s.y0).setY(0.01).add(new THREE.Vector3(0, 0, -gap)), `${m(s.w)} m`);
+    dimLine(P(s.x1, s.y0).setY(0.01).add(new THREE.Vector3(gap, 0, 0)), P(s.x1, s.y1).setY(0.01).add(new THREE.Vector3(gap, 0, 0)), `${m(s.d)} m`);
+  }
+
+  const eyeAt = room?.eye ?? { x: (minX + maxX) / 2, y: (minY + maxY) / 2, look: 0 };
+  const eye = P(eyeAt.x, eyeAt.y).setY(1.6);
+  const look = (eyeAt.look * Math.PI) / 180;
+  const eyeDir = new THREE.Vector3(Math.sin(look), 0, -Math.cos(look));
+  const isInside = (v: THREE.Vector3) => !flat && inside([(v.x + cx) * 1000, (v.z + cz) * 1000], poly) && v.y < H;
+  /** Whole flat: low walls (cut at LOW, frames clipped to match) or full height. */
+  const setLow = (low: boolean) => {
+    if (!flat) return;
+    groups[0].full.visible = !low;
+    groups[0].stub.visible = low;
+    for (const mat of Object.values(frameMats)) { mat.clippingPlanes = low ? [lowPlane] : []; mat.needsUpdate = true; }
+  };
+  const toPlan = (v: THREE.Vector3): Pt => [(v.x + cx) * 1000, (v.z + cz) * 1000];
+  return { scene, groups, labels, dims, furniture, ceiling, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, P, toPlan };
+}
+
+function disposeTree(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    mesh.geometry?.dispose();
+    for (const mat of ([] as THREE.Material[]).concat((mesh.material as THREE.Material) ?? [])) {
+      (mat as THREE.MeshStandardMaterial).map?.dispose();
+      mat.dispose();
+    }
+  });
+}
+
+/** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
+function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { labels: boolean; showLabels: boolean; selected: string | null }) {
+  for (const c of [...into.children]) { disposeTree(c); into.remove(c); }
+  for (const p of pieces) {
+    const g = new THREE.Group();
+    g.userData.key = p.key;
+    for (const b of p.parts) {
+      const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.85 });
+      if (p.key === opts.selected) { mat.emissive.set("#ff8a3d"); mat.emissiveIntensity = 0.18; }
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry((b.x1 - b.x0) / 1000, (b.z1 - b.z0) / 1000, (b.y1 - b.y0) / 1000), mat);
+      mesh.position.set((b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000);
+      mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+    if (p.key === opts.selected) {
+      const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(p.w / 1000 + 0.02, p.h / 1000 + 0.02, p.d / 1000 + 0.02)), new THREE.LineBasicMaterial({ color: "#ff8a3d" }));
+      box.position.y = p.h / 2000;
+      g.add(box);
+    }
+    if (opts.labels) {
+      const tag = label(`${p.product ? "✓ " : p.approx ? "≈ " : ""}${p.label}`, 0.12);
+      tag.name = "tag";
+      tag.position.y = p.h / 1000 + 0.35;
+      tag.visible = opts.showLabels;
+      g.add(tag);
+    }
+    g.position.copy(P(p.x, p.y));
+    g.rotation.y = -(p.rot * Math.PI) / 180;
+    into.add(g);
+  }
+}
+
+export default function Room3D({ roomId, onClose }: { roomId: string; onClose: () => void }) {
+  const { rooms } = useApp();
+  const names = useMemo(() => {
+    const byId = new Map(rooms.map((r) => [r.id, r.name]));
+    return (id: string) => byId.get(id) || id.replace(/^r_/, "").replace(/_/g, " ");
+  }, [rooms]);
+  const host = useRef<HTMLDivElement>(null);
+  const [focus, setFocus] = useState(ROOMS3D[roomId] ? roomId : WHOLE_FLAT);
+  const flat = focus === WHOLE_FLAT;
+  const [view, setView] = useState<ViewName>("overview");
+  const [low, setLow] = useState(() => localStorage.getItem("reno.3dWalls") !== "full");
+  const [showFurniture, setShowFurniture] = useState(() => localStorage.getItem("reno.3dFurniture") !== "off");
+  const [showLabels, setShowLabels] = useState(() => localStorage.getItem("reno.3dLabels") !== "off");
+  const [showInfo, setShowInfo] = useState(() => innerWidth > 700);
+  const [error, setError] = useState("");
+  const [openings, setOpenings] = useState<Opening[]>([]);
+  const { home, products } = useApp();
+  const furniture = useMemo(() => furnitureOf(home, products), [home, products]);
+  const [arrange, setArrange] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  /** Where the piece being dragged is right now (saved when it's let go). */
+  const [dragAt, setDragAt] = useState<{ key: string; x: number; y: number } | null>(null);
+  const shown = useMemo(() => furniture.placed.filter((p) => flat || p.room === focus), [furniture, flat, focus]);
+  const live = useRef({ arrange, shown, home });
+  live.current = { arrange, shown, home };
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene> } | null>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const viewNow = flat && view === "eye" ? "overview" : view;
+
+  useEffect(() => { localStorage.setItem("reno.3dFurniture", showFurniture ? "on" : "off"); if (api.current) api.current.room.furniture.visible = showFurniture; }, [showFurniture]);
+  useEffect(() => { localStorage.setItem("reno.3dLabels", showLabels ? "on" : "off"); if (api.current) api.current.room.labels.visible = showLabels; }, [showLabels]);
+  useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [arrange]);
+  useEffect(() => { setSelected(null); setArrange((a) => a && !flat); }, [focus]);
+  useEffect(() => { localStorage.setItem("reno.3dWalls", low ? "low" : "full"); api.current?.room.setLow(low); }, [low]);
+  useEffect(() => { api.current?.setView(viewNow); }, [viewNow]);
+
+  useEffect(() => {
+    const el = host.current!;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch {
+      setError("This browser can't show 3D (WebGL is off).");
+      return;
+    }
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.localClippingEnabled = true;
+    el.appendChild(renderer.domElement);
+    renderer.domElement.className = "room3d-canvas";
+
+    const room = buildScene(focus, names);
+    setOpenings(room.roomOpenings);
+    room.furniture.visible = showFurniture;
+    room.labels.visible = showLabels;
+    room.setLow(low);
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.12;
+
+    const setView = (v: ViewName) => {
+      // Step back on tall, narrow screens so the whole room fits.
+      const fit = Math.max(1, 1.05 / camera.aspect);
+      controls.enableZoom = controls.enablePan = v !== "eye";
+      controls.minDistance = v === "eye" ? 0 : 1;
+      controls.maxDistance = v === "eye" ? Infinity : room.size * 3 + 5;
+      controls.maxPolarAngle = v === "eye" ? Math.PI : Math.PI / 2 - 0.05;
+      controls.rotateSpeed = v === "eye" ? -0.35 : 1;
+      if (v === "eye") {
+        camera.fov = 75;
+        camera.position.copy(room.eye);
+        controls.target.copy(room.eye).addScaledVector(room.eyeDir, 0.01);
+      } else if (v === "top") {
+        camera.fov = 45;
+        controls.target.set(0, 0, 0);
+        camera.position.set(0, (room.size * 1.35 + 2.6) * fit, 0.001);
+      } else {
+        camera.fov = 50;
+        controls.target.set(0, room.flat ? 0 : 0.9, 0);
+        const k = room.flat ? 0.75 : 1;
+        camera.position.set(room.size * 0.55 * k, room.size * 1.05 * k, room.size * 1.25 * k).multiplyScalar(fit).add(controls.target);
+      }
+      camera.updateProjectionMatrix();
+      controls.update();
+    };
+    api.current = { setView, room };
+
+    // Arrange: press on a piece to pick it, drag to slide it across the floor (kept inside its room).
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const aim = (e: PointerEvent) => {
+      const r = renderer.domElement.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      return ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!live.current.arrange || e.button !== 0 || e.target !== renderer.domElement || !room.furniture.visible) return;
+      aim(e);
+      let o: THREE.Object3D | null = ray.intersectObjects(room.furniture.children, true)[0]?.object ?? null;
+      while (o && !o.userData.key) o = o.parent;
+      const piece = o && live.current.shown.find((p) => p.key === o!.userData.key);
+      if (!piece) return;
+      e.stopPropagation();
+      e.preventDefault();
+      setSelected(piece.key);
+      const from = aim(e), size = footprint(piece);
+      let at: { x: number; y: number } | null = null;
+      const move = (ev: PointerEvent) => {
+        if (ev.pointerId !== e.pointerId) return;
+        const to = aim(ev);
+        if (!from || !to) return;
+        const start = room.P(piece.x, piece.y).add(to).sub(from);
+        const [x, y] = room.toPlan(start);
+        at = clampPlace(piece.room, x, y, size);
+        // The group is made again when the selection changes, so find it by its key each time.
+        const g = room.furniture.children.find((c) => c.userData.key === piece.key);
+        g?.position.copy(room.P(at.x, at.y));
+        setDragAt({ key: piece.key, ...at });
+      };
+      const up = (ev: PointerEvent) => {
+        if (ev.pointerId !== e.pointerId) return;
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", up);
+        setDragAt(null);
+        if (at && (at.x !== piece.x || at.y !== piece.y)) place(piece, { x: at.x, y: at.y });
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", up);
+    };
+    el.addEventListener("pointerdown", onDown, true);
+
+    const resize = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    };
+    resize();
+    setView(viewNow);
+    window.addEventListener("resize", resize);
+
+    let frame = 0;
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      controls.update();
+      // Doll's house: cut down the walls between the camera and the room, unless you're standing in it.
+      const inRoom = room.isInside(camera.position);
+      if (!room.flat) {
+        for (const w of room.groups) {
+          const cut = !inRoom && camera.position.clone().sub(w.mid).setY(0).dot(w.out) > 0.05;
+          w.full.visible = w.tags.visible = !cut; w.stub.visible = cut;
+        }
+      }
+      room.ceiling.visible = inRoom;
+      room.dims.visible = !inRoom && room.labels.visible;
+      renderer.render(room.scene, camera);
+    };
+    tick();
+
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close.current(); };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("keydown", onKey);
+      el.removeEventListener("pointerdown", onDown, true);
+      document.body.style.overflow = "";
+      controls.dispose();
+      disposeTree(room.scene);
+      renderer.dispose();
+      renderer.domElement.remove();
+      api.current = null;
+    };
+  }, [focus]);
+
+  // The furniture, made again whenever it moves, changes or the selection does.
+  useEffect(() => {
+    const a = api.current;
+    if (a) addPieces(a.room.furniture, shown, a.room.P, { labels: !flat, showLabels, selected });
+  }, [shown, selected, showLabels, focus]);
+
+  /** Saves where a piece stands (both of you see it); `null` puts a model piece back where it started. */
+  function setPlace(key: string, at: Place3D | null) {
+    saveHome({ layout3d: { ...(live.current.home.layout3d ?? {}), [key]: at } });
+  }
+  function place(p: Piece, patch: Partial<Place3D>) {
+    setPlace(p.key, { room: p.room, x: p.x, y: p.y, rot: p.rot, ...patch });
+  }
+  function turn(p: Piece) {
+    const rot = (p.rot + 90) % 360, at = clampPlace(p.room, p.x, p.y, footprint({ ...p, rot }));
+    place(p, { rot, ...at });
+  }
+  /** Puts a confirmed item in this room: where `instead` stands (taking that out), or in the middle. */
+  function putHere(product: Product, dims: Dims, instead?: Piece) {
+    const s = roomSize(focus), rot = instead?.rot ?? 0;
+    const at = clampPlace(focus, instead?.x ?? (s.x0 + s.x1) / 2, instead?.y ?? (s.y0 + s.y1) / 2, footprint({ ...dims, rot }));
+    const layout = { ...(live.current.home.layout3d ?? {}), [`p:${product.id}`]: { room: focus, rot, ...at } };
+    if (instead) layout[instead.key] = { room: instead.room, x: instead.x, y: instead.y, rot: instead.rot, hidden: true };
+    saveHome({ layout3d: layout });
+    setSelected(`p:${product.id}`);
+  }
+  function setDims(p: Product, dims: Dims) {
+    save("products", { ...p, dims });
+  }
+
+  const size = flat ? null : roomSize(focus);
+  const room = flat ? null : ROOMS3D[focus];
+  const hasFurniture = shown.length > 0 || !flat;
+  const sel = shown.find((p) => p.key === selected) ?? null;
+  const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
+  const ids = Object.keys(ROOMS3D);
+  const title = flat ? "Whole flat" : names(focus);
+  return (
+    <div className="tour room3d" role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
+      <div ref={host} className="room3d-host" />
+      <header className="tour-bar">
+        <select value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Room">
+          <option value={WHOLE_FLAT}>Whole flat</option>
+          {ids.map((id) => <option key={id} value={id}>{names(id)}</option>)}
+        </select>
+        {size && <span className="tour-size">{m(size.w)} × {m(size.d)} m clear · {m(FLAT.height)} m high</span>}
+        <div className="seg" role="group" aria-label="View">
+          <button className={viewNow === "overview" ? "on" : ""} onClick={() => setView("overview")}>3D</button>
+          <button className={viewNow === "top" ? "on" : ""} onClick={() => setView("top")}>From above</button>
+          {!flat && <button className={viewNow === "eye" ? "on" : ""} onClick={() => setView("eye")}>Stand in it</button>}
+        </div>
+        {flat && (
+          <div className="seg" role="group" aria-label="Walls">
+            <button className={low ? "on" : ""} onClick={() => setLow(true)}>Low walls</button>
+            <button className={!low ? "on" : ""} onClick={() => setLow(false)}>Full walls</button>
+          </div>
+        )}
+        <span className="grow" />
+        {!flat && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => setArrange(!arrange)} aria-pressed={arrange}>✋ Arrange</button>}
+        {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
+        <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
+        <button className={`tour-plan-btn${showInfo ? " on" : ""}`} onClick={() => setShowInfo(!showInfo)} aria-pressed={showInfo}>ⓘ</button>
+        <button className="icon tour-close" onClick={onClose} aria-label="Close 3D view">✕</button>
+      </header>
+
+      {showInfo && (
+        <aside className="tour-plan room3d-info" aria-label="About this model">
+          <div className="tour-plan-head">
+            <b>{arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
+            <span className="grow" />
+            <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
+          </div>
+          {arrange && !flat ? (
+            <ArrangePanel
+              room={focus} names={names} pieces={shown} removed={furniture.removed.filter((p) => p.room === focus)} confirmed={furniture.confirmed}
+              sel={selAt} onSelect={setSelected} onTurn={turn} onPlace={place} onReset={(p) => setPlace(p.key, null)}
+              onRemove={(p) => p.product ? setPlace(p.key, null) : place(p, { hidden: true })}
+              onPutHere={putHere} onDims={setDims}
+            />
+          ) : <>
+          {size && <p className="tour-plan-size">{size.w.toLocaleString()} × {size.d.toLocaleString()} mm clear <span>(about {size.area} m²)</span></p>}
+          <ul>
+            {flat
+              ? ids.map((id) => { const s = roomSize(id); return <li key={id}><button className="link" onClick={() => setFocus(id)}>{names(id)}</button>: {m(s.w)} × {m(s.d)} m</li>; })
+              : openings.map((o, i) => {
+                  const w = Math.max(o.x1 - o.x0, o.y1 - o.y0);
+                  return <li key={i}>{o.label}: {m(w)} m wide{o.kind === "window" ? `, ${m(o.bottom)}–${m(o.top)} m off the floor` : `, ${m(o.top)} m high`}</li>;
+                })}
+          </ul>
+          {[...(room?.notes ?? []), ...NOTES].map((n) => <p key={n} className="tour-plan-note">{n}</p>)}
+          </>}
+        </aside>
+      )}
+
+      <footer className="tour-foot">
+        <span>{arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
+        <span className="muted">Measured from a SketchUp model of HDB's plan</span>
+      </footer>
+      {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
+    </div>
+  );
+}
+
+const cm = (mm: number) => Math.round(mm / 10);
+
+/** W × D × H in cm, saved on the Buy list item when all three are filled in. */
+function DimsInput({ dims, onSave }: { dims: Dims | null; onSave: (d: Dims) => void }) {
+  const [v, setV] = useState(() => (dims ? [dims.w, dims.d, dims.h].map(cm).map(String) : ["", "", ""]));
+  useEffect(() => { if (dims) setV([dims.w, dims.d, dims.h].map(cm).map(String)); }, [dims?.w, dims?.d, dims?.h]);
+  const commit = (next: string[]) => {
+    const [w, d, h] = next.map((x) => Math.round(parseFloat(x) * 10));
+    if (w >= 50 && d >= 50 && h >= 10 && (!dims || w !== dims.w || d !== dims.d || h !== dims.h)) onSave({ w, d, h });
+  };
+  return (
+    <span className="arr-dims">
+      {["W", "D", "H"].map((t, i) => (
+        <input key={t} inputMode="numeric" aria-label={`${t} (cm)`} placeholder={t} value={v[i]}
+          onChange={(e) => setV(v.map((x, k) => (k === i ? e.target.value.replace(/[^\d.]/g, "") : x)))}
+          onBlur={() => commit(v)} onKeyDown={(e) => { if (e.key === "Enter") commit(v); }} />
+      ))}
+      <span className="muted">cm</span>
+    </span>
+  );
+}
+
+type Confirmed = { product: Product; dims: Dims | null; place: Place3D | null };
+
+function ArrangePanel(props: {
+  room: string; names: (id: string) => string; pieces: Piece[]; removed: Piece[]; confirmed: Confirmed[]; sel: Piece | null;
+  onSelect: (key: string | null) => void; onTurn: (p: Piece) => void; onPlace: (p: Piece, patch: Partial<Place3D>) => void;
+  onReset: (p: Piece) => void; onRemove: (p: Piece) => void; onPutHere: (p: Product, d: Dims, instead?: Piece) => void; onDims: (p: Product, d: Dims) => void;
+}) {
+  const { room, names, pieces, removed, confirmed, sel } = props;
+  const g = sel && gaps(sel), f = sel && footprint(sel);
+  const swaps = confirmed.filter((c) => c.dims && c.place?.room !== room);
+  const name = (p: Piece) => `${p.approx ? "≈ " : ""}${p.label}`;
+  return (
+    <div className="arr">
+      {sel ? (
+        <div className="arr-sel">
+          <b>{name(sel)}</b>
+          <p className="muted">{m(f!.w)} × {m(f!.d)} m{sel.product ? ` · ${sel.product.status}` : " · rough, for scale"}</p>
+          <p className="arr-gaps" title="Gaps to the walls, as on the plan">
+            To the walls: ↑ {m(g!.top)} · ↓ {m(g!.bottom)} · ← {m(g!.left)} · → {m(g!.right)} m
+          </p>
+          <div className="arr-actions">
+            <button onClick={() => props.onTurn(sel)}>⟳ Turn</button>
+            {!sel.product && (sel.x !== sel.start?.x || sel.y !== sel.start?.y || sel.rot) ? <button onClick={() => props.onReset(sel)}>↺ Reset</button> : null}
+            <button onClick={() => props.onRemove(sel)}>{sel.product ? "Take out" : "Remove"}</button>
+            <button onClick={() => props.onSelect(null)}>Done</button>
+          </div>
+          {!sel.product && swaps.length > 0 && (
+            <label className="arr-swap">Swap for a confirmed item:{" "}
+              <select value="" onChange={(e) => { const c = swaps.find((s) => s.product.id === e.target.value); if (c) props.onPutHere(c.product, c.dims!, sel); }}>
+                <option value="">Choose…</option>
+                {swaps.map((c) => <option key={c.product.id} value={c.product.id}>{c.product.name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      ) : <p className="tour-plan-note">Drag a piece to move it, or tap one to turn, swap or remove it.</p>}
+
+      <h4>In this room</h4>
+      {pieces.length ? (
+        <ul>{pieces.map((p) => <li key={p.key}><button className={`link${p.key === sel?.key ? " on" : ""}`} onClick={() => props.onSelect(p.key)}>{name(p)}</button></li>)}</ul>
+      ) : <p className="muted">Nothing yet.</p>}
+      {removed.length > 0 && (
+        <p className="muted">Removed: {removed.map((p, i) => <span key={p.key}>{i ? ", " : ""}{p.label} <button className="link" onClick={() => props.onReset(p)}>put back</button></span>)}</p>
+      )}
+
+      <h4>Confirmed on the Buy list</h4>
+      {confirmed.length === 0 && <p className="muted">Nothing confirmed yet. Items marked Decided, Ordered or Delivered show up here to place, with their size.</p>}
+      <ul className="arr-list">
+        {confirmed.map(({ product: p, dims, place }) => (
+          <li key={p.id}>
+            <b>{p.name}</b>{p.brand ? ` · ${p.brand}` : ""} <span className="muted">({p.status}{p.size ? `, ${p.size}` : ""})</span>
+            <div className="arr-row">
+              <DimsInput dims={dims} onSave={(d) => props.onDims(p, d)} />
+              {!dims ? <span className="muted">Add its size to place it</span>
+                : place?.room === room ? <button className="link" onClick={() => props.onSelect(`p:${p.id}`)}>Here ✓</button>
+                : <button onClick={() => props.onPutHere(p, dims)}>{place ? `Move here (in ${names(place.room)})` : "Place here"}</button>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
