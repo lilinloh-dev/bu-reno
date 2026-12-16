@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { area, m } from "../plan";
-import { modelFor, type Block, type Opening } from "../model3d";
+import { m } from "../plan";
+import { modelFor, roomSize, type Block, type Opening } from "../model3d";
 
 /**
  * A 3D model of one room, built from the dimensioned floor plan (src/plan.ts) and src/model3d.ts.
@@ -13,7 +13,7 @@ import { modelFor, type Block, type Opening } from "../model3d";
 type Pt = [number, number];
 type ViewName = "overview" | "top" | "eye";
 
-const T = 0.1; // wall thickness, m (walls are centred on the plan's centre-lines)
+const T = 0.1; // wall thickness where a room has no measured outline, m (centred on the plan's lines)
 const STUB = 0.12; // height of a cut-away wall
 const WALL = "#f3f1ec", FLOOR_OAK = "#a87b4f", FRAME_WINDOW = "#4a4340", FRAME_DOOR = "#8a5a33";
 const FONT = "system-ui, -apple-system, Segoe UI, sans-serif";
@@ -87,8 +87,20 @@ type Wall = { full: THREE.Group; stub: THREE.Group; tags: THREE.Group; mid: THRE
 
 function buildRoom(roomId: string) {
   const { plan, model } = modelFor(roomId)!;
-  const poly = plan.poly;
+  // A measured clear outline has walls built outwards from it; the plan's outline has walls centred on it.
+  const measured = !!model.outline;
+  const poly = model.outline ?? plan.poly;
+  const thick = (i: number) => (measured ? (model.thickness?.[(i + poly.length) % poly.length] ?? 100) / 1000 : T);
   const H = model.height / 1000;
+  const size3d = roomSize(plan, model);
+  let area2 = 0;
+  poly.forEach(([x, y], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; area2 += x * y2 - x2 * y; });
+  /** Whether the room's corner at poly[i] points outwards (walls there overlap outside the room). */
+  const convex = (i: number) => {
+    const [a, b, c] = [poly[(i - 1 + poly.length) % poly.length], poly[i], poly[(i + 1) % poly.length]];
+    const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    return Math.sign(cross) === Math.sign(area2);
+  };
   const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const cx = (minX + maxX) / 2000, cz = (minY + maxY) / 2000;
@@ -133,29 +145,34 @@ function buildRoom(roomId: string) {
     const inSign = inside([mx + n[0] * 50, my + n[1] * 50], poly) ? 1 : -1;
     const out = new THREE.Vector3(-n[0] * inSign, 0, -n[1] * inSign);
     const angle = Math.atan2(-dir.z, dir.x);
+    // Wall thickness, how far its middle sits from the outline (outwards), and how far it runs past each end to close the corners.
+    const t = thick(i);
+    const zOff = measured ? out.dot(new THREE.Vector3(-dir.z, 0, dir.x)) * (t / 2) : 0;
+    const ext0 = measured ? (convex(i) ? thick(i - 1) : 0) : T / 2;
+    const ext1 = measured ? (convex((i + 1) % poly.length) ? thick(i + 1) : 0) : T / 2;
 
     const full = new THREE.Group(), stub = new THREE.Group();
     const place = (g: THREE.Group) => { g.position.copy(A); g.rotation.y = angle; return g; };
     place(full); place(stub);
-    // Pieces along the edge (local x from -T/2 to len + T/2, so corners close), y up.
+    // Pieces along the edge (local x from -ext0 to len + ext1, so corners close), y up.
     const piece = (g: THREE.Group, x0: number, x1: number, y0: number, y1: number, mat = wallMat) => {
       if (x1 - x0 < 1e-3 || y1 - y0 < 1e-3) return;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, T), mat);
-      mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, t), mat);
+      mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, zOff);
       mesh.castShadow = mesh.receiveShadow = true;
       g.add(mesh);
     };
     const ops = model.openings.filter((o) => o.edge === i).sort((p, q) => p.from - q.from);
-    let x = -T / 2;
+    let x = -ext0;
     for (const o of ops) {
       const o0 = o.from / 1000, o1 = o.to / 1000, bot = o.bottom / 1000, top = o.top / 1000;
       piece(full, x, o0, 0, H); piece(stub, x, o0, 0, STUB);
       piece(full, o0, o1, 0, bot); piece(stub, o0, o1, 0, Math.min(bot, STUB));
       piece(full, o0, o1, top, H);
-      addOpening(full, o, o0, o1, bot, top);
+      addOpening(full, o, o0, o1, bot, top, t, zOff);
       x = o1;
     }
-    piece(full, x, len + T / 2, 0, H); piece(stub, x, len + T / 2, 0, STUB);
+    piece(full, x, len + ext1, 0, H); piece(stub, x, len + ext1, 0, STUB);
     stub.visible = false;
     scene.add(full, stub);
     const tags = new THREE.Group();
@@ -173,11 +190,11 @@ function buildRoom(roomId: string) {
   });
 
   // Doors and windows: frames in the wall opening, glass in windows.
-  function addOpening(g: THREE.Group, o: Opening, x0: number, x1: number, bot: number, top: number) {
-    const f = 0.05, depth = T + 0.02, color = o.kind === "window" ? FRAME_WINDOW : FRAME_DOOR;
+  function addOpening(g: THREE.Group, o: Opening, x0: number, x1: number, bot: number, top: number, t: number, zOff: number) {
+    const f = 0.05, depth = t + 0.02, color = o.kind === "window" ? FRAME_WINDOW : FRAME_DOOR;
     const bar = (bx0: number, bx1: number, by0: number, by1: number) => {
       const mesh = box(bx1 - bx0, by1 - by0, depth, color, { roughness: 0.6 });
-      mesh.position.set((bx0 + bx1) / 2, (by0 + by1) / 2, 0);
+      mesh.position.set((bx0 + bx1) / 2, (by0 + by1) / 2, zOff);
       g.add(mesh);
     };
     bar(x0, x0 + f, bot, top); bar(x1 - f, x1, bot, top); bar(x0, x1, top - f, top);
@@ -194,7 +211,7 @@ function buildRoom(roomId: string) {
       }
       const glass = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, top - bot),
         new THREE.MeshStandardMaterial({ color: "#cfe3ee", transparent: true, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide }));
-      glass.position.set((x0 + x1) / 2, (bot + top) / 2, 0);
+      glass.position.set((x0 + x1) / 2, (bot + top) / 2, zOff);
       g.add(glass);
     }
   }
@@ -216,7 +233,7 @@ function buildRoom(roomId: string) {
   model.fixtures.forEach((b) => addBlock(fixtures, b));
   model.furniture.forEach((b) => addBlock(furniture, b));
 
-  // Overall sizes, on the floor just outside the room: width along the top, depth down the right.
+  // Overall sizes, on the floor just outside the room: width along the top (from the right-hand wall), depth down the right.
   const dims = new THREE.Group();
   const dimLine = (from: THREE.Vector3, to: THREE.Vector3, text: string) => {
     const mat = new THREE.LineBasicMaterial({ color: "#fff" });
@@ -229,9 +246,9 @@ function buildRoom(roomId: string) {
     s.position.y = 0.15;
     dims.add(s);
   };
-  const y = 0.01, gap = 0.45;
-  dimLine(P(minX, minY).setY(y).add(new THREE.Vector3(0, 0, -gap)), P(maxX, minY).setY(y).add(new THREE.Vector3(0, 0, -gap)), `${plan.approx ? "≈ " : ""}${m(plan.w)} m`);
-  dimLine(P(maxX, minY).setY(y).add(new THREE.Vector3(gap, 0, 0)), P(maxX, maxY).setY(y).add(new THREE.Vector3(gap, 0, 0)), `${plan.approx ? "≈ " : ""}${m(plan.d)} m`);
+  const y = 0.01, gap = 0.45 + (measured ? 0.25 : 0);
+  dimLine(P(Math.max(minX, maxX - size3d.w), minY).setY(y).add(new THREE.Vector3(0, 0, -gap)), P(maxX, minY).setY(y).add(new THREE.Vector3(0, 0, -gap)), `${size3d.approx ? "≈ " : ""}${m(size3d.w)} m`);
+  dimLine(P(maxX, minY).setY(y).add(new THREE.Vector3(gap, 0, 0)), P(maxX, maxY).setY(y).add(new THREE.Vector3(gap, 0, 0)), `${size3d.approx ? "≈ " : ""}${m(size3d.d)} m`);
   scene.add(dims);
 
   const size = Math.max(maxX - minX, maxY - minY) / 1000;
@@ -359,12 +376,13 @@ export default function Room3D({ roomId, roomName, onClose }: { roomId: string; 
   const info = modelFor(roomId);
   if (!info) return null;
   const { plan, model } = info;
+  const size = roomSize(plan, model);
   return (
     <div className="tour room3d" role="dialog" aria-modal="true" aria-label={`3D view: ${roomName}`}>
       <div ref={host} className="room3d-host" />
       <header className="tour-bar">
         <b className="room3d-title">{roomName}</b>
-        <span className="tour-size">{plan.approx ? "≈ " : ""}{m(plan.w)} × {m(plan.d)} m · {model.heightApprox ? "≈ " : ""}{m(model.height)} m high</span>
+        <span className="tour-size">{size.approx ? "≈ " : ""}{m(size.w)} × {m(size.d)} m{size.clear ? " clear" : ""} · {model.heightApprox ? "≈ " : ""}{m(model.height)} m high</span>
         <div className="seg" role="group" aria-label="View">
           <button className={view === "overview" ? "on" : ""} onClick={() => setView("overview")}>3D</button>
           <button className={view === "top" ? "on" : ""} onClick={() => setView("top")}>From above</button>
@@ -384,7 +402,7 @@ export default function Room3D({ roomId, roomName, onClose }: { roomId: string; 
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
-          <p className="tour-plan-size">{plan.w.toLocaleString()} × {plan.d.toLocaleString()} mm <span>(about {area(plan.poly)} m²)</span></p>
+          <p className="tour-plan-size">{size.w.toLocaleString()} × {size.d.toLocaleString()} mm{size.clear ? " clear" : ""} <span>(about {size.area} m²)</span></p>
           <ul>
             {model.openings.map((o) => <li key={o.label}>{o.label}: {o.approx ? "≈ " : ""}{m(o.to - o.from)} m wide{o.kind === "window" ? `, sill ${m(o.bottom)} m, top ${m(o.top)} m` : `, ${m(o.top)} m high`}</li>)}
           </ul>
@@ -394,7 +412,7 @@ export default function Room3D({ roomId, roomName, onClose }: { roomId: string; 
 
       <footer className="tour-foot">
         <span>{view === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
-        <span className="muted">From HDB's dimensioned floor plan</span>
+        <span className="muted">{model.outline ? "Measured from a SketchUp model of HDB's plan" : "From HDB's dimensioned floor plan"}</span>
       </footer>
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>

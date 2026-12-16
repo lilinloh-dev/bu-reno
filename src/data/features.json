@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-15",
+  "lastUpdated": "2026-12-16",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -55,7 +55,7 @@
       "id": "page-room-3d",
       "name": "3D room view",
       "category": "Frontend — Pages & Navigation",
-      "description": "Full-screen 3D model of a room built from the dimensioned floor plan: doll's-house 3D, from-above and stand-in-it views, doors and windows, overall sizes, rough furniture from the room's ideas. Master bedroom only so far.",
+      "description": "Full-screen 3D model of a room: doll's-house 3D, from-above and stand-in-it views, doors and windows, clear sizes, rough furniture from the room's ideas. Master bedroom only so far, with walls, window and doors measured from a SketchUp model of HDB's 5-room plan.",
       "audience": "user",
       "status": "partial",
       "layer": "frontend",
@@ -2475,6 +2475,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-16",
+      "summary": "3D view: master bedroom walls, window and doors measured from a SketchUp model (clear 2.90 × 4.79 m, real wall thicknesses)."
+    },
     {
       "date": "2026-12-15",
       "summary": "Rooms: 3D view of the master bedroom from the floor plan (first room; the rest of the flat to follow)."
