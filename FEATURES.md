@@ -390,8 +390,8 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `server/lib/settings.mts`, `wrangler.jsonc` · Env: `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, `SESSION_SECRET`, `GEMINI_API_KEY`, `INGEST_TOKEN`, `GEMINI_IMAGE_MODEL`, `GEMINI_TEXT_MODEL`, `DEV`, `DEV_LOGIN_EMAIL` · Added 2026-12-04
 
 ## Developer Tooling & Testing
-- **CLAUDE.md maintenance rule** (`live`, developer) — Tells future Claude sessions to update the Feature Log whenever a feature changes.
-  Files: `CLAUDE.md` · Added 2026-12-12
+- **CLAUDE.md maintenance rule** (`live`, developer) — Tells future Claude sessions to update the Feature Log whenever a feature changes. AGENTS.md points other coding agents (such as OpenAI Codex) to CLAUDE.md.
+  Files: `AGENTS.md`, `CLAUDE.md` · Added 2026-12-12
 - **Feature Log generator** (`live`, developer) — npm run features:md checks src/data/features.json (unique ids, known categories, real file paths, no secret-looking values), sorts it and writes FEATURES.md.
   Files: `scripts/features-md.mjs`, `package.json` · Added 2026-12-12
 - **Floor calibration grid** (`live`, developer) — Setting localStorage reno.floorDebug to an angle draws a calibration grid on the tour floor, used to fit room sizes.
@@ -410,6 +410,7 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-16 — AGENTS.md points other coding agents (such as OpenAI Codex) to CLAUDE.md, so they follow the same rules.
 - 2026-12-16 — 3D view: Arrange to move and turn furniture, and place confirmed Buy list items at their real size (layout saved for both).
 - 2026-12-16 — 3D view: the whole flat and every room, measured from the SketchUp model; Whole flat in 3D on the Rooms tab.
 - 2026-12-16 — 3D view: master bedroom walls, window and doors measured from a SketchUp model (clear 2.90 × 4.79 m, real wall thicknesses).

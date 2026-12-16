@@ -2368,11 +2368,12 @@
       "id": "dev-claude-md",
       "name": "CLAUDE.md maintenance rule",
       "category": "Developer Tooling & Testing",
-      "description": "Tells future Claude sessions to update the Feature Log whenever a feature changes.",
+      "description": "Tells future Claude sessions to update the Feature Log whenever a feature changes. AGENTS.md points other coding agents (such as OpenAI Codex) to CLAUDE.md.",
       "audience": "developer",
       "status": "live",
       "layer": "tooling",
       "files": [
+        "AGENTS.md",
         "CLAUDE.md"
       ],
       "addedOn": "2026-12-12"
@@ -2476,6 +2477,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-16",
+      "summary": "AGENTS.md points other coding agents (such as OpenAI Codex) to CLAUDE.md, so they follow the same rules."
+    },
     {
       "date": "2026-12-16",
       "summary": "3D view: Arrange to move and turn furniture, and place confirmed Buy list items at their real size (layout saved for both)."
