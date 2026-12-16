@@ -20,7 +20,7 @@ Version 0.1.0 · Last updated 2026-12-16
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 17 | 16 | 1 |
+| Frontend — Pages & Navigation | 17 | 17 | 0 |
 | Frontend — UI & Interactions | 46 | 46 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -37,13 +37,13 @@ Version 0.1.0 · Last updated 2026-12-16
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **168** | **166** | **2** |
+| **Total** | **168** | **167** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
   Files: `src/views/Tour.tsx`, `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
-- **3D room view** (`partial`, user) — Full-screen 3D model of a room: doll's-house 3D, from-above and stand-in-it views, doors and windows, clear sizes, rough furniture from the room's ideas. Master bedroom only so far, with walls, window and doors measured from a SketchUp model of HDB's 5-room plan.
-  Files: `src/views/Room3D.tsx`, `src/model3d.ts`, `src/plan.ts` · Added 2026-12-15
+- **3D view of the flat** (`live`, user) — Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, rough furniture from a room's ideas.
+  Files: `src/views/Room3D.tsx`, `src/model3d.ts`, `src/views/Rooms.tsx` · Added 2026-12-15
 - **App shell with tab navigation** (`live`, user) — Seven tabs (Home, Rooms, To-do, IDs, Buy list, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
 - **Buy list tab** (`live`, user) — Furniture and appliances being bought: summary tiles, status chips with counts, a filter panel, cards or sortable table view.
@@ -410,6 +410,7 @@ Version 0.1.0 · Last updated 2026-12-16
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-16 — 3D view: the whole flat and every room, measured from the SketchUp model; Whole flat in 3D on the Rooms tab.
 - 2026-12-16 — 3D view: master bedroom walls, window and doors measured from a SketchUp model (clear 2.90 × 4.79 m, real wall thicknesses).
 - 2026-12-15 — Rooms: 3D view of the master bedroom from the floor plan (first room; the rest of the flat to follow).
 - 2026-12-15 — Buy list: Rooms view with the floor plan and one room's items at a time (shared with the mood board). Plan count bubbles now always show, including Living / Dining's.

@@ -53,16 +53,16 @@
     },
     {
       "id": "page-room-3d",
-      "name": "3D room view",
+      "name": "3D view of the flat",
       "category": "Frontend — Pages & Navigation",
-      "description": "Full-screen 3D model of a room: doll's-house 3D, from-above and stand-in-it views, doors and windows, clear sizes, rough furniture from the room's ideas. Master bedroom only so far, with walls, window and doors measured from a SketchUp model of HDB's 5-room plan.",
+      "description": "Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, rough furniture from a room's ideas.",
       "audience": "user",
-      "status": "partial",
+      "status": "live",
       "layer": "frontend",
       "files": [
         "src/views/Room3D.tsx",
         "src/model3d.ts",
-        "src/plan.ts"
+        "src/views/Rooms.tsx"
       ],
       "addedOn": "2026-12-15"
     },
@@ -2475,6 +2475,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-16",
+      "summary": "3D view: the whole flat and every room, measured from the SketchUp model; Whole flat in 3D on the Rooms tab."
+    },
     {
       "date": "2026-12-16",
       "summary": "3D view: master bedroom walls, window and doors measured from a SketchUp model (clear 2.90 × 4.79 m, real wall thicknesses)."

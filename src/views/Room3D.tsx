@@ -1,21 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { m } from "../plan";
-import { modelFor, roomSize, type Block, type Opening } from "../model3d";
+import { FLAT, NOTES, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
+import { useApp } from "../store";
 
 /**
- * A 3D model of one room, built from the dimensioned floor plan (src/plan.ts) and src/model3d.ts.
- * The scene is in metres: plan x → x, plan y → z, height → y. Walls nearest the camera are cut down
- * so you can see in (like a doll's house); standing at eye level shows them all, with the ceiling.
+ * The flat in 3D, from src/model3d.ts: one room at a time, or the whole flat.
+ * The scene is in metres: plan x → x, plan y → z, height → y. The walls are the flat's outline minus each
+ * room's clear floor, cut into blocks on a grid of every measured line, with the doors and windows cut out.
+ * In a room, the walls nearest the camera are cut down so you can see in (like a doll's house); standing at
+ * eye level shows them all, with the ceiling. The whole flat has low or full-height walls.
  */
 
-type Pt = [number, number];
 type ViewName = "overview" | "top" | "eye";
+export const WHOLE_FLAT = "flat";
 
-const T = 0.1; // wall thickness where a room has no measured outline, m (centred on the plan's lines)
-const STUB = 0.12; // height of a cut-away wall
-const WALL = "#f3f1ec", FLOOR_OAK = "#a87b4f", FRAME_WINDOW = "#4a4340", FRAME_DOOR = "#8a5a33";
+const STUB = 120; // height of a cut-away wall, mm
+const LOW = 1200; // height of the walls in the whole flat's low-wall view, mm
+const MARGIN = 400; // how far past a room's edge its walls reach, mm (thicker than any wall)
+const WALL = "#f3f1ec", FRAME_WINDOW = "#4a4340", FRAME_DOOR = "#8a5a33", THRESHOLD = "#bdb5a9";
 const FONT = "system-ui, -apple-system, Segoe UI, sans-serif";
 
 function inside([x, y]: Pt, poly: Pt[]) {
@@ -26,44 +31,75 @@ function inside([x, y]: Pt, poly: Pt[]) {
   }
   return hit;
 }
+const within = (o: { x0: number; y0: number; x1: number; y1: number }, [x, y]: Pt) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1;
 
-/** Vinyl planks (1216 × 180 mm, Royal Oak) as a repeating texture: 2 planks long, 8 rows, joints staggered. */
-function plankTexture() {
-  const W = 1216 * 2, H = 180 * 8, s = 0.5;
-  const c = document.createElement("canvas");
-  c.width = W * s; c.height = H * s;
-  const g = c.getContext("2d")!;
-  for (let r = 0; r < 8; r++) {
-    const off = ((r * 3) % 8) * 152;
-    for (let k = -1; k < 3; k++) {
-      const x = (off + k * 1216) * s, shade = 0.9 + ((r * 7 + k * 3 + 8) % 5) * 0.035;
-      const base = new THREE.Color(FLOOR_OAK).multiplyScalar(shade);
-      g.fillStyle = `#${base.getHexString()}`;
-      g.fillRect(x, r * 180 * s, 1216 * s, 180 * s);
-      g.strokeStyle = "rgba(60,35,15,.35)"; g.lineWidth = 1.5;
-      g.strokeRect(x, r * 180 * s, 1216 * s, 180 * s);
-      // A little grain.
-      g.strokeStyle = "rgba(70,40,15,.12)"; g.lineWidth = 1;
-      for (let q = 0; q < 4; q++) {
-        const y = (r * 180 + 30 + q * 38 + ((k + r) % 3) * 6) * s;
-        g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 400 * s, y - 6, x + 800 * s, y + 6, x + 1216 * s, y); g.stroke();
-      }
-    }
-  }
+function canvasTexture(wMm: number, hMm: number, draw: (g: CanvasRenderingContext2D, s: number) => void) {
+  const s = 0.5, c = document.createElement("canvas");
+  c.width = wMm * s; c.height = hMm * s;
+  draw(c.getContext("2d")!, s);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1 / ((1216 * 2) / 1000), 1 / ((180 * 8) / 1000));
+  tex.repeat.set(1000 / wMm, 1000 / hMm);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;
+}
+const shade = (hex: string, k: number) => `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
+
+/** Vinyl planks (1216 × 180 mm, Royal Oak): 2 planks long, 8 rows, joints staggered. */
+function plankTexture() {
+  return canvasTexture(1216 * 2, 180 * 8, (g, s) => {
+    for (let r = 0; r < 8; r++) {
+      const off = ((r * 3) % 8) * 152;
+      for (let k = -1; k < 3; k++) {
+        const x = (off + k * 1216) * s;
+        g.fillStyle = shade("#a87b4f", 0.9 + ((r * 7 + k * 3 + 8) % 5) * 0.035);
+        g.fillRect(x, r * 180 * s, 1216 * s, 180 * s);
+        g.strokeStyle = "rgba(60,35,15,.35)"; g.lineWidth = 1.5;
+        g.strokeRect(x, r * 180 * s, 1216 * s, 180 * s);
+        g.strokeStyle = "rgba(70,40,15,.12)"; g.lineWidth = 1;
+        for (let q = 0; q < 4; q++) {
+          const y = (r * 180 + 30 + q * 38 + ((k + r) % 3) * 6) * s;
+          g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 400 * s, y - 6, x + 800 * s, y + 6, x + 1216 * s, y); g.stroke();
+        }
+      }
+    }
+  });
+}
+
+/** Tiles w × h mm, 4 × 4 of them with a little variation, and grout lines. */
+function tileTexture(w: number, h: number, color: string, speckle = 0) {
+  return canvasTexture(w * 4, h * 4, (g, s) => {
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) {
+      g.fillStyle = shade(color, 0.96 + ((r * 5 + k * 3) % 4) * 0.02);
+      g.fillRect(k * w * s, r * h * s, w * s, h * s);
+      for (let q = 0; q < speckle; q++) {
+        g.fillStyle = `rgba(60,60,60,${0.08 + ((q * 7) % 5) * 0.03})`;
+        g.fillRect((k * w + ((q * 97 + r * 31) % w)) * s, (r * h + ((q * 53 + k * 17) % h)) * s, 2, 2);
+      }
+      g.strokeStyle = "rgba(90,80,70,.45)"; g.lineWidth = 2;
+      g.strokeRect(k * w * s, r * h * s, w * s, h * s);
+    }
+  });
+}
+
+/** Floors from the flat's finishes (Home tab facts and sample board). */
+function floorMaterials(): Record<FloorKind, THREE.MeshStandardMaterial> {
+  const make = (map: THREE.Texture, roughness = 0.7) => new THREE.MeshStandardMaterial({ map, roughness, side: THREE.DoubleSide });
+  return {
+    vinyl: make(plankTexture()),
+    kitchen: make(tileTexture(600, 600, "#ece4d4"), 0.5),
+    bath: make(tileTexture(600, 300, "#cbcac6", 40), 0.55),
+    yard: make(tileTexture(300, 600, "#d8d2c8"), 0.6),
+    entrance: make(tileTexture(600, 300, "#8f8a84", 30), 0.6),
+  };
 }
 
 /** A text label that always faces the camera, `h` metres tall. */
 function label(text: string, h = 0.16, strong = false, onTop = false) {
   const c = document.createElement("canvas"), g = c.getContext("2d")!, px = 64;
   g.font = `${strong ? 700 : 600} ${px}px ${FONT}`;
-  const w = Math.ceil(g.measureText(text).width) + px;
-  c.width = w; c.height = Math.round(px * 1.6);
+  c.width = Math.ceil(g.measureText(text).width) + px; c.height = Math.round(px * 1.6);
   g.font = `${strong ? 700 : 600} ${px}px ${FONT}`;
   g.fillStyle = "rgba(255,253,249,.94)";
   g.beginPath(); g.roundRect(0, 0, c.width, c.height, c.height / 2); g.fill();
@@ -77,152 +113,236 @@ function label(text: string, h = 0.16, strong = false, onTop = false) {
   return sprite;
 }
 
-function box(w: number, h: number, d: number, color: string, opts: Partial<THREE.MeshStandardMaterialParameters> = {}) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...opts }));
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
+/**
+ * The walls on a grid of every measured line: each grid cell is wall or not, and each height band of it is
+ * solid unless a door or window is there. `geometry` merges the cells `pick` chooses into boxes.
+ */
+function wallGrid(extraX: number[], extraY: number[]) {
+  const coords = (k: 0 | 1, extra: number[]) => {
+    const all = [...FLAT.outer, ...FLAT.holes.flat()].map((p) => p[k]);
+    for (const o of FLAT.openings) all.push(k ? o.y0 : o.x0, k ? o.y1 : o.x1);
+    return [...new Set([...all, ...extra])].sort((a, b) => a - b);
+  };
+  const xs = coords(0, extraX), ys = coords(1, extraY);
+  const nx = xs.length - 1, ny = ys.length - 1;
+  const centre = (i: number, j: number): Pt => [(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2];
+  const wall: boolean[][] = [];
+  for (let j = 0; j < ny; j++) {
+    wall.push([]);
+    for (let i = 0; i < nx; i++) {
+      const c = centre(i, j);
+      wall[j].push(inside(c, FLAT.outer) && !FLAT.holes.some((h) => inside(c, h)));
+    }
+  }
+  const openAt = (i: number, j: number, z0: number, z1: number) => FLAT.openings.some((o) => within(o, centre(i, j)) && o.bottom <= z0 && o.top >= z1);
+
+  /** Merged boxes for the wall cells where `pick` is true, up to `cut` mm high. */
+  function geometry(pick: (i: number, j: number) => boolean, cut: number, toScene: (x: number, y: number) => THREE.Vector3) {
+    const zs = [...new Set([0, FLAT.height, ...FLAT.openings.flatMap((o) => [o.bottom, o.top])])].filter((z) => z < cut).sort((a, b) => a - b);
+    zs.push(Math.min(cut, FLAT.height));
+    const boxes: THREE.BufferGeometry[] = [];
+    for (let b = 0; b + 1 < zs.length; b++) {
+      const z0 = zs[b], z1 = zs[b + 1];
+      const on = (i: number, j: number) => wall[j][i] && pick(i, j) && !openAt(i, j, z0, z1);
+      // Runs along each row, merged down the rows while they stay the same.
+      let open = new Map<string, { i0: number; i1: number; j0: number }>();
+      for (let j = 0; j <= ny; j++) {
+        const next = new Map<string, { i0: number; i1: number; j0: number }>();
+        if (j < ny) {
+          for (let i = 0; i < nx;) {
+            if (!on(i, j)) { i++; continue; }
+            let k = i;
+            while (k < nx && on(k, j)) k++;
+            const key = `${i},${k}`;
+            next.set(key, open.get(key) ?? { i0: i, i1: k, j0: j });
+            i = k;
+          }
+        }
+        for (const [key, r] of open) {
+          if (next.has(key)) continue;
+          const a = toScene(xs[r.i0], ys[r.j0]), c = toScene(xs[r.i1], ys[j]);
+          const g = new THREE.BoxGeometry(c.x - a.x, (z1 - z0) / 1000, c.z - a.z);
+          g.translate((a.x + c.x) / 2, (z0 + z1) / 2000, (a.z + c.z) / 2);
+          boxes.push(g);
+        }
+        open = next;
+      }
+    }
+    return boxes.length ? mergeGeometries(boxes) : null;
+  }
+  return { nx, ny, centre, wall, geometry };
 }
 
-type Wall = { full: THREE.Group; stub: THREE.Group; tags: THREE.Group; mid: THREE.Vector3; out: THREE.Vector3 };
-
-function buildRoom(roomId: string) {
-  const { plan, model } = modelFor(roomId)!;
-  // A measured clear outline has walls built outwards from it; the plan's outline has walls centred on it.
-  const measured = !!model.outline;
-  const poly = model.outline ?? plan.poly;
-  const thick = (i: number) => (measured ? (model.thickness?.[(i + poly.length) % poly.length] ?? 100) / 1000 : T);
-  const H = model.height / 1000;
-  const size3d = roomSize(plan, model);
-  let area2 = 0;
-  poly.forEach(([x, y], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; area2 += x * y2 - x2 * y; });
-  /** Whether the room's corner at poly[i] points outwards (walls there overlap outside the room). */
-  const convex = (i: number) => {
-    const [a, b, c] = [poly[(i - 1 + poly.length) % poly.length], poly[i], poly[(i + 1) % poly.length]];
-    const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
-    return Math.sign(cross) === Math.sign(area2);
+/** Frames (and glass) for a door or window, laid along its wall. */
+function openingFrame(o: Opening, at: THREE.Vector3, mats: { window: THREE.Material; door: THREE.Material; glass: THREE.Material }) {
+  const g = new THREE.Group();
+  const alongX = o.x1 - o.x0 >= o.y1 - o.y0;
+  const W = (alongX ? o.x1 - o.x0 : o.y1 - o.y0) / 1000, t = (alongX ? o.y1 - o.y0 : o.x1 - o.x0) / 1000 + 0.02;
+  const bot = o.bottom / 1000, top = o.top / 1000, f = 0.05, mat = o.kind === "window" ? mats.window : mats.door;
+  const bar = (x0: number, x1: number, y0: number, y1: number, depth = t) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, depth), mat);
+    mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0);
+    mesh.castShadow = true;
+    g.add(mesh);
   };
-  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const cx = (minX + maxX) / 2000, cz = (minY + maxY) / 2000;
-  // Scene coordinates centred on the room.
-  const P = (x: number, y: number) => new THREE.Vector3(x / 1000 - cx, 0, y / 1000 - cz);
-
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#2a231d");
-  const labels = new THREE.Group(), furniture = new THREE.Group(), ceiling = new THREE.Group();
-  scene.add(labels, furniture, ceiling);
-
-  scene.add(new THREE.HemisphereLight("#fffaf0", "#8a7560", 1.4), new THREE.AmbientLight("#fff6ea", 0.5));
-  const sun = new THREE.DirectionalLight("#fff4e0", 1.6);
-  sun.position.set(-2, 6, -4);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.5, far: 20 });
-  sun.shadow.bias = -0.0005;
-  scene.add(sun);
-
-  // Floor, from the room's outline.
-  const shape = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x / 1000 - cx, -(y / 1000 - cz))));
-  const floor = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ map: plankTexture(), roughness: 0.7, side: THREE.DoubleSide }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
-  const ceil = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: "#fbfaf7", emissive: "#e9e4da", emissiveIntensity: 0.55, side: THREE.DoubleSide }));
-  ceil.rotation.x = -Math.PI / 2;
-  ceil.position.y = H;
-  ceiling.add(ceil);
-  ceiling.visible = false;
-
-  // Walls: one per edge of the outline, cut around the doors and windows on it.
-  const wallMat = new THREE.MeshStandardMaterial({ color: WALL, roughness: 0.95 });
-  const walls: Wall[] = [];
-  poly.forEach((a, i) => {
-    const b = poly[(i + 1) % poly.length];
-    const A = P(...a), B = P(...b);
-    const len = A.distanceTo(B), dir = B.clone().sub(A).normalize();
-    // Which side is the room? Step a little off the middle of the edge and see if it's inside.
-    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, n: Pt = [-(b[1] - a[1]) / (len * 1000), (b[0] - a[0]) / (len * 1000)];
-    const inSign = inside([mx + n[0] * 50, my + n[1] * 50], poly) ? 1 : -1;
-    const out = new THREE.Vector3(-n[0] * inSign, 0, -n[1] * inSign);
-    const angle = Math.atan2(-dir.z, dir.x);
-    // Wall thickness, how far its middle sits from the outline (outwards), and how far it runs past each end to close the corners.
-    const t = thick(i);
-    const zOff = measured ? out.dot(new THREE.Vector3(-dir.z, 0, dir.x)) * (t / 2) : 0;
-    const ext0 = measured ? (convex(i) ? thick(i - 1) : 0) : T / 2;
-    const ext1 = measured ? (convex((i + 1) % poly.length) ? thick(i + 1) : 0) : T / 2;
-
-    const full = new THREE.Group(), stub = new THREE.Group();
-    const place = (g: THREE.Group) => { g.position.copy(A); g.rotation.y = angle; return g; };
-    place(full); place(stub);
-    // Pieces along the edge (local x from -ext0 to len + ext1, so corners close), y up.
-    const piece = (g: THREE.Group, x0: number, x1: number, y0: number, y1: number, mat = wallMat) => {
-      if (x1 - x0 < 1e-3 || y1 - y0 < 1e-3) return;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, t), mat);
-      mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, zOff);
-      mesh.castShadow = mesh.receiveShadow = true;
-      g.add(mesh);
-    };
-    const ops = model.openings.filter((o) => o.edge === i).sort((p, q) => p.from - q.from);
-    let x = -ext0;
-    for (const o of ops) {
-      const o0 = o.from / 1000, o1 = o.to / 1000, bot = o.bottom / 1000, top = o.top / 1000;
-      piece(full, x, o0, 0, H); piece(stub, x, o0, 0, STUB);
-      piece(full, o0, o1, 0, bot); piece(stub, o0, o1, 0, Math.min(bot, STUB));
-      piece(full, o0, o1, top, H);
-      addOpening(full, o, o0, o1, bot, top, t, zOff);
-      x = o1;
-    }
-    piece(full, x, len + ext1, 0, H); piece(stub, x, len + ext1, 0, STUB);
-    stub.visible = false;
-    scene.add(full, stub);
-    const tags = new THREE.Group();
-    labels.add(tags);
-    walls.push({ full, stub, tags, mid: A.clone().add(B).multiplyScalar(0.5), out });
-
-    // Labels for what's in this wall.
-    for (const o of ops) {
-      const along = (o.from + o.to) / 2000, w = (o.to - o.from) / 1000;
-      const s = label(`${o.label} · ${o.approx ? "≈ " : ""}${m(o.to - o.from)} m`, 0.13);
-      s.position.copy(A).addScaledVector(dir, along).addScaledVector(out, -0.35);
-      s.position.y = o.kind === "window" ? o.top / 1000 + 0.2 : 2.3;
-      if (w > 0) tags.add(s);
-    }
-  });
-
-  // Doors and windows: frames in the wall opening, glass in windows.
-  function addOpening(g: THREE.Group, o: Opening, x0: number, x1: number, bot: number, top: number, t: number, zOff: number) {
-    const f = 0.05, depth = t + 0.02, color = o.kind === "window" ? FRAME_WINDOW : FRAME_DOOR;
-    const bar = (bx0: number, bx1: number, by0: number, by1: number) => {
-      const mesh = box(bx1 - bx0, by1 - by0, depth, color, { roughness: 0.6 });
-      mesh.position.set((bx0 + bx1) / 2, (by0 + by1) / 2, zOff);
-      g.add(mesh);
-    };
-    bar(x0, x0 + f, bot, top); bar(x1 - f, x1, bot, top); bar(x0, x1, top - f, top);
-    if (o.kind === "window") {
-      bar(x0, x1, bot, bot + f);
-      // A 3 × 3 grid like the tour photos: two mullions, two transoms.
-      for (const t of [1 / 3, 2 / 3]) {
-        const mx = x0 + (x1 - x0) * t;
-        bar(mx - f / 2, mx + f / 2, bot, top);
-      }
-      for (const t of [0.22, 0.75]) {
-        const my = bot + (top - bot) * t;
-        bar(x0, x1, my - f / 2, my + f / 2);
-      }
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, top - bot),
-        new THREE.MeshStandardMaterial({ color: "#cfe3ee", transparent: true, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide }));
-      glass.position.set((x0 + x1) / 2, (bot + top) / 2, zOff);
+  const x0 = -W / 2, x1 = W / 2;
+  bar(x0, x0 + f, bot, top); bar(x1 - f, x1, bot, top); bar(x0, x1, top - f, top);
+  if (o.kind === "window") {
+    bar(x0, x1, bot, bot + f);
+    if (o.label.startsWith("Louvred")) {
+      for (let y = bot + 0.1; y < top - 0.05; y += 0.1) bar(x0, x1, y - 0.012, y + 0.012, 0.06);
+    } else {
+      const cols = W > 1.2 ? 3 : W > 0.7 ? 2 : 1;
+      for (let k = 1; k < cols; k++) bar(x0 + (W * k) / cols - f / 2, x0 + (W * k) / cols + f / 2, bot, top);
+      for (const r of top - bot > 1.2 ? [0.22, 0.75] : [0.5]) bar(x0, x1, bot + (top - bot) * r - f / 2, bot + (top - bot) * r + f / 2);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(W, top - bot), mats.glass);
+      glass.position.set(0, (bot + top) / 2, 0);
       g.add(glass);
     }
   }
+  g.position.copy(at);
+  if (!alongX) g.rotation.y = Math.PI / 2;
+  return g;
+}
 
-  const addBlock = (parent: THREE.Group, b: Block) => {
+type WallGroup = { full: THREE.Group; stub: THREE.Group; tags: THREE.Group; mid: THREE.Vector3; out: THREE.Vector3 };
+
+function buildScene(focus: string, names: (id: string) => string) {
+  const flat = focus === WHOLE_FLAT;
+  const room = flat ? null : ROOMS3D[focus];
+  const H = FLAT.height / 1000;
+  const extent = flat ? FLAT.outer : room!.outline;
+  const xs = extent.map((p) => p[0]), ys = extent.map((p) => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const cx = (minX + maxX) / 2000, cz = (minY + maxY) / 2000;
+  const P = (x: number, y: number) => new THREE.Vector3(x / 1000 - cx, 0, y / 1000 - cz);
+  // How big a space the camera frames: small rooms (bathrooms, yard) get some room around them.
+  const size = Math.max(4.5, Math.max(maxX - minX, maxY - minY) / 1000);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#2a231d");
+  const labels = new THREE.Group(), furniture = new THREE.Group(), ceiling = new THREE.Group(), dims = new THREE.Group();
+  scene.add(labels, furniture, ceiling, dims);
+  scene.add(new THREE.HemisphereLight("#fffaf0", "#8a7560", 1.4), new THREE.AmbientLight("#fff6ea", 0.5));
+  const sun = new THREE.DirectionalLight("#fff4e0", 1.6);
+  const reach = size / 2 + 1;
+  sun.position.set(-reach * 0.4, 6 + size * 0.3, -reach * 0.8);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 20 + size * 2 });
+  sun.shadow.bias = -0.0005;
+  scene.add(sun);
+
+  const shapeOf = (poly: Pt[]) => new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x / 1000 - cx, -(y / 1000 - cz))));
+  const floors = floorMaterials();
+  for (const [id, r] of flat ? Object.entries(ROOMS3D) : [[focus, room!] as const]) {
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(r.outline)), floors[r.floor]);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    if (flat) {
+      const s = roomSize(id), c = P((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2);
+      const tag = label(`${names(id)} · ${m(s.w)} × ${m(s.d)}`, 0.24, true, true);
+      tag.position.set(c.x, 1.45, c.z);
+      labels.add(tag);
+    }
+  }
+  if (room) {
+    const ceil = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(room.outline)), new THREE.MeshStandardMaterial({ color: "#fbfaf7", emissive: "#e9e4da", emissiveIntensity: 0.55, side: THREE.DoubleSide }));
+    ceil.rotation.x = -Math.PI / 2;
+    ceil.position.y = H;
+    ceiling.add(ceil);
+    ceiling.visible = false;
+  }
+
+  // In a room: one group of walls for each edge of its floor, reaching MARGIN outwards (and past corners
+  // that point outwards), so the walls between the camera and the room can be cut down.
+  const poly = room?.outline ?? [];
+  let area2 = 0;
+  poly.forEach(([x, y], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; area2 += x * y2 - x2 * y; });
+  const convex = (i: number) => {
+    const n = poly.length, [a, b, c] = [poly[(i - 1 + n) % n], poly[i], poly[(i + 1) % n]];
+    return Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) === Math.sign(area2);
+  };
+  const zones = poly.map((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    const dx = Math.sign(b[0] - a[0]), dy = Math.sign(b[1] - a[1]);
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    const n: Pt = [-dy, dx];
+    const sgn = inside([mx + n[0] * 20, my + n[1] * 20], poly) ? -1 : 1; // along n is outwards when 1
+    const e0 = convex(i) ? MARGIN : 0, e1 = convex((i + 1) % poly.length) ? MARGIN : 0;
+    // The zone: along the edge (extended at outward corners), and MARGIN deep on the outside.
+    const ends = dx ? [a[0] - dx * e0, b[0] + dx * e1] : [a[1] - dy * e0, b[1] + dy * e1];
+    const fixed = dx ? a[1] : a[0], deep = fixed + sgn * MARGIN * (dx ? n[1] : n[0]);
+    const along0 = Math.min(...ends), along1 = Math.max(...ends), across0 = Math.min(fixed, deep), across1 = Math.max(fixed, deep);
+    const r = dx ? { x0: along0, x1: along1, y0: across0, y1: across1 } : { x0: across0, x1: across1, y0: along0, y1: along1 };
+    return { ...r, mid: P(mx, my), out: new THREE.Vector3(n[0] * sgn, 0, n[1] * sgn) };
+  });
+  const grid = wallGrid(zones.flatMap((z) => [z.x0, z.x1]), zones.flatMap((z) => [z.y0, z.y1]));
+  const zoneOf = (p: Pt) => zones.findIndex((z) => p[0] >= z.x0 && p[0] <= z.x1 && p[1] >= z.y0 && p[1] <= z.y1);
+  const groupOf: number[][] = [];
+  for (let j = 0; j < grid.ny; j++) {
+    groupOf.push([]);
+    for (let i = 0; i < grid.nx; i++) groupOf[j].push(flat ? 0 : grid.wall[j][i] ? zoneOf(grid.centre(i, j)) : -1);
+  }
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: WALL, roughness: 0.95 });
+  const lowPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), LOW / 1000);
+  const frameMats = {
+    window: new THREE.MeshStandardMaterial({ color: FRAME_WINDOW, roughness: 0.6 }),
+    door: new THREE.MeshStandardMaterial({ color: FRAME_DOOR, roughness: 0.6 }),
+    glass: new THREE.MeshStandardMaterial({ color: "#cfe3ee", transparent: true, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide }),
+  };
+  const meshOf = (geo: THREE.BufferGeometry | null) => {
+    const mesh = new THREE.Mesh(geo ?? new THREE.BufferGeometry(), wallMat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  };
+  const groups: WallGroup[] = (flat ? [{ mid: new THREE.Vector3(), out: new THREE.Vector3() }] : zones).map((z, k) => {
+    const pick = (i: number, j: number) => groupOf[j][i] === k;
+    const full = new THREE.Group(), stub = new THREE.Group(), tags = new THREE.Group();
+    full.add(meshOf(grid.geometry(pick, FLAT.height, P)));
+    stub.add(meshOf(grid.geometry(pick, flat ? LOW : STUB, P)));
+    stub.visible = false;
+    scene.add(full, stub);
+    labels.add(tags);
+    return { full, stub, tags, mid: z.mid, out: z.out };
+  });
+
+  // Doors and windows: frames in the openings (and a threshold under doors); in a room, only its own.
+  const roomOpenings: Opening[] = [];
+  for (const o of FLAT.openings) {
+    const c: Pt = [(o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2];
+    const k = flat ? 0 : zoneOf(c);
+    if (k < 0) continue;
+    const g = groups[k], at = P(...c);
+    // In the whole flat, frames sit outside the wall groups so they stay when the walls are low (clipped instead).
+    (flat ? scene : g.full).add(openingFrame(o, at, frameMats));
+    if (o.bottom === 0) {
+      const sill = new THREE.Mesh(new THREE.BoxGeometry((o.x1 - o.x0) / 1000, 0.004, (o.y1 - o.y0) / 1000), new THREE.MeshStandardMaterial({ color: THRESHOLD, roughness: 0.8 }));
+      sill.position.set(at.x, 0.002, at.z);
+      sill.receiveShadow = true;
+      scene.add(sill);
+    }
+    if (!flat) {
+      roomOpenings.push(o);
+      const w = Math.max(o.x1 - o.x0, o.y1 - o.y0);
+      const s = label(`${o.label} · ${m(w)} m`, 0.13);
+      s.position.copy(at).addScaledVector(zones[k].out, -0.45);
+      s.position.y = o.kind === "window" ? o.top / 1000 + 0.18 : 2.3;
+      g.tags.add(s);
+    }
+  }
+
+  // Fixtures and furniture.
+  const addBlock = (parent: THREE.Object3D, b: Block) => {
     const z0 = (b.z0 ?? 0) / 1000, z1 = b.z1 / 1000;
-    const mesh = box((b.x1 - b.x0) / 1000, z1 - z0, (b.y1 - b.y0) / 1000, b.color);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry((b.x1 - b.x0) / 1000, z1 - z0, (b.y1 - b.y0) / 1000), new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.85 }));
+    mesh.castShadow = mesh.receiveShadow = true;
     const c = P((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
     mesh.position.set(c.x, (z0 + z1) / 2, c.z);
     parent.add(mesh);
-    if (!b.quiet) {
+    if (!b.quiet && !flat) {
       const s = label(`${b.approx ? "≈ " : ""}${b.label}`, 0.12);
       s.position.set(c.x, z1 + 0.35, c.z);
       labels.add(s);
@@ -230,49 +350,70 @@ function buildRoom(roomId: string) {
   };
   const fixtures = new THREE.Group();
   scene.add(fixtures);
-  model.fixtures.forEach((b) => addBlock(fixtures, b));
-  model.furniture.forEach((b) => addBlock(furniture, b));
+  for (const r of flat ? Object.values(ROOMS3D) : [room!]) {
+    r.fixtures?.forEach((b) => addBlock(fixtures, b));
+    r.furniture?.forEach((b) => addBlock(furniture, b));
+  }
 
-  // Overall sizes, on the floor just outside the room: width along the top (from the right-hand wall), depth down the right.
-  const dims = new THREE.Group();
-  const dimLine = (from: THREE.Vector3, to: THREE.Vector3, text: string) => {
-    const mat = new THREE.LineBasicMaterial({ color: "#fff" });
-    const tick = to.clone().sub(from).normalize().cross(new THREE.Vector3(0, 1, 0)).multiplyScalar(0.12);
-    for (const [p, q] of [[from, to], [from.clone().add(tick), from.clone().sub(tick)], [to.clone().add(tick), to.clone().sub(tick)]]) {
-      dims.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, q]), mat));
-    }
-    const s = label(text, 0.2, true, true);
-    s.position.copy(from).add(to).multiplyScalar(0.5);
-    s.position.y = 0.15;
-    dims.add(s);
-  };
-  const y = 0.01, gap = 0.45 + (measured ? 0.25 : 0);
-  dimLine(P(Math.max(minX, maxX - size3d.w), minY).setY(y).add(new THREE.Vector3(0, 0, -gap)), P(maxX, minY).setY(y).add(new THREE.Vector3(0, 0, -gap)), `${size3d.approx ? "≈ " : ""}${m(size3d.w)} m`);
-  dimLine(P(maxX, minY).setY(y).add(new THREE.Vector3(gap, 0, 0)), P(maxX, maxY).setY(y).add(new THREE.Vector3(gap, 0, 0)), `${size3d.approx ? "≈ " : ""}${m(size3d.d)} m`);
-  scene.add(dims);
+  // The room's width and depth, on the floor just outside it: along the top and down the right.
+  if (!flat) {
+    const s = roomSize(focus);
+    const dimLine = (from: THREE.Vector3, to: THREE.Vector3, text: string) => {
+      const mat = new THREE.LineBasicMaterial({ color: "#fff" });
+      const tick = to.clone().sub(from).normalize().cross(new THREE.Vector3(0, 1, 0)).multiplyScalar(0.12);
+      for (const [p, q] of [[from, to], [from.clone().add(tick), from.clone().sub(tick)], [to.clone().add(tick), to.clone().sub(tick)]]) {
+        dims.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, q]), mat));
+      }
+      const tag = label(text, 0.2, true, true);
+      tag.position.copy(from).add(to).multiplyScalar(0.5);
+      tag.position.y = 0.15;
+      dims.add(tag);
+    };
+    const gap = 0.7;
+    dimLine(P(s.x0, s.y0).setY(0.01).add(new THREE.Vector3(0, 0, -gap)), P(s.x1, s.y0).setY(0.01).add(new THREE.Vector3(0, 0, -gap)), `${m(s.w)} m`);
+    dimLine(P(s.x1, s.y0).setY(0.01).add(new THREE.Vector3(gap, 0, 0)), P(s.x1, s.y1).setY(0.01).add(new THREE.Vector3(gap, 0, 0)), `${m(s.d)} m`);
+  }
 
-  const size = Math.max(maxX - minX, maxY - minY) / 1000;
-  const eye = P(model.eye.x, model.eye.y).setY(1.6);
-  const look = (model.eye.look * Math.PI) / 180;
+  const eyeAt = room?.eye ?? { x: (minX + maxX) / 2, y: (minY + maxY) / 2, look: 0 };
+  const eye = P(eyeAt.x, eyeAt.y).setY(1.6);
+  const look = (eyeAt.look * Math.PI) / 180;
   const eyeDir = new THREE.Vector3(Math.sin(look), 0, -Math.cos(look));
-  const isInside = (v: THREE.Vector3) => inside([(v.x + cx) * 1000, (v.z + cz) * 1000], poly) && v.y < H;
-  return { scene, walls, labels, dims, furniture, ceiling, H, size, eye, eyeDir, isInside, plan, model };
+  const isInside = (v: THREE.Vector3) => !flat && inside([(v.x + cx) * 1000, (v.z + cz) * 1000], poly) && v.y < H;
+  /** Whole flat: low walls (cut at LOW, frames clipped to match) or full height. */
+  const setLow = (low: boolean) => {
+    if (!flat) return;
+    groups[0].full.visible = !low;
+    groups[0].stub.visible = low;
+    for (const mat of Object.values(frameMats)) { mat.clippingPlanes = low ? [lowPlane] : []; mat.needsUpdate = true; }
+  };
+  return { scene, groups, labels, dims, furniture, ceiling, size, eye, eyeDir, isInside, setLow, roomOpenings, flat };
 }
 
-export default function Room3D({ roomId, roomName, onClose }: { roomId: string; roomName: string; onClose: () => void }) {
+export default function Room3D({ roomId, onClose }: { roomId: string; onClose: () => void }) {
+  const { rooms } = useApp();
+  const names = useMemo(() => {
+    const byId = new Map(rooms.map((r) => [r.id, r.name]));
+    return (id: string) => byId.get(id) || id.replace(/^r_/, "").replace(/_/g, " ");
+  }, [rooms]);
   const host = useRef<HTMLDivElement>(null);
+  const [focus, setFocus] = useState(ROOMS3D[roomId] ? roomId : WHOLE_FLAT);
+  const flat = focus === WHOLE_FLAT;
   const [view, setView] = useState<ViewName>("overview");
+  const [low, setLow] = useState(() => localStorage.getItem("reno.3dWalls") !== "full");
   const [showFurniture, setShowFurniture] = useState(() => localStorage.getItem("reno.3dFurniture") !== "off");
   const [showLabels, setShowLabels] = useState(() => localStorage.getItem("reno.3dLabels") !== "off");
   const [showInfo, setShowInfo] = useState(() => innerWidth > 700);
   const [error, setError] = useState("");
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildRoom> } | null>(null);
+  const [openings, setOpenings] = useState<Opening[]>([]);
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene> } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  const viewNow = flat && view === "eye" ? "overview" : view;
 
   useEffect(() => { localStorage.setItem("reno.3dFurniture", showFurniture ? "on" : "off"); if (api.current) api.current.room.furniture.visible = showFurniture; }, [showFurniture]);
   useEffect(() => { localStorage.setItem("reno.3dLabels", showLabels ? "on" : "off"); if (api.current) api.current.room.labels.visible = showLabels; }, [showLabels]);
-  useEffect(() => { api.current?.setView(view); }, [view]);
+  useEffect(() => { localStorage.setItem("reno.3dWalls", low ? "low" : "full"); api.current?.room.setLow(low); }, [low]);
+  useEffect(() => { api.current?.setView(viewNow); }, [viewNow]);
 
   useEffect(() => {
     const el = host.current!;
@@ -287,13 +428,16 @@ export default function Room3D({ roomId, roomName, onClose }: { roomId: string; 
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.localClippingEnabled = true;
     el.appendChild(renderer.domElement);
     renderer.domElement.className = "room3d-canvas";
 
-    const room = buildRoom(roomId);
+    const room = buildScene(focus, names);
+    setOpenings(room.roomOpenings);
     room.furniture.visible = showFurniture;
     room.labels.visible = showLabels;
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 100);
+    room.setLow(low);
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
@@ -302,8 +446,8 @@ export default function Room3D({ roomId, roomName, onClose }: { roomId: string; 
       // Step back on tall, narrow screens so the whole room fits.
       const fit = Math.max(1, 1.05 / camera.aspect);
       controls.enableZoom = controls.enablePan = v !== "eye";
-      controls.minDistance = v === "eye" ? 0 : 2;
-      controls.maxDistance = v === "eye" ? Infinity : 25;
+      controls.minDistance = v === "eye" ? 0 : 1;
+      controls.maxDistance = v === "eye" ? Infinity : room.size * 3 + 5;
       controls.maxPolarAngle = v === "eye" ? Math.PI : Math.PI / 2 - 0.05;
       controls.rotateSpeed = v === "eye" ? -0.35 : 1;
       if (v === "eye") {
@@ -313,11 +457,12 @@ export default function Room3D({ roomId, roomName, onClose }: { roomId: string; 
       } else if (v === "top") {
         camera.fov = 45;
         controls.target.set(0, 0, 0);
-        camera.position.set(0, (room.size * 1.9 + 2) * fit, 0.001);
+        camera.position.set(0, (room.size * 1.35 + 2.6) * fit, 0.001);
       } else {
         camera.fov = 50;
-        controls.target.set(0, 0.9, 0);
-        camera.position.set(room.size * 0.55, room.size * 1.05, room.size * 1.25).multiplyScalar(fit).add(controls.target);
+        controls.target.set(0, room.flat ? 0 : 0.9, 0);
+        const k = room.flat ? 0.75 : 1;
+        camera.position.set(room.size * 0.55 * k, room.size * 1.05 * k, room.size * 1.25 * k).multiplyScalar(fit).add(controls.target);
       }
       camera.updateProjectionMatrix();
       controls.update();
@@ -331,7 +476,7 @@ export default function Room3D({ roomId, roomName, onClose }: { roomId: string; 
       camera.updateProjectionMatrix();
     };
     resize();
-    setView(view);
+    setView(viewNow);
     window.addEventListener("resize", resize);
 
     let frame = 0;
@@ -340,9 +485,11 @@ export default function Room3D({ roomId, roomName, onClose }: { roomId: string; 
       controls.update();
       // Doll's house: cut down the walls between the camera and the room, unless you're standing in it.
       const inRoom = room.isInside(camera.position);
-      for (const w of room.walls) {
-        const cut = !inRoom && camera.position.clone().sub(w.mid).setY(0).dot(w.out) > 0.05;
-        w.full.visible = w.tags.visible = !cut; w.stub.visible = cut;
+      if (!room.flat) {
+        for (const w of room.groups) {
+          const cut = !inRoom && camera.position.clone().sub(w.mid).setY(0).dot(w.out) > 0.05;
+          w.full.visible = w.tags.visible = !cut; w.stub.visible = cut;
+        }
       }
       room.ceiling.visible = inRoom;
       room.dims.visible = !inRoom && room.labels.visible;
@@ -371,25 +518,35 @@ export default function Room3D({ roomId, roomName, onClose }: { roomId: string; 
       renderer.domElement.remove();
       api.current = null;
     };
-  }, [roomId]);
+  }, [focus]);
 
-  const info = modelFor(roomId);
-  if (!info) return null;
-  const { plan, model } = info;
-  const size = roomSize(plan, model);
+  const size = flat ? null : roomSize(focus);
+  const room = flat ? null : ROOMS3D[focus];
+  const hasFurniture = flat ? Object.values(ROOMS3D).some((r) => r.furniture?.length) : !!room?.furniture?.length;
+  const ids = Object.keys(ROOMS3D);
+  const title = flat ? "Whole flat" : names(focus);
   return (
-    <div className="tour room3d" role="dialog" aria-modal="true" aria-label={`3D view: ${roomName}`}>
+    <div className="tour room3d" role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
       <div ref={host} className="room3d-host" />
       <header className="tour-bar">
-        <b className="room3d-title">{roomName}</b>
-        <span className="tour-size">{size.approx ? "≈ " : ""}{m(size.w)} × {m(size.d)} m{size.clear ? " clear" : ""} · {model.heightApprox ? "≈ " : ""}{m(model.height)} m high</span>
+        <select value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Room">
+          <option value={WHOLE_FLAT}>Whole flat</option>
+          {ids.map((id) => <option key={id} value={id}>{names(id)}</option>)}
+        </select>
+        {size && <span className="tour-size">{m(size.w)} × {m(size.d)} m clear · {m(FLAT.height)} m high</span>}
         <div className="seg" role="group" aria-label="View">
-          <button className={view === "overview" ? "on" : ""} onClick={() => setView("overview")}>3D</button>
-          <button className={view === "top" ? "on" : ""} onClick={() => setView("top")}>From above</button>
-          <button className={view === "eye" ? "on" : ""} onClick={() => setView("eye")}>Stand in it</button>
+          <button className={viewNow === "overview" ? "on" : ""} onClick={() => setView("overview")}>3D</button>
+          <button className={viewNow === "top" ? "on" : ""} onClick={() => setView("top")}>From above</button>
+          {!flat && <button className={viewNow === "eye" ? "on" : ""} onClick={() => setView("eye")}>Stand in it</button>}
         </div>
+        {flat && (
+          <div className="seg" role="group" aria-label="Walls">
+            <button className={low ? "on" : ""} onClick={() => setLow(true)}>Low walls</button>
+            <button className={!low ? "on" : ""} onClick={() => setLow(false)}>Full walls</button>
+          </div>
+        )}
         <span className="grow" />
-        <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>
+        {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
         <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
         <button className={`tour-plan-btn${showInfo ? " on" : ""}`} onClick={() => setShowInfo(!showInfo)} aria-pressed={showInfo}>ⓘ</button>
         <button className="icon tour-close" onClick={onClose} aria-label="Close 3D view">✕</button>
@@ -398,21 +555,26 @@ export default function Room3D({ roomId, roomName, onClose }: { roomId: string; 
       {showInfo && (
         <aside className="tour-plan room3d-info" aria-label="About this model">
           <div className="tour-plan-head">
-            <b>How this is built</b>
+            <b>{flat ? "Rooms" : "How this is built"}</b>
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
-          <p className="tour-plan-size">{size.w.toLocaleString()} × {size.d.toLocaleString()} mm{size.clear ? " clear" : ""} <span>(about {size.area} m²)</span></p>
+          {size && <p className="tour-plan-size">{size.w.toLocaleString()} × {size.d.toLocaleString()} mm clear <span>(about {size.area} m²)</span></p>}
           <ul>
-            {model.openings.map((o) => <li key={o.label}>{o.label}: {o.approx ? "≈ " : ""}{m(o.to - o.from)} m wide{o.kind === "window" ? `, sill ${m(o.bottom)} m, top ${m(o.top)} m` : `, ${m(o.top)} m high`}</li>)}
+            {flat
+              ? ids.map((id) => { const s = roomSize(id); return <li key={id}><button className="link" onClick={() => setFocus(id)}>{names(id)}</button>: {m(s.w)} × {m(s.d)} m</li>; })
+              : openings.map((o, i) => {
+                  const w = Math.max(o.x1 - o.x0, o.y1 - o.y0);
+                  return <li key={i}>{o.label}: {m(w)} m wide{o.kind === "window" ? `, ${m(o.bottom)}–${m(o.top)} m off the floor` : `, ${m(o.top)} m high`}</li>;
+                })}
           </ul>
-          {model.notes.map((n) => <p key={n} className="tour-plan-note">{n}</p>)}
+          {[...(room?.notes ?? []), ...NOTES].map((n) => <p key={n} className="tour-plan-note">{n}</p>)}
         </aside>
       )}
 
       <footer className="tour-foot">
-        <span>{view === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
-        <span className="muted">{model.outline ? "Measured from a SketchUp model of HDB's plan" : "From HDB's dimensioned floor plan"}</span>
+        <span>{viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
+        <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>

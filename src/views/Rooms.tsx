@@ -333,7 +333,7 @@ export default function Rooms() {
   const [view, setView] = useState<"plan" | "board">(() => (localStorage.getItem("reno.roomsView") === "board" ? "board" : "plan"));
   const pickView = (v: "plan" | "board") => { setView(v); localStorage.setItem("reno.roomsView", v); };
   const detail = useRef<HTMLDivElement>(null);
-  const [viewing3d, setViewing3d] = useState(false);
+  const [viewing3d, setViewing3d] = useState<string | null>(null);
 
   useEffect(() => { if (room) localStorage.setItem("reno.room", room.id); }, [room?.id]);
 
@@ -404,7 +404,7 @@ export default function Rooms() {
           badge={(id) => ideas.filter((i) => i.roomId === id && i.status !== "rejected").length}
           tip={(id) => { const t = ideaTitles(id); return `${nameOf(id) || PLAN_ROOMS[id].label}\n${t.length ? t.join("\n") : "No ideas yet"}`; }}
         />
-        <p className="muted plan-board-hint">Tap a room to see its ideas. The number is how many ideas it has.</p>
+        <p className="muted plan-board-hint">Tap a room to see its ideas. The number is how many ideas it has. <button className="link" onClick={() => setViewing3d("flat")}>🧊 Whole flat in 3D</button></p>
       </div>
       <div className="chips" role="tablist" aria-label="Other rooms">
         {offPlan.length > 0 && <span className="muted chips-label">Not on the plan:</span>}
@@ -425,7 +425,7 @@ export default function Rooms() {
         <select className="compact" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter ideas">
           <option value="all">All ideas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        {hasModel(room.id) && <button onClick={() => setViewing3d(true)}>🧊 3D view</button>}
+        {hasModel(room.id) && <button onClick={() => setViewing3d(room.id)}>🧊 3D view</button>}
         <button data-tour="render" onClick={() => setRendering("flat")}>✦ Render room</button>
         <button className="primary" onClick={() => setEditing(blankIdea(room.id))}>+ Idea</button>
       </div>
@@ -446,9 +446,9 @@ export default function Rooms() {
       {editingWorry && <WorryForm worry={editingWorry} onClose={() => setEditingWorry(null)} />}
       {editing && <IdeaForm idea={editing} onClose={() => setEditing(null)} />}
       {rendering && <RenderDialog room={room} tour={rendering === "tour"} onClose={() => setRendering(null)} />}
-      {viewing3d && hasModel(room.id) && (
+      {viewing3d && (
         <Suspense fallback={<div className="tour"><div className="tour-wait"><span className="spinner big" /></div></div>}>
-          <Room3D roomId={room.id} roomName={room.name} onClose={() => setViewing3d(false)} />
+          <Room3D roomId={viewing3d} onClose={() => setViewing3d(null)} />
         </Suspense>
       )}
       {touring && <Tour startRoom={touring.room} startRender={touring.render} onClose={() => setTouring(null)} />}
