@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-12",
+  "lastUpdated": "2026-12-16",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -621,7 +621,7 @@
       "id": "ideas-crud",
       "name": "Renovation ideas",
       "category": "Frontend — UI & Interactions",
-      "description": "Ideas per room with details, motivation, worries, still-to-decide, photos, source link and status (considering / decided / dropped); filter by status.",
+      "description": "Ideas per room with details, motivation, worries, still-to-decide, photos, source link and status (considering / decided / dropped); filter by status. Remove an idea from its card (with a confirm) or from its edit form.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2261,6 +2261,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-16",
+      "summary": "Ideas: a Remove button on each idea card."
+    },
     {
       "date": "2026-12-12",
       "summary": "To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start."

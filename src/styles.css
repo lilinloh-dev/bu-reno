@@ -91,6 +91,9 @@ code { background: var(--accent-soft); padding: 0 .3em; border-radius: 4px; font
 .idea-head { display: flex; gap: .5rem; align-items: start; justify-content: space-between; margin-bottom: .35rem; }
 .idea-head h3 { font-size: 1.02rem; text-transform: none; letter-spacing: 0; color: var(--ink); margin: 0; }
 .idea-src { display: block; padding: .55rem 1rem; border-top: 1px solid var(--line); font-size: .85rem; text-decoration: none; }
+.idea-foot { display: flex; align-items: center; gap: .5rem; padding: .4rem .7rem .4rem 1rem; border-top: 1px solid var(--line); font-size: .85rem; }
+.idea-foot a { text-decoration: none; }
+.idea-foot button { margin-left: auto; }
 .note { border-radius: 9px; padding: .45rem .65rem; margin-top: .5rem; font-size: .9rem; }
 .note b { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: .1rem; }
 .note p { margin: 0; }

@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-12
+Version 0.1.0 · Last updated 2026-12-16
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -127,7 +127,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Render cards** (`live`, user) — Each render shows its status (generating, progress of 6 for 360°, error), the brief (expandable), Copy brief to clipboard and delete.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
-- **Renovation ideas** (`live`, user) — Ideas per room with details, motivation, worries, still-to-decide, photos, source link and status (considering / decided / dropped); filter by status.
+- **Renovation ideas** (`live`, user) — Ideas per room with details, motivation, worries, still-to-decide, photos, source link and status (considering / decided / dropped); filter by status. Remove an idea from its card (with a confirm) or from its edit form.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Room sizes drawn on the floor** (`live`, user) — 📏 Sizes draws wall-to-wall length and breadth lines on the floor of bedrooms and living room, and a size label in smaller rooms. _Line positions are hand-calibrated per room; other rooms get a label only._
   Files: `src/floor.ts`, `src/pano.ts`, `src/views/Tour.tsx` · Added 2026-12-10
@@ -383,6 +383,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-16 — Ideas: a Remove button on each idea card.
 - 2026-12-12 — To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start.
 - 2026-12-12 — Buy list: filter by necessity, cost, brand, supplier and more; sortable table columns.
 - 2026-12-12 — Added the Feature Log (Settings), FEATURES.md and its generator.

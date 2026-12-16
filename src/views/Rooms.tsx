@@ -72,7 +72,10 @@ function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
         {idea.pending && <div className="note pending"><b>Still to decide</b><p className="pre">{idea.pending}</p></div>}
         {!idea.details && !idea.motivation && !idea.worries && !idea.pending && <p className="muted">Nothing filled in yet. Tap to add details.</p>}
       </div>
-      {idea.sourceUrl && <a className="idea-src" href={idea.sourceUrl} target="_blank" rel="noreferrer">Open source ↗</a>}
+      <div className="idea-foot">
+        {idea.sourceUrl && <a href={idea.sourceUrl} target="_blank" rel="noreferrer">Open source ↗</a>}
+        <button className="link danger" onClick={() => confirmDelete(`"${idea.title || "this idea"}"`) && remove("ideas", idea.id)}>Remove</button>
+      </div>
       {open !== null && <Lightbox ids={idea.images} start={open} onClose={() => setOpen(null)} />}
     </article>
   );
