@@ -9,7 +9,12 @@ export type Home = {
   links?: { label: string; url: string }[];
   /** Plans and documents: an image, or a PDF (`pdf`) with a JPEG of its first page (`previewId`). */
   docs?: { imageId: string; title: string; pdf?: boolean; previewId?: string }[];
+  /** Where furniture stands in the 3D view, by piece ("m:<room>:<piece>" for the model's rough furniture, "p:<product id>" for Buy list items). null = back to the default. */
+  layout3d?: Record<string, Place3D | null>;
 };
+
+/** A piece of furniture's spot in the 3D view: its centre on the plan (mm), turned `rot` degrees (0, 90, 180, 270). */
+export type Place3D = { room: string; x: number; y: number; rot: number; hidden?: boolean };
 
 export type Swatch = { name: string; hex: string; use?: string };
 export type Room = { id: string; name: string; order: number };
@@ -106,7 +111,7 @@ export type Product = {
   brand?: string; model?: string; supplier?: string; link?: string;
   /** Price range seen while shopping around, and the price we actually pay (each, in S$). */
   priceLow?: number; priceHigh?: number; price?: number; qty?: number;
-  specs?: string; size?: string; colour?: string; warranty?: string; deliveryOn?: string;
+  specs?: string; size?: string; /** Width × depth × height (mm) for the 3D view, when `size` doesn't say. */ dims?: { w: number; d: number; h: number }; colour?: string; warranty?: string; deliveryOn?: string;
   dislikes?: string; notes?: string; images: string[];
   /** Types of this item to choose between (e.g. pedestal vs vanity basin), each with short pros and cons. */
   types?: ProductType[];

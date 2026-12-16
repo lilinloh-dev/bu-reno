@@ -14,7 +14,9 @@ export type Pt = [number, number];
 /** A door or window: its footprint in the wall (x0..x1 × y0..y1) and from `bottom` to `top` above the floor. */
 export type Opening = { x0: number; y0: number; x1: number; y1: number; bottom: number; top: number; kind: "door" | "window"; label: string; approx?: boolean };
 /** A box on the floor plan: x0..x1 × y0..y1, from `z0` (default 0) to `z1` above the floor. */
-export type Block = { label: string; x0: number; y0: number; x1: number; y1: number; z0?: number; z1: number; color: string; approx?: boolean; /** Leave off the labels in the 3D view. */ quiet?: boolean };
+export type Block = { label: string; x0: number; y0: number; x1: number; y1: number; z0?: number; z1: number; color: string; approx?: boolean; /** Leave off the labels in the 3D view. */ quiet?: boolean;
+  /** Furniture blocks with the same group move together as one piece (e.g. a bed's frame, mattress and headboard). */
+  group?: string };
 export type FloorKind = "vinyl" | "kitchen" | "bath" | "yard" | "entrance";
 export type RoomShape = {
   /** The room's floor (mm). Open-plan areas share edges with no wall between them. */
@@ -112,9 +114,9 @@ export const ROOMS3D: Record<string, RoomShape> = {
     furniture: [
       // King bed (183 × 190 cm mattress) with the headboard on the right-hand (outside) wall, about 95 cm from
       // the window wall; about 80 cm left at its foot.
-      { label: "King bed (frame ~1.95 × 2.10 m)", x0: 12465, y0: 1300, x1: 14465, y1: 3250, z1: 300, color: OAK },
-      { label: "Mattress 1.83 × 1.90 m", x0: 12525, y0: 1360, x1: 14425, y1: 3190, z0: 300, z1: 560, color: LINEN, quiet: true },
-      { label: "Headboard", x0: 14465, y0: 1300, x1: 14565, y1: 3250, z1: 1100, color: OAK, quiet: true },
+      { label: "King bed (frame ~1.95 × 2.10 m)", group: "bed", x0: 12465, y0: 1300, x1: 14465, y1: 3250, z1: 300, color: OAK },
+      { label: "Mattress 1.83 × 1.90 m", group: "bed", x0: 12525, y0: 1360, x1: 14425, y1: 3190, z0: 300, z1: 560, color: LINEN, quiet: true },
+      { label: "Headboard", group: "bed", x0: 14465, y0: 1300, x1: 14565, y1: 3250, z1: 1100, color: OAK, quiet: true },
       { label: "Bedside + vanity", x0: 14115, y0: 850, x1: 14565, y1: 1300, z1: 550, color: WOOD_LIGHT },
       { label: "Bedside", x0: 14115, y0: 3250, x1: 14565, y1: 3700, z1: 550, color: WOOD_LIGHT },
     ],
@@ -127,7 +129,7 @@ export const ROOMS3D: Record<string, RoomShape> = {
 
 export const NOTES = [
   "Walls, doors and windows: measured from a SketchUp model of HDB's 5-room Type 3, mirrored to match our unit. Sizes are clear floor, wall face to wall face.",
-  "Furniture is rough, from the room's ideas, just for scale.",
+  "Rough furniture is from the room's ideas, for scale. Confirmed Buy list items can be placed with their real sizes, and Arrange moves things around (saved for both of you).",
 ];
 
 export const hasModel = (roomId: string) => roomId in ROOMS3D;

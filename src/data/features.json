@@ -55,13 +55,14 @@
       "id": "page-room-3d",
       "name": "3D view of the flat",
       "category": "Frontend — Pages & Navigation",
-      "description": "Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, rough furniture from a room's ideas.",
+      "description": "Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, rough furniture from a room's ideas. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size, read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
         "src/views/Room3D.tsx",
         "src/model3d.ts",
+        "src/furniture3d.ts",
         "src/views/Rooms.tsx"
       ],
       "addedOn": "2026-12-15"
@@ -2475,6 +2476,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-16",
+      "summary": "3D view: Arrange to move and turn furniture, and place confirmed Buy list items at their real size (layout saved for both)."
+    },
     {
       "date": "2026-12-16",
       "summary": "3D view: the whole flat and every room, measured from the SketchUp model; Whole flat in 3D on the Rooms tab."

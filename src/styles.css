@@ -707,3 +707,16 @@ small.due { color: var(--red); font-weight: 650; }
 .room3d-canvas:active { cursor: grabbing; }
 .room3d-title { font-size: 1rem; }
 .room3d-info ul { margin: .2rem 0 .3rem; padding-left: 1.1rem; font-size: .82rem; line-height: 1.4; }
+.arr h4 { margin: .7rem 0 .2rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
+.arr p { margin: .2rem 0; font-size: .82rem; }
+.arr-sel { background: rgba(255,138,61,.1); border: 1px solid rgba(255,138,61,.45); border-radius: 10px; padding: .5rem .6rem; }
+.arr-gaps { font-variant-numeric: tabular-nums; }
+.arr-actions { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+.arr-actions button, .arr-row > button { font-size: .8rem; padding: .25rem .55rem; }
+.arr-swap { display: block; margin-top: .4rem; font-size: .8rem; }
+.arr-list { list-style: none; padding-left: 0 !important; }
+.arr-list li { padding: .35rem 0; border-top: 1px solid rgba(128,128,128,.2); }
+.arr-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .25rem; }
+.arr-dims { display: inline-flex; align-items: center; gap: .2rem; }
+.arr-dims input { width: 3.4rem; padding: .2rem .3rem; font-size: .8rem; }
+.link.on { font-weight: 700; }

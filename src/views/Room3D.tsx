@@ -4,7 +4,9 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { m } from "../plan";
 import { FLAT, NOTES, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
-import { useApp } from "../store";
+import { save, saveHome, useApp } from "../store";
+import { clampPlace, footprint, furnitureOf, gaps, type Dims, type Piece } from "../furniture3d";
+import type { Place3D, Product } from "../types";
 
 /**
  * The flat in 3D, from src/model3d.ts: one room at a time, or the whole flat.
@@ -348,12 +350,10 @@ function buildScene(focus: string, names: (id: string) => string) {
       labels.add(s);
     }
   };
+  // (Furniture is added separately, by addPieces, so it can move.)
   const fixtures = new THREE.Group();
   scene.add(fixtures);
-  for (const r of flat ? Object.values(ROOMS3D) : [room!]) {
-    r.fixtures?.forEach((b) => addBlock(fixtures, b));
-    r.furniture?.forEach((b) => addBlock(furniture, b));
-  }
+  for (const r of flat ? Object.values(ROOMS3D) : [room!]) r.fixtures?.forEach((b) => addBlock(fixtures, b));
 
   // The room's width and depth, on the floor just outside it: along the top and down the right.
   if (!flat) {
@@ -386,7 +386,51 @@ function buildScene(focus: string, names: (id: string) => string) {
     groups[0].stub.visible = low;
     for (const mat of Object.values(frameMats)) { mat.clippingPlanes = low ? [lowPlane] : []; mat.needsUpdate = true; }
   };
-  return { scene, groups, labels, dims, furniture, ceiling, size, eye, eyeDir, isInside, setLow, roomOpenings, flat };
+  const toPlan = (v: THREE.Vector3): Pt => [(v.x + cx) * 1000, (v.z + cz) * 1000];
+  return { scene, groups, labels, dims, furniture, ceiling, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, P, toPlan };
+}
+
+function disposeTree(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    mesh.geometry?.dispose();
+    for (const mat of ([] as THREE.Material[]).concat((mesh.material as THREE.Material) ?? [])) {
+      (mat as THREE.MeshStandardMaterial).map?.dispose();
+      mat.dispose();
+    }
+  });
+}
+
+/** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
+function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { labels: boolean; showLabels: boolean; selected: string | null }) {
+  for (const c of [...into.children]) { disposeTree(c); into.remove(c); }
+  for (const p of pieces) {
+    const g = new THREE.Group();
+    g.userData.key = p.key;
+    for (const b of p.parts) {
+      const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.85 });
+      if (p.key === opts.selected) { mat.emissive.set("#ff8a3d"); mat.emissiveIntensity = 0.18; }
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry((b.x1 - b.x0) / 1000, (b.z1 - b.z0) / 1000, (b.y1 - b.y0) / 1000), mat);
+      mesh.position.set((b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000);
+      mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+    if (p.key === opts.selected) {
+      const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(p.w / 1000 + 0.02, p.h / 1000 + 0.02, p.d / 1000 + 0.02)), new THREE.LineBasicMaterial({ color: "#ff8a3d" }));
+      box.position.y = p.h / 2000;
+      g.add(box);
+    }
+    if (opts.labels) {
+      const tag = label(`${p.product ? "✓ " : p.approx ? "≈ " : ""}${p.label}`, 0.12);
+      tag.name = "tag";
+      tag.position.y = p.h / 1000 + 0.35;
+      tag.visible = opts.showLabels;
+      g.add(tag);
+    }
+    g.position.copy(P(p.x, p.y));
+    g.rotation.y = -(p.rot * Math.PI) / 180;
+    into.add(g);
+  }
 }
 
 export default function Room3D({ roomId, onClose }: { roomId: string; onClose: () => void }) {
@@ -405,6 +449,15 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const [showInfo, setShowInfo] = useState(() => innerWidth > 700);
   const [error, setError] = useState("");
   const [openings, setOpenings] = useState<Opening[]>([]);
+  const { home, products } = useApp();
+  const furniture = useMemo(() => furnitureOf(home, products), [home, products]);
+  const [arrange, setArrange] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  /** Where the piece being dragged is right now (saved when it's let go). */
+  const [dragAt, setDragAt] = useState<{ key: string; x: number; y: number } | null>(null);
+  const shown = useMemo(() => furniture.placed.filter((p) => flat || p.room === focus), [furniture, flat, focus]);
+  const live = useRef({ arrange, shown, home });
+  live.current = { arrange, shown, home };
   const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene> } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -412,6 +465,8 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
 
   useEffect(() => { localStorage.setItem("reno.3dFurniture", showFurniture ? "on" : "off"); if (api.current) api.current.room.furniture.visible = showFurniture; }, [showFurniture]);
   useEffect(() => { localStorage.setItem("reno.3dLabels", showLabels ? "on" : "off"); if (api.current) api.current.room.labels.visible = showLabels; }, [showLabels]);
+  useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [arrange]);
+  useEffect(() => { setSelected(null); setArrange((a) => a && !flat); }, [focus]);
   useEffect(() => { localStorage.setItem("reno.3dWalls", low ? "low" : "full"); api.current?.room.setLow(low); }, [low]);
   useEffect(() => { api.current?.setView(viewNow); }, [viewNow]);
 
@@ -469,6 +524,52 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     };
     api.current = { setView, room };
 
+    // Arrange: press on a piece to pick it, drag to slide it across the floor (kept inside its room).
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const aim = (e: PointerEvent) => {
+      const r = renderer.domElement.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      return ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!live.current.arrange || e.button !== 0 || e.target !== renderer.domElement || !room.furniture.visible) return;
+      aim(e);
+      let o: THREE.Object3D | null = ray.intersectObjects(room.furniture.children, true)[0]?.object ?? null;
+      while (o && !o.userData.key) o = o.parent;
+      const piece = o && live.current.shown.find((p) => p.key === o!.userData.key);
+      if (!piece) return;
+      e.stopPropagation();
+      e.preventDefault();
+      setSelected(piece.key);
+      const from = aim(e), size = footprint(piece);
+      let at: { x: number; y: number } | null = null;
+      const move = (ev: PointerEvent) => {
+        if (ev.pointerId !== e.pointerId) return;
+        const to = aim(ev);
+        if (!from || !to) return;
+        const start = room.P(piece.x, piece.y).add(to).sub(from);
+        const [x, y] = room.toPlan(start);
+        at = clampPlace(piece.room, x, y, size);
+        // The group is made again when the selection changes, so find it by its key each time.
+        const g = room.furniture.children.find((c) => c.userData.key === piece.key);
+        g?.position.copy(room.P(at.x, at.y));
+        setDragAt({ key: piece.key, ...at });
+      };
+      const up = (ev: PointerEvent) => {
+        if (ev.pointerId !== e.pointerId) return;
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", up);
+        setDragAt(null);
+        if (at && (at.x !== piece.x || at.y !== piece.y)) place(piece, { x: at.x, y: at.y });
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", up);
+    };
+    el.addEventListener("pointerdown", onDown, true);
+
     const resize = () => {
       const w = el.clientWidth, h = el.clientHeight;
       renderer.setSize(w, h);
@@ -504,25 +605,51 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", onKey);
+      el.removeEventListener("pointerdown", onDown, true);
       document.body.style.overflow = "";
       controls.dispose();
-      room.scene.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        mesh.geometry?.dispose();
-        for (const mat of ([] as THREE.Material[]).concat((mesh.material as THREE.Material) ?? [])) {
-          (mat as THREE.MeshStandardMaterial).map?.dispose();
-          mat.dispose();
-        }
-      });
+      disposeTree(room.scene);
       renderer.dispose();
       renderer.domElement.remove();
       api.current = null;
     };
   }, [focus]);
 
+  // The furniture, made again whenever it moves, changes or the selection does.
+  useEffect(() => {
+    const a = api.current;
+    if (a) addPieces(a.room.furniture, shown, a.room.P, { labels: !flat, showLabels, selected });
+  }, [shown, selected, showLabels, focus]);
+
+  /** Saves where a piece stands (both of you see it); `null` puts a model piece back where it started. */
+  function setPlace(key: string, at: Place3D | null) {
+    saveHome({ layout3d: { ...(live.current.home.layout3d ?? {}), [key]: at } });
+  }
+  function place(p: Piece, patch: Partial<Place3D>) {
+    setPlace(p.key, { room: p.room, x: p.x, y: p.y, rot: p.rot, ...patch });
+  }
+  function turn(p: Piece) {
+    const rot = (p.rot + 90) % 360, at = clampPlace(p.room, p.x, p.y, footprint({ ...p, rot }));
+    place(p, { rot, ...at });
+  }
+  /** Puts a confirmed item in this room: where `instead` stands (taking that out), or in the middle. */
+  function putHere(product: Product, dims: Dims, instead?: Piece) {
+    const s = roomSize(focus), rot = instead?.rot ?? 0;
+    const at = clampPlace(focus, instead?.x ?? (s.x0 + s.x1) / 2, instead?.y ?? (s.y0 + s.y1) / 2, footprint({ ...dims, rot }));
+    const layout = { ...(live.current.home.layout3d ?? {}), [`p:${product.id}`]: { room: focus, rot, ...at } };
+    if (instead) layout[instead.key] = { room: instead.room, x: instead.x, y: instead.y, rot: instead.rot, hidden: true };
+    saveHome({ layout3d: layout });
+    setSelected(`p:${product.id}`);
+  }
+  function setDims(p: Product, dims: Dims) {
+    save("products", { ...p, dims });
+  }
+
   const size = flat ? null : roomSize(focus);
   const room = flat ? null : ROOMS3D[focus];
-  const hasFurniture = flat ? Object.values(ROOMS3D).some((r) => r.furniture?.length) : !!room?.furniture?.length;
+  const hasFurniture = shown.length > 0 || !flat;
+  const sel = shown.find((p) => p.key === selected) ?? null;
+  const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
   const ids = Object.keys(ROOMS3D);
   const title = flat ? "Whole flat" : names(focus);
   return (
@@ -546,6 +673,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
           </div>
         )}
         <span className="grow" />
+        {!flat && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => setArrange(!arrange)} aria-pressed={arrange}>✋ Arrange</button>}
         {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
         <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
         <button className={`tour-plan-btn${showInfo ? " on" : ""}`} onClick={() => setShowInfo(!showInfo)} aria-pressed={showInfo}>ⓘ</button>
@@ -555,10 +683,18 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       {showInfo && (
         <aside className="tour-plan room3d-info" aria-label="About this model">
           <div className="tour-plan-head">
-            <b>{flat ? "Rooms" : "How this is built"}</b>
+            <b>{arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
+          {arrange && !flat ? (
+            <ArrangePanel
+              room={focus} names={names} pieces={shown} removed={furniture.removed.filter((p) => p.room === focus)} confirmed={furniture.confirmed}
+              sel={selAt} onSelect={setSelected} onTurn={turn} onPlace={place} onReset={(p) => setPlace(p.key, null)}
+              onRemove={(p) => p.product ? setPlace(p.key, null) : place(p, { hidden: true })}
+              onPutHere={putHere} onDims={setDims}
+            />
+          ) : <>
           {size && <p className="tour-plan-size">{size.w.toLocaleString()} × {size.d.toLocaleString()} mm clear <span>(about {size.area} m²)</span></p>}
           <ul>
             {flat
@@ -569,14 +705,101 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
                 })}
           </ul>
           {[...(room?.notes ?? []), ...NOTES].map((n) => <p key={n} className="tour-plan-note">{n}</p>)}
+          </>}
         </aside>
       )}
 
       <footer className="tour-foot">
-        <span>{viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
+        <span>{arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
+    </div>
+  );
+}
+
+const cm = (mm: number) => Math.round(mm / 10);
+
+/** W × D × H in cm, saved on the Buy list item when all three are filled in. */
+function DimsInput({ dims, onSave }: { dims: Dims | null; onSave: (d: Dims) => void }) {
+  const [v, setV] = useState(() => (dims ? [dims.w, dims.d, dims.h].map(cm).map(String) : ["", "", ""]));
+  useEffect(() => { if (dims) setV([dims.w, dims.d, dims.h].map(cm).map(String)); }, [dims?.w, dims?.d, dims?.h]);
+  const commit = (next: string[]) => {
+    const [w, d, h] = next.map((x) => Math.round(parseFloat(x) * 10));
+    if (w >= 50 && d >= 50 && h >= 10 && (!dims || w !== dims.w || d !== dims.d || h !== dims.h)) onSave({ w, d, h });
+  };
+  return (
+    <span className="arr-dims">
+      {["W", "D", "H"].map((t, i) => (
+        <input key={t} inputMode="numeric" aria-label={`${t} (cm)`} placeholder={t} value={v[i]}
+          onChange={(e) => setV(v.map((x, k) => (k === i ? e.target.value.replace(/[^\d.]/g, "") : x)))}
+          onBlur={() => commit(v)} onKeyDown={(e) => { if (e.key === "Enter") commit(v); }} />
+      ))}
+      <span className="muted">cm</span>
+    </span>
+  );
+}
+
+type Confirmed = { product: Product; dims: Dims | null; place: Place3D | null };
+
+function ArrangePanel(props: {
+  room: string; names: (id: string) => string; pieces: Piece[]; removed: Piece[]; confirmed: Confirmed[]; sel: Piece | null;
+  onSelect: (key: string | null) => void; onTurn: (p: Piece) => void; onPlace: (p: Piece, patch: Partial<Place3D>) => void;
+  onReset: (p: Piece) => void; onRemove: (p: Piece) => void; onPutHere: (p: Product, d: Dims, instead?: Piece) => void; onDims: (p: Product, d: Dims) => void;
+}) {
+  const { room, names, pieces, removed, confirmed, sel } = props;
+  const g = sel && gaps(sel), f = sel && footprint(sel);
+  const swaps = confirmed.filter((c) => c.dims && c.place?.room !== room);
+  const name = (p: Piece) => `${p.approx ? "≈ " : ""}${p.label}`;
+  return (
+    <div className="arr">
+      {sel ? (
+        <div className="arr-sel">
+          <b>{name(sel)}</b>
+          <p className="muted">{m(f!.w)} × {m(f!.d)} m{sel.product ? ` · ${sel.product.status}` : " · rough, for scale"}</p>
+          <p className="arr-gaps" title="Gaps to the walls, as on the plan">
+            To the walls: ↑ {m(g!.top)} · ↓ {m(g!.bottom)} · ← {m(g!.left)} · → {m(g!.right)} m
+          </p>
+          <div className="arr-actions">
+            <button onClick={() => props.onTurn(sel)}>⟳ Turn</button>
+            {!sel.product && (sel.x !== sel.start?.x || sel.y !== sel.start?.y || sel.rot) ? <button onClick={() => props.onReset(sel)}>↺ Reset</button> : null}
+            <button onClick={() => props.onRemove(sel)}>{sel.product ? "Take out" : "Remove"}</button>
+            <button onClick={() => props.onSelect(null)}>Done</button>
+          </div>
+          {!sel.product && swaps.length > 0 && (
+            <label className="arr-swap">Swap for a confirmed item:{" "}
+              <select value="" onChange={(e) => { const c = swaps.find((s) => s.product.id === e.target.value); if (c) props.onPutHere(c.product, c.dims!, sel); }}>
+                <option value="">Choose…</option>
+                {swaps.map((c) => <option key={c.product.id} value={c.product.id}>{c.product.name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      ) : <p className="tour-plan-note">Drag a piece to move it, or tap one to turn, swap or remove it.</p>}
+
+      <h4>In this room</h4>
+      {pieces.length ? (
+        <ul>{pieces.map((p) => <li key={p.key}><button className={`link${p.key === sel?.key ? " on" : ""}`} onClick={() => props.onSelect(p.key)}>{name(p)}</button></li>)}</ul>
+      ) : <p className="muted">Nothing yet.</p>}
+      {removed.length > 0 && (
+        <p className="muted">Removed: {removed.map((p, i) => <span key={p.key}>{i ? ", " : ""}{p.label} <button className="link" onClick={() => props.onReset(p)}>put back</button></span>)}</p>
+      )}
+
+      <h4>Confirmed on the Buy list</h4>
+      {confirmed.length === 0 && <p className="muted">Nothing confirmed yet. Items marked Decided, Ordered or Delivered show up here to place, with their size.</p>}
+      <ul className="arr-list">
+        {confirmed.map(({ product: p, dims, place }) => (
+          <li key={p.id}>
+            <b>{p.name}</b>{p.brand ? ` · ${p.brand}` : ""} <span className="muted">({p.status}{p.size ? `, ${p.size}` : ""})</span>
+            <div className="arr-row">
+              <DimsInput dims={dims} onSave={(d) => props.onDims(p, d)} />
+              {!dims ? <span className="muted">Add its size to place it</span>
+                : place?.room === room ? <button className="link" onClick={() => props.onSelect(`p:${p.id}`)}>Here ✓</button>
+                : <button onClick={() => props.onPutHere(p, dims)}>{place ? `Move here (in ${names(place.room)})` : "Place here"}</button>}
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
