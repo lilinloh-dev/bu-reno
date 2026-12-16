@@ -224,7 +224,9 @@ function buildScene(focus: string, names: (id: string) => string) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#2a231d");
   const labels = new THREE.Group(), furniture = new THREE.Group(), ceiling = new THREE.Group(), dims = new THREE.Group();
-  scene.add(labels, furniture, ceiling, dims);
+  // The ruler's measurements (drawn from React state) and the one being drawn now.
+  const rulers = new THREE.Group(), rulerNow = new THREE.Group();
+  scene.add(labels, furniture, ceiling, dims, rulers, rulerNow);
   scene.add(new THREE.HemisphereLight("#fffaf0", "#8a7560", 1.4), new THREE.AmbientLight("#fff6ea", 0.5));
   const sun = new THREE.DirectionalLight("#fff4e0", 1.6);
   const reach = size / 2 + 1;
@@ -387,7 +389,7 @@ function buildScene(focus: string, names: (id: string) => string) {
     for (const mat of Object.values(frameMats)) { mat.clippingPlanes = low ? [lowPlane] : []; mat.needsUpdate = true; }
   };
   const toPlan = (v: THREE.Vector3): Pt => [(v.x + cx) * 1000, (v.z + cz) * 1000];
-  return { scene, groups, labels, dims, furniture, ceiling, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, P, toPlan };
+  return { scene, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, P, toPlan };
 }
 
 function disposeTree(root: THREE.Object3D) {
@@ -399,6 +401,35 @@ function disposeTree(root: THREE.Object3D) {
       mat.dispose();
     }
   });
+}
+
+type Ruler = { a: THREE.Vector3; b: THREE.Vector3 };
+const RULER = "#ffd23f";
+
+/** A measurement in metres: a bright line from a to b (seen through walls), a dot at each end and its length. */
+function drawRuler(into: THREE.Object3D, a: THREE.Vector3, b?: THREE.Vector3) {
+  const dotMat = new THREE.MeshBasicMaterial({ color: RULER, depthTest: false, transparent: true });
+  const dot = (at: THREE.Vector3) => {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), dotMat);
+    d.position.copy(at);
+    d.renderOrder = 20;
+    into.add(d);
+  };
+  dot(a);
+  if (!b) return;
+  dot(b);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: RULER, depthTest: false, transparent: true }));
+  line.renderOrder = 20;
+  into.add(line);
+  const tag = label(`${m(a.distanceTo(b) * 1000)} m`, 0.22, true, true);
+  tag.position.copy(a).add(b).multiplyScalar(0.5);
+  tag.position.y += 0.1;
+  tag.renderOrder = 21;
+  into.add(tag);
+}
+
+function clearGroup(g: THREE.Object3D) {
+  for (const c of [...g.children]) { disposeTree(c); g.remove(c); }
 }
 
 /** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
@@ -455,18 +486,23 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const [selected, setSelected] = useState<string | null>(null);
   /** Where the piece being dragged is right now (saved when it's let go). */
   const [dragAt, setDragAt] = useState<{ key: string; x: number; y: number } | null>(null);
+  /** The ruler: on or off, its measurements (in the scene's metres), and whether the first end is down. */
+  const [measure, setMeasure] = useState(false);
+  const [rulers, setRulers] = useState<Ruler[]>([]);
+  const [pending, setPending] = useState(false);
   const shown = useMemo(() => furniture.placed.filter((p) => flat || p.room === focus), [furniture, flat, focus]);
-  const live = useRef({ arrange, shown, home });
-  live.current = { arrange, shown, home };
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene> } | null>(null);
+  const live = useRef({ arrange, measure, shown, home });
+  live.current = { arrange, measure, shown, home };
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
   const viewNow = flat && view === "eye" ? "overview" : view;
 
   useEffect(() => { localStorage.setItem("reno.3dFurniture", showFurniture ? "on" : "off"); if (api.current) api.current.room.furniture.visible = showFurniture; }, [showFurniture]);
   useEffect(() => { localStorage.setItem("reno.3dLabels", showLabels ? "on" : "off"); if (api.current) api.current.room.labels.visible = showLabels; }, [showLabels]);
-  useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [arrange]);
-  useEffect(() => { setSelected(null); setArrange((a) => a && !flat); }, [focus]);
+  useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); setMeasure(false); } else setSelected(null); }, [arrange]);
+  useEffect(() => { if (measure) { setArrange(false); setShowInfo(true); } else api.current?.cancelRuler(); }, [measure]);
+  useEffect(() => { setSelected(null); setArrange((a) => a && !flat); setRulers([]); setPending(false); }, [focus]);
   useEffect(() => { localStorage.setItem("reno.3dWalls", low ? "low" : "full"); api.current?.room.setLow(low); }, [low]);
   useEffect(() => { api.current?.setView(viewNow); }, [viewNow]);
 
@@ -522,11 +558,11 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       camera.updateProjectionMatrix();
       controls.update();
     };
-    api.current = { setView, room };
+    api.current = { setView, room, cancelRuler: () => false };
 
     // Arrange: press on a piece to pick it, drag to slide it across the floor (kept inside its room).
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    const aim = (e: PointerEvent) => {
+    const aim = (e: { clientX: number; clientY: number }) => {
       const r = renderer.domElement.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
@@ -570,6 +606,82 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     };
     el.addEventListener("pointerdown", onDown, true);
 
+    // Measure: a tap or click (not a drag, which still turns the view) puts down one end, the next the other.
+    // Each end lands on whatever is under it (wall, floor, furniture), or the floor; Shift keeps it straight.
+    let start: THREE.Vector3 | null = null;
+    const seen = (o: THREE.Object3D | null) => {
+      for (; o; o = o.parent) if (!o.visible || o === room.rulers || o === room.rulerNow) return false;
+      return true;
+    };
+    const pickPoint = (e: { clientX: number; clientY: number; shiftKey: boolean }) => {
+      aim(e);
+      const hit = ray.intersectObject(room.scene, true).find((h) => (h.object as THREE.Mesh).isMesh && seen(h.object));
+      const p = hit ? hit.point.clone() : ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
+      if (!p) return null;
+      // Just off the surface, so the dot isn't buried in it.
+      if (hit?.face) p.addScaledVector(hit.face.normal.clone().transformDirection(hit.object.matrixWorld), 0.003);
+      if (start && e.shiftKey) {
+        const d = p.clone().sub(start), ax = (["x", "y", "z"] as const).reduce((a, k) => (Math.abs(d[k]) > Math.abs(d[a]) ? k : a), "x" as "x" | "y" | "z");
+        p.copy(start);
+        p[ax] += d[ax];
+      }
+      return p;
+    };
+    const cancelRuler = () => {
+      const had = !!start || room.rulerNow.children.length > 0;
+      start = null;
+      clearGroup(room.rulerNow);
+      setPending(false);
+      return had;
+    };
+    const downs = new Map<number, { x: number; y: number }>();
+    let multi = false;
+    const onMeasureDown = (e: PointerEvent) => {
+      if (!live.current.measure || e.target !== renderer.domElement) return;
+      downs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (downs.size > 1 || e.button !== 0) multi = true;
+    };
+    const onMeasureUp = (e: PointerEvent) => {
+      const d = downs.get(e.pointerId);
+      if (!d) return;
+      downs.delete(e.pointerId);
+      const tap = !multi && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6;
+      if (!downs.size) multi = false;
+      if (!tap || !live.current.measure) return;
+      const p = pickPoint(e);
+      if (!p) return;
+      clearGroup(room.rulerNow);
+      if (!start) {
+        start = p;
+        drawRuler(room.rulerNow, p);
+        setPending(true);
+      } else {
+        const a = start;
+        start = null;
+        setPending(false);
+        setRulers((r) => [...r, { a, b: p }]);
+      }
+    };
+    const onMeasureMove = (e: PointerEvent) => {
+      // With a mouse: the dot (or the line from the first end) follows the pointer.
+      if (!live.current.measure || e.pointerType !== "mouse" || e.buttons) return;
+      const p = pickPoint(e);
+      clearGroup(room.rulerNow);
+      if (p) drawRuler(room.rulerNow, start ?? p, start ? p : undefined);
+      else if (start) drawRuler(room.rulerNow, start);
+    };
+    const onMeasureLeave = () => {
+      if (!live.current.measure) return;
+      clearGroup(room.rulerNow);
+      if (start) drawRuler(room.rulerNow, start);
+    };
+    api.current.cancelRuler = cancelRuler;
+    el.addEventListener("pointerdown", onMeasureDown);
+    el.addEventListener("pointermove", onMeasureMove);
+    el.addEventListener("pointerleave", onMeasureLeave);
+    window.addEventListener("pointerup", onMeasureUp);
+    window.addEventListener("pointercancel", onMeasureUp);
+
     const resize = () => {
       const w = el.clientWidth, h = el.clientHeight;
       renderer.setSize(w, h);
@@ -598,7 +710,11 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     };
     tick();
 
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close.current(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Esc first lets go of a half-drawn measurement, then closes the view.
+      if (!(live.current.measure && cancelRuler())) close.current();
+    };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
@@ -606,6 +722,11 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", onKey);
       el.removeEventListener("pointerdown", onDown, true);
+      el.removeEventListener("pointerdown", onMeasureDown);
+      el.removeEventListener("pointermove", onMeasureMove);
+      el.removeEventListener("pointerleave", onMeasureLeave);
+      window.removeEventListener("pointerup", onMeasureUp);
+      window.removeEventListener("pointercancel", onMeasureUp);
       document.body.style.overflow = "";
       controls.dispose();
       disposeTree(room.scene);
@@ -620,6 +741,14 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     const a = api.current;
     if (a) addPieces(a.room.furniture, shown, a.room.P, { labels: !flat, showLabels, selected });
   }, [shown, selected, showLabels, focus]);
+
+  // The ruler's measurements, drawn again whenever one is added or taken away.
+  useEffect(() => {
+    const a = api.current;
+    if (!a) return;
+    clearGroup(a.room.rulers);
+    for (const r of rulers) drawRuler(a.room.rulers, r.a, r.b);
+  }, [rulers, focus]);
 
   /** Saves where a piece stands (both of you see it); `null` puts a model piece back where it started. */
   function setPlace(key: string, at: Place3D | null) {
@@ -653,7 +782,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const ids = Object.keys(ROOMS3D);
   const title = flat ? "Whole flat" : names(focus);
   return (
-    <div className="tour room3d" role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
+    <div className={`tour room3d${measure ? " measuring" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
       <div ref={host} className="room3d-host" />
       <header className="tour-bar">
         <select value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Room">
@@ -673,6 +802,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
           </div>
         )}
         <span className="grow" />
+        <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => setMeasure(!measure)} aria-pressed={measure}>📏 Measure</button>
         {!flat && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => setArrange(!arrange)} aria-pressed={arrange}>✋ Arrange</button>}
         {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
         <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
@@ -683,11 +813,13 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       {showInfo && (
         <aside className="tour-plan room3d-info" aria-label="About this model">
           <div className="tour-plan-head">
-            <b>{arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
+            <b>{measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
-          {arrange && !flat ? (
+          {measure ? (
+            <MeasurePanel rulers={rulers} pending={pending} onRemove={(i) => setRulers(rulers.filter((_, k) => k !== i))} onClear={() => setRulers([])} />
+          ) : arrange && !flat ? (
             <ArrangePanel
               room={focus} names={names} pieces={shown} removed={furniture.removed.filter((p) => p.room === focus)} confirmed={furniture.confirmed}
               sel={selAt} onSelect={setSelected} onTurn={turn} onPlace={place} onReset={(p) => setPlace(p.key, null)}
@@ -710,7 +842,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       )}
 
       <footer className="tour-foot">
-        <span>{arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
@@ -719,6 +851,33 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
 }
 
 const cm = (mm: number) => Math.round(mm / 10);
+
+/** The ruler's measurements: each one's length, and how much of it is across and how much up or down. */
+function MeasurePanel({ rulers, pending, onRemove, onClear }: { rulers: Ruler[]; pending: boolean; onRemove: (i: number) => void; onClear: () => void }) {
+  const mm = (v: number) => Math.round(v * 1000).toLocaleString();
+  return (
+    <div className="arr">
+      <p className="muted">{pending ? "Now tap the other end." : "Tap one end, then the other: on a wall, the floor or furniture. Hold Shift to keep it straight."}</p>
+      {rulers.length > 0 && (
+        <>
+          <ol className="ruler-list">
+            {rulers.map((r, i) => {
+              const d = r.b.clone().sub(r.a), across = Math.hypot(d.x, d.z), up = Math.abs(d.y);
+              return (
+                <li key={i}>
+                  <b>{m(r.a.distanceTo(r.b) * 1000)} m</b> <span className="muted">({mm(r.a.distanceTo(r.b))} mm{up > 0.01 && across > 0.01 ? `: ${mm(across)} across, ${mm(up)} ${d.y > 0 ? "up" : "down"}` : ""})</span>
+                  <button className="icon" onClick={() => onRemove(i)} aria-label={`Remove measurement ${i + 1}`}>✕</button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="arr-actions"><button onClick={onClear}>Clear all</button></div>
+        </>
+      )}
+      <p className="muted">Measurements aren't saved; they go when you change room or close the view.</p>
+    </div>
+  );
+}
 
 /** W × D × H in cm, saved on the Buy list item when all three are filled in. */
 function DimsInput({ dims, onSave }: { dims: Dims | null; onSave: (d: Dims) => void }) {
