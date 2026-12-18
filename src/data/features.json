@@ -71,7 +71,7 @@
       "id": "nav-shell",
       "name": "App shell with tab navigation",
       "category": "Frontend — Pages & Navigation",
-      "description": "Seven tabs (Home, Rooms, To-do, IDs, Buy list, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px.",
+      "description": "Six tabs (Home, Rooms, To-do, IDs, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px. Furniture & appliances live in the Rooms tab.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -82,23 +82,10 @@
       "addedOn": "2026-11-16"
     },
     {
-      "id": "page-buy-list",
-      "name": "Buy list tab",
-      "category": "Frontend — Pages & Navigation",
-      "description": "Furniture and appliances being bought: summary tiles, status chips with counts, a filter panel, cards or sortable table view.",
-      "audience": "user",
-      "status": "live",
-      "layer": "frontend",
-      "files": [
-        "src/views/Products.tsx"
-      ],
-      "addedOn": "2026-12-11"
-    },
-    {
       "id": "nav-hash-deep-links",
       "name": "Deep links to tabs",
       "category": "Frontend — Pages & Navigation",
-      "description": "The open tab is kept in the URL hash (#rooms, #buy…) via history.replaceState, so reloads and bookmarks land on the same tab.",
+      "description": "The open tab is kept in the URL hash (#rooms, #todos…) via history.replaceState, so reloads and bookmarks land on the same tab. #buy (the old Buy list tab) opens Rooms → Furniture.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -123,6 +110,21 @@
         "src/styles.css"
       ],
       "addedOn": "2026-12-12"
+    },
+    {
+      "id": "page-buy-list",
+      "name": "Furniture tab (in Rooms)",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Rooms → Furniture (beside Plan & ideas and Mood board), formerly the Buy list tab: furniture and appliances being bought, with summary tiles (decided, bought, still considering, necessities to decide), status chips with counts, a filter panel, cards or a sortable table. Old #buy links open it.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Products.tsx",
+        "src/views/Rooms.tsx",
+        "src/App.tsx"
+      ],
+      "addedOn": "2026-12-11"
     },
     {
       "id": "page-home",
@@ -326,21 +328,6 @@
         "src/views/Spend.tsx"
       ],
       "addedOn": "2026-11-16"
-    },
-    {
-      "id": "buy-rooms-view",
-      "name": "Buy list by room on the floor plan",
-      "category": "Frontend — UI & Interactions",
-      "description": "Buy list → Rooms (the default view): the floor plan with a tile per room (photo, item count, cost), the same layout as the mood board. Tap a room on the plan or a tile to show just its items, step through rooms with Previous / Next; items with no room are under Whole home. The status chips and filters still apply. Cards and Table stay as before.",
-      "audience": "user",
-      "status": "live",
-      "layer": "frontend",
-      "files": [
-        "src/views/Products.tsx",
-        "src/views/RoomExplorer.tsx",
-        "src/views/FloorPlan.tsx"
-      ],
-      "addedOn": "2026-12-15"
     },
     {
       "id": "buy-filters",
@@ -796,6 +783,22 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "rooms-checklist",
+      "name": "Room checklist",
+      "category": "Frontend — UI & Interactions",
+      "description": "Each room in Rooms → Plan & ideas has a checklist of decisions (Fan, Bed frame, Curtains…). Tick an item (we'll have it) to open its types (e.g. ceiling fan, standing fan, tower fan) and tick or strike out each; strike an item out (we won't) and all its types are struck out too. Pressing a mark again sets it back to undecided. Start from a suggested list for the kind of room (bedroom, living & dining, kitchen, bathroom, service yard, entrance, corridor, study, whole home: 10–17 types per item), add single suggestions, or type your own items and types (a known item like Fan gets its types filled in). Add, rename and remove items and types, keep notes per item, clear choices, hide struck-out items; a bar shows how many are decided. A ticked type can be added to the room's furniture list in one tap.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Checklist.tsx",
+        "src/checklist.ts",
+        "src/views/Rooms.tsx",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-18"
+    },
+    {
       "id": "tour-floor-sizes",
       "name": "Room sizes drawn on the floor",
       "category": "Frontend — UI & Interactions",
@@ -810,6 +813,20 @@
       ],
       "addedOn": "2026-12-10",
       "notes": "Line positions are hand-calibrated per room; other rooms get a label only."
+    },
+    {
+      "id": "rooms-furniture",
+      "name": "Room's furniture in Rooms",
+      "category": "Frontend — UI & Interactions",
+      "description": "Rooms → Plan & ideas shows each room's confirmed furniture and appliances (decided, ordered, delivered) with their total, under the checklist; Show still considering adds the rest. + Item adds one to that room. Items with no room appear under a Whole home room.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Products.tsx",
+        "src/views/Rooms.tsx"
+      ],
+      "addedOn": "2026-12-18"
     },
     {
       "id": "inbox-paste-link",
@@ -1021,7 +1038,7 @@
       "id": "state-remember-views",
       "name": "Remembers view choices",
       "category": "Frontend — State & Client Storage",
-      "description": "Cards/table choice on IDs (idView) and Buy list (buyView, and its filters in buyFilters), and the tour's compare mode, plan and sizes toggles (reno.tour*) are kept in localStorage.",
+      "description": "The Rooms view (Plan & ideas, Mood board or Furniture: reno.roomsView), cards/table choice on IDs (idView) and Furniture (buyView, and its filters in buyFilters), whether struck-out checklist items are hidden (reno.ckHide), and the tour's compare mode, plan and sizes toggles (reno.tour*) are kept in localStorage.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -1397,7 +1414,7 @@
       "id": "mcp-delete-item",
       "name": "Tool: delete_item",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Permanently delete an item from any collection (rooms only once empty). Inputs: collection, id.",
+      "description": "Permanently delete an item from any collection, room checklist items included (rooms only once they have no ideas or worries; deleting a room also deletes its checklist). Inputs: collection, id.",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -1410,7 +1427,7 @@
       "id": "mcp-find",
       "name": "Tool: find",
       "category": "Backend — MCP / Agent Tools",
-      "description": "List or search a collection (ideas, worries, todos, expenses, designers, contacts, inbox, rooms, products). Inputs: collection, query, room, status, limit.",
+      "description": "List or search a collection (ideas, worries, todos, expenses, designers, contacts, inbox, rooms, products, checklist). Inputs: collection, query, room, status, limit.",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -1423,7 +1440,7 @@
       "id": "mcp-get-overview",
       "name": "Tool: get_overview",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Home details, budget and spend totals, rooms with idea counts, open and overdue to-dos, designers with follow-ups due, buy list, unsorted inbox count and today's date (Singapore). No inputs.",
+      "description": "Home details, budget and spend totals, rooms with idea counts and checklist progress (items, ticked, struck out), open and overdue to-dos, designers with follow-ups due, buy list, unsorted inbox count and today's date (Singapore). No inputs.",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -1457,6 +1474,20 @@
         "server/lib/tools.mts"
       ],
       "addedOn": "2026-12-10"
+    },
+    {
+      "id": "mcp-save-checklist-item",
+      "name": "Tool: save_checklist_item",
+      "category": "Backend — MCP / Agent Tools",
+      "description": "Add or update a room checklist item, found by id or by room and title: state (yes, no, open), notes, addOptions, tick, strikeOut, removeOptions (option names, matched case-insensitively; ticking a missing one adds it).",
+      "audience": "user",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "server/lib/tools.mts",
+        "server/mcp.mts"
+      ],
+      "addedOn": "2026-12-18"
     },
     {
       "id": "mcp-save-contact",
@@ -1605,6 +1636,20 @@
         "src/tour.ts"
       ],
       "addedOn": "2026-12-09"
+    },
+    {
+      "id": "data-checklist",
+      "name": "Checklist collection",
+      "category": "Data & Database",
+      "description": "Room checklist items are a collection (checklist) like the others: room, title, state (open, yes, no), options (name and state each), notes and order. Included in backups.",
+      "audience": "internal",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "src/types.ts",
+        "server/lib/store.mts"
+      ],
+      "addedOn": "2026-12-18"
     },
     {
       "id": "db-d1-items",
@@ -2477,6 +2522,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-18",
+      "summary": "Rooms: a checklist per room (tick or strike out each item and its types, suggested lists per room), the room's confirmed furniture, and a Furniture view replacing the Buy list tab."
+    },
     {
       "date": "2026-12-18",
       "summary": "3D view: Buy list sofas are drawn as real sofas (cushions, bolster or box arms, wood frame or legs) instead of boxes."

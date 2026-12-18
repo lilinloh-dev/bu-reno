@@ -6,6 +6,8 @@ import { hasTour, needsMirror, TOUR_SOURCE, tourViews } from "../tour";
 import Tour from "./Tour";
 import FloorPlan from "./FloorPlan";
 import MoodBoard from "./MoodBoard";
+import Checklist from "./Checklist";
+import Products, { RoomFurniture } from "./Products";
 import { area, metres, PLAN_ROOMS } from "../plan";
 import { hasModel } from "../model3d";
 
@@ -324,7 +326,7 @@ function TourSection({ roomId, onWalk, onRender }: { roomId: string; onWalk: () 
 }
 
 export default function Rooms() {
-  const { rooms, ideas, renders, worries } = useApp();
+  const { rooms, ideas, renders, worries, checklist } = useApp();
   const sorted = useMemo(() => [...rooms].sort((a, b) => a.order - b.order), [rooms]);
   const [roomId, setRoomId] = useState(() => localStorage.getItem("reno.room") || "");
   const room = sorted.find((r) => r.id === roomId) || sorted[0];
@@ -333,8 +335,9 @@ export default function Rooms() {
   const [rendering, setRendering] = useState<"flat" | "tour" | null>(null);
   const [touring, setTouring] = useState<{ room: string; render?: string } | null>(null);
   const [filter, setFilter] = useState<"all" | IdeaStatus>("all");
-  const [view, setView] = useState<"plan" | "board">(() => (localStorage.getItem("reno.roomsView") === "board" ? "board" : "plan"));
-  const pickView = (v: "plan" | "board") => { setView(v); localStorage.setItem("reno.roomsView", v); };
+  type View = "plan" | "board" | "furniture";
+  const [view, setView] = useState<View>(() => { const v = localStorage.getItem("reno.roomsView"); return v === "board" || v === "furniture" ? v : "plan"; });
+  const pickView = (v: View) => { setView(v); localStorage.setItem("reno.roomsView", v); };
   const detail = useRef<HTMLDivElement>(null);
   const [viewing3d, setViewing3d] = useState<string | null>(null);
 
@@ -373,7 +376,14 @@ export default function Rooms() {
     <div className="seg rooms-view" role="tablist" aria-label="View">
       <button role="tab" aria-selected={view === "plan"} className={view === "plan" ? "on" : ""} onClick={() => pickView("plan")}>Plan & ideas</button>
       <button role="tab" aria-selected={view === "board"} className={view === "board" ? "on" : ""} onClick={() => pickView("board")}>Mood board</button>
+      <button role="tab" aria-selected={view === "furniture"} className={view === "furniture" ? "on" : ""} onClick={() => pickView("furniture")}>Furniture</button>
     </div>
+  );
+  if (view === "furniture") return (
+    <section>
+      <div className="bar tight rooms-top"><h1>Furniture & appliances</h1><span className="grow" />{views}</div>
+      <Products embedded />
+    </section>
   );
   if (view === "board" && ideas.length) return (
     <section>
@@ -392,7 +402,8 @@ export default function Rooms() {
   const deleteRoom = () => {
     if (ideas.some((i) => i.roomId === room.id)) return reportError("Move or delete this room's ideas first");
     if (worries.some((w) => w.roomId === room.id)) return reportError("Move or delete this room's worries first");
-    if (confirmDelete(`the room "${room.name}"`)) remove("rooms", room.id);
+    const checks = checklist.filter((c) => c.roomId === room.id);
+    if (confirmDelete(`the room "${room.name}"${checks.length ? ` and its ${checks.length} checklist items` : ""}`)) { checks.forEach((c) => remove("checklist", c.id)); remove("rooms", room.id); }
   };
 
   return (
@@ -425,11 +436,20 @@ export default function Rooms() {
         <button className="link" onClick={renameRoom}>Rename</button>
         <button className="link danger" onClick={deleteRoom}>Delete</button>
         <span className="grow" />
+        {hasModel(room.id) && <button onClick={() => setViewing3d(room.id)}>🧊 3D view</button>}
+        <button data-tour="render" onClick={() => setRendering("flat")}>✦ Render room</button>
+      </div>
+
+      <Checklist room={room} />
+
+      <RoomFurniture room={room} />
+
+      <div className="bar tour-head">
+        <h2 className="section">Ideas</h2>
+        <span className="grow" />
         <select className="compact" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter ideas">
           <option value="all">All ideas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        {hasModel(room.id) && <button onClick={() => setViewing3d(room.id)}>🧊 3D view</button>}
-        <button data-tour="render" onClick={() => setRendering("flat")}>✦ Render room</button>
         <button className="primary" onClick={() => setEditing(blankIdea(room.id))}>+ Idea</button>
       </div>
 

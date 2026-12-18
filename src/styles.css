@@ -727,3 +727,46 @@ small.due { color: var(--red); font-weight: 650; }
 .arr-dims { display: inline-flex; align-items: center; gap: .2rem; }
 .arr-dims input { width: 3.4rem; padding: .2rem .3rem; font-size: .8rem; }
 .link.on { font-weight: 700; }
+
+/* Room checklist: tick (we'll have it) or strike out (we won't); a ticked item opens its types. */
+.ck-sum { font-size: .85rem; }
+.ck-progress { height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; margin: -.3rem 0 .7rem; }
+.ck-progress i { display: block; height: 100%; background: var(--green); transition: width .25s; }
+.ck-list { list-style: none; margin: 0; padding: .3rem .4rem; }
+.ck-item { border-bottom: 1px solid var(--line); }
+.ck-item:last-child { border-bottom: 0; }
+.ck-row { display: flex; align-items: center; gap: .55rem; padding: .35rem .2rem; }
+.ck-marks { display: inline-flex; gap: .25rem; flex: none; }
+.ck-mark { width: 32px; min-height: 32px; height: 32px; padding: 0; border-radius: 9px; font-size: .95rem; line-height: 1; color: var(--muted); background: #fff; }
+.ck-marks.small .ck-mark { width: 26px; min-height: 26px; height: 26px; font-size: .8rem; border-radius: 7px; }
+.ck-mark.yes.on { background: var(--green); border-color: var(--green); color: #fff; }
+.ck-mark.no.on { background: var(--red); border-color: var(--red); color: #fff; }
+.ck-title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; border: 0; background: none; text-align: left; padding: .3rem .2rem; min-height: 0; font-weight: 400; }
+.ck-name { font-weight: 600; }
+.ck-picked { color: var(--green); font-size: .88rem; }
+.ck-count { margin-left: auto; font-size: .8rem; white-space: nowrap; }
+.ck-item.no .ck-name { text-decoration: line-through; color: var(--muted); font-weight: 500; }
+.ck-item.no .ck-picked { color: var(--muted); }
+.ck-body { padding: .1rem .2rem .8rem calc(64px + .75rem); }
+.ck-options { list-style: none; margin: 0 0 .5rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .15rem .9rem; }
+.ck-opt { display: flex; align-items: center; gap: .45rem; padding: .15rem 0; font-size: .92rem; min-width: 0; }
+.ck-opt-name { flex: 1; min-width: 0; }
+.ck-opt.yes .ck-opt-name { font-weight: 600; }
+.ck-opt.no .ck-opt-name { text-decoration: line-through; color: var(--muted); }
+.ck-opt .pill { font-size: .7rem; }
+.ck-add-buy { font-size: .78rem; padding: 0 .2rem; white-space: nowrap; }
+.ck-del { opacity: .45; padding: 0 .35rem; font-size: 1.05rem; }
+.ck-del:hover, .ck-del:focus-visible { opacity: 1; color: var(--red); }
+.ck-add { display: flex; gap: .4rem; max-width: 460px; }
+.ck-add input { min-height: 34px; padding: .35rem .6rem; }
+.ck-add button { min-height: 34px; padding: .3rem .8rem; }
+.ck-add-item { margin-top: .6rem; }
+.ck-notes { margin-top: .5rem; max-width: 620px; font-size: .9rem; min-height: 34px; padding: .4rem .6rem; resize: vertical; }
+.ck-tools { display: flex; gap: .4rem; margin-top: .3rem; flex-wrap: wrap; }
+.ck-empty p { margin: 0 0 .8rem; }
+.ck-suggest { margin-bottom: .7rem; }
+.ck-suggest p { margin: 0 0 .4rem; font-size: .88rem; }
+@media (max-width: 760px) {
+  .ck-body { padding-left: .2rem; }
+  .ck-options { grid-template-columns: 1fr; }
+}

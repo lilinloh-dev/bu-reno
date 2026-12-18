@@ -1,0 +1,261 @@
+/** Suggested checklist for each kind of room: the decisions to make (e.g. Fan) and the types to choose between. */
+
+type Template = [title: string, options: string[]][];
+
+const FAN: [string, string[]] = ["Fan", [
+  "Ceiling fan with light", "Ceiling fan without light", "DC ceiling fan (quiet, remote)", "Smart ceiling fan (app / voice)", "Bladeless ceiling fan",
+  "Low-profile / hugger ceiling fan", "Standing (pedestal) fan", "Tower fan", "Air circulator", "Bladeless fan (fan + heater / purifier)",
+  "Wall-mounted fan", "Table / desk fan", "Box fan", "Clip-on fan", "Misting fan", "No fan (aircon only)",
+]];
+const AIRCON: [string, string[]] = ["Aircon", [
+  "System 4 (4 indoor units, 1 outdoor)", "System 3", "System 2", "Single split (wall-mounted)", "Inverter multi-split", "Ceiling cassette",
+  "Ceiling concealed (ducted)", "Portable aircon", "Window unit", "Smart aircon (app control)", "Keep existing units",
+]];
+const CEILING_LIGHT: [string, string[]] = ["Ceiling lights", [
+  "Recessed downlights", "Surface-mounted downlights", "LED panel", "Flush-mount ceiling light", "Semi-flush ceiling light", "Pendant",
+  "Chandelier", "Cove / strip lights (false ceiling)", "Track lights", "Magnetic track lights", "Spotlights", "Smart bulbs / tunable white",
+  "Light from the ceiling fan",
+]];
+const CURTAINS: [string, string[]] = ["Curtains / blinds", [
+  "Day & night curtains", "Blackout curtains", "Dim-out curtains", "Sheer curtains only", "Ripple-fold curtains", "Pinch-pleat curtains",
+  "Motorised curtains", "Roller blinds (blackout)", "Roller blinds (sunscreen)", "Zebra (combi) blinds", "Venetian blinds (aluminium)",
+  "Venetian blinds (wood)", "Roman blinds", "Vertical blinds", "Honeycomb blinds", "Window film", "None",
+]];
+const FLOOR: [string, string[]] = ["Flooring", [
+  "Keep HDB's original", "SPC vinyl (click)", "LVT vinyl (glue-down)", "Laminate", "Engineered wood", "Solid wood", "Homogeneous tiles",
+  "Porcelain tiles (overlay)", "Large-format tiles", "Marble", "Terrazzo", "Microcement / screed", "Carpet",
+]];
+const RUG: [string, string[]] = ["Rug", ["Wool", "Jute / sisal", "Cotton flat-weave", "Washable rug", "Shaggy", "Low-pile synthetic", "Cowhide", "Round rug", "Runner", "No rug"]];
+const WALL_DECOR: [string, string[]] = ["Wall decor", ["Framed art", "Photos / gallery wall", "Canvas print", "Mirror", "Wall shelves", "Tapestry / textile", "Wall sticker / decal", "Feature wall paint", "Nothing"]];
+const PLANTS: [string, string[]] = ["Plants", ["Real plants", "Fake plants", "Dried flowers", "Hanging planters", "Terrarium", "None"]];
+const BIN: [string, string[]] = ["Trash bin", ["Pedal bin", "Sensor bin", "Swing-lid bin", "Open basket", "Pull-out bin in cabinet", "Recycling / sorting bin"]];
+const AIR: [string, string[]] = ["Air quality", ["Air purifier", "Dehumidifier", "Humidifier", "Purifier + fan combo", "Aircon with purifier", "None"]];
+
+const BEDROOM: Template = [
+  ["Bed frame", [
+    "Platform bed", "Storage bed (hydraulic lift-up)", "Storage bed (drawers)", "Divan bed", "Upholstered bed", "Wooden slat bed",
+    "Metal frame bed", "Floating bed", "Built-in carpentry platform", "Japanese floor / tatami bed", "Bunk bed", "Loft bed", "Day bed",
+    "Trundle bed", "Murphy (wall) bed", "Adjustable / electric bed",
+  ]],
+  ["Bed size", ["Single", "Super single", "Queen", "King", "Super king"]],
+  ["Mattress", ["Pocket spring", "Hybrid (spring + foam)", "Memory foam", "Latex", "Bonnell spring", "Coconut coir", "Gel foam (cooling)", "Mattress topper only"]],
+  ["Pillows", ["Down / feather", "Memory foam", "Latex", "Microfibre", "Buckwheat", "Contour (neck)", "Body pillow"]],
+  ["Bedding", ["Cotton sheets", "Bamboo sheets", "Linen sheets", "Tencel sheets", "Microfibre sheets", "Comforter", "Duvet + cover", "Quilt", "Light blanket"]],
+  ["Headboard", ["Upholstered", "Wooden panel", "Fluted panel", "Built-in with shelves / storage", "Feature wall as headboard", "Cane / rattan", "Wallpaper panel", "No headboard"]],
+  ["Wardrobe", [
+    "Built-in, swing doors", "Built-in, sliding doors", "Built-in, glass doors", "Walk-in wardrobe", "Open wardrobe / hanging rail",
+    "Freestanding wardrobe", "Fabric (portable) wardrobe", "Wardrobe with built-in dressing table", "Wardrobe with mirror door",
+  ]],
+  ["Bedside tables", ["Nightstand with drawers", "Floating nightstand", "Built into the headboard", "Small side table", "Wall-mounted shelf", "Stool as side table", "Only one side", "None"]],
+  ["Bedside lamps", ["Table lamps", "Wall sconces", "Pendants hung by the bed", "Swing-arm wall lamps", "LED strip behind headboard", "Reading lights on the headboard", "None"]],
+  ["Standing lamp", ["Arc floor lamp", "Tripod floor lamp", "Torchiere (uplight)", "Paper lantern", "Reading lamp", "None"]],
+  FAN, AIRCON, CEILING_LIGHT, CURTAINS,
+  ["Dressing table", ["Freestanding vanity", "Built-in with the wardrobe", "Floating (wall-mounted)", "Combined with the desk", "Vanity with lighted mirror", "None"]],
+  ["Desk", ["Built-in study table", "Freestanding desk", "Height-adjustable (standing) desk", "Wall-mounted fold-down desk", "L-shaped desk", "Writing desk (small)", "None"]],
+  ["Desk chair", ["Ergonomic office chair", "Dining-style chair", "Gaming chair", "Stool", "Kneeling chair", "None"]],
+  ["Desk lamp", ["LED task lamp", "Architect (swing-arm) lamp", "Clamp lamp", "Monitor light bar", "None"]],
+  ["Full-length mirror", ["Standing (floor) mirror", "Wall-mounted", "On the wardrobe door", "Over-the-door", "None"]],
+  ["Storage", ["Under-bed boxes", "Chest of drawers", "Ottoman / storage bench", "Floating shelves", "Overhead cabinets", "Bookshelf", "Pegboard"]],
+  ["Clothes hamper", ["Fabric hamper", "Rattan basket", "Pull-out in the wardrobe", "2-compartment (lights / darks)", "None"]],
+  ["Seating", ["Accent chair", "Bench at the end of the bed", "Window seat", "Bean bag", "None"]],
+  FLOOR, RUG, AIR, WALL_DECOR, PLANTS,
+  ["Small trash bin", ["Pedal bin", "Open basket", "Sensor bin", "None"]],
+];
+
+const LIVING: Template = [
+  ["Sofa", [
+    "3-seater", "2-seater", "L-shaped sectional", "U-shaped sectional", "Modular sofa", "Sofa bed", "Recliner sofa", "Chaise sofa",
+    "Corner sofa", "Loveseat", "Low (floor) sofa", "Built-in bench seating",
+  ]],
+  ["Sofa material", ["Fabric", "Performance / pet-friendly fabric", "Full leather", "Half leather", "Leathaire / tech fabric", "Velvet", "Bouclé", "Linen", "Corduroy", "Removable, washable covers"]],
+  ["Armchairs", ["Two armchairs", "One accent chair", "Lounge chair + ottoman", "Rocking chair", "Recliner", "Pouf / ottoman", "None"]],
+  ["Throw pillows & blankets", ["Cushions", "Throw blanket", "Bolsters", "Floor cushions", "None"]],
+  ["Coffee table", [
+    "Round", "Oval", "Rectangular", "Square", "Nesting tables", "Lift-top", "With storage / drawers", "Marble / sintered stone top",
+    "Glass top", "Solid wood", "Ottoman as coffee table", "None",
+  ]],
+  ["Side tables", ["C-shaped (slides under sofa)", "Round side table", "Nesting side tables", "Side table with storage", "Plant stand", "None"]],
+  ["TV", ["TV on a console", "Wall-mounted TV", "Frame / art-mode TV", "Projector + pull-down screen", "Projector on a painted wall", "Short-throw projector", "No TV"]],
+  ["TV size", ["55\"", "65\"", "75\"", "85\"", "98\"+"]],
+  ["TV wall / console", [
+    "Floating console", "Floor-standing console", "Full-height built-in feature wall", "Fluted panel wall", "Sintered stone feature wall",
+    "Open shelving around TV", "Hidden cables in wall / trunking", "None",
+  ]],
+  ["Sound", ["Soundbar", "Soundbar + subwoofer", "Bookshelf speakers", "Home theatre (5.1 / Atmos)", "Smart speaker", "TV speakers only"]],
+  ["Bookshelf / display", ["Built-in shelving", "Freestanding bookshelf", "Floating shelves", "Glass display cabinet", "Wall niche", "Ladder shelf", "Cubby shelf", "None"]],
+  ["Shelf decor", ["Books", "Fake plants", "Vases", "Candles / diffusers", "Photo frames", "Sculptures", "Collectibles display"]],
+  ["Feature wall", ["Fluted panels", "Wainscoting", "Limewash paint", "Wallpaper", "Wood slats", "Accent paint", "Stone / tile cladding", "None"]],
+  FAN, AIRCON, CEILING_LIGHT,
+  ["Floor lamp", ["Arc floor lamp", "Tripod floor lamp", "Torchiere (uplight)", "Paper lantern", "Reading lamp", "LED corner lamp", "None"]],
+  CURTAINS, RUG, FLOOR, AIR, WALL_DECOR, PLANTS,
+  ["Storage", ["Sideboard", "Console table", "Built-in cabinet", "Storage baskets", "Ottoman with storage"]],
+];
+
+const DINING: Template = [
+  ["Dining table", [
+    "Round", "Rectangular", "Oval", "Square", "Extendable", "Bar-height / high table", "Drop-leaf (folding)", "Banquette / booth",
+    "Kitchen island as dining", "Sintered stone top", "Solid wood", "Marble", "Glass top",
+  ]],
+  ["Dining table size", ["2 seats", "4 seats", "6 seats", "8 seats"]],
+  ["Dining chairs", [
+    "4 chairs", "6 chairs", "Bench + chairs", "Built-in banquette", "Bar stools", "Upholstered chairs", "Wooden chairs", "Rattan / cane chairs",
+    "Plastic / moulded chairs", "Mixed / mismatched chairs", "Stackable chairs",
+  ]],
+  ["Light over the table", ["Single pendant", "Cluster of pendants", "Linear pendant", "Chandelier", "Track spotlights", "Downlights only"]],
+  ["Sideboard", ["Freestanding sideboard", "Built-in with pantry", "Floating cabinet", "Bar / wine cabinet", "Display cabinet", "None"]],
+  ["Table setting", ["Placemats", "Table runner", "Tablecloth", "Coasters", "Centrepiece"]],
+  ["Dining area rug", ["Washable rug", "Flat-weave", "No rug"]],
+  WALL_DECOR,
+];
+
+const KITCHEN: Template = [
+  ["Layout", ["L-shaped", "Galley (parallel)", "Straight (one wall)", "U-shaped", "With island", "With peninsula / breakfast bar", "Open kitchen", "Closed kitchen"]],
+  ["Kitchen door / partition", ["Sliding glass door", "Swing door", "Folding door", "Glass partition (fixed)", "Open (no door)"]],
+  ["Countertop", ["Quartz", "Sintered stone", "Solid surface", "Granite", "Compact laminate", "Stainless steel", "Marble", "Porcelain slab", "Butcher block (wood)"]],
+  ["Cabinets", ["Laminate", "Lacquer / spray paint", "Melamine", "Aluminium", "Glass doors", "Wood veneer", "Handleless (J-pull / push)", "Open shelves", "Two-tone (top / bottom)"]],
+  ["Backsplash", ["Subway tiles", "Large-format tiles", "Glass panel", "Same slab as the countertop", "Stainless steel", "Mosaic tiles", "Pegboard / rail system"]],
+  ["Sink", ["Undermount single bowl", "Undermount double bowl", "Top-mount", "Workstation sink", "Granite composite", "Stainless steel", "Ceramic / fireclay", "Bowl and a half"]],
+  ["Kitchen tap", ["Pull-out", "Pull-down", "Fixed spout", "Touch / sensor tap", "Filter tap (3-way)", "Instant boiling-water tap", "Wall-mounted tap"]],
+  ["Hob", ["Induction", "Gas", "Hybrid (gas + induction)", "Ceramic", "Domino (modular) hobs", "Portable induction", "2 burners", "3 burners"]],
+  ["Hood", ["Chimney hood", "Slimline hood", "Built-in / integrated", "Island hood", "Downdraft", "Hob + hood combo"]],
+  ["Oven", ["Built-in oven", "Steam oven", "Combi steam oven", "Microwave combi oven", "Countertop oven", "Air fryer oven", "None"]],
+  ["Microwave", ["Countertop", "Built-in", "Combi with oven / grill", "None"]],
+  ["Fridge", ["French door", "Side-by-side", "Top freezer", "Bottom freezer", "Multi-door", "Built-in / integrated", "Single door", "Fridge with water / ice dispenser"]],
+  ["Dishwasher", ["Freestanding 60 cm", "Built-in 60 cm", "Slim 45 cm", "Countertop", "None"]],
+  ["Drinking water", ["Under-sink filter", "Hot & cold dispenser", "Instant hot-water dispenser", "Filter tap", "Filter jug", "Countertop RO filter", "Boil tap water"]],
+  ["Rice cooker", ["Induction (IH)", "Pressure IH", "Micom (fuzzy logic)", "Basic", "Multi-cooker", "None"]],
+  ["Air fryer", ["Single basket", "Dual basket", "Oven-style", "Built into the oven / microwave", "None"]],
+  ["Coffee", ["Capsule machine", "Espresso machine", "Bean-to-cup", "Drip", "Pour-over / French press", "None"]],
+  ["Kettle", ["Electric kettle", "Temperature-control kettle", "Stovetop kettle", "Instant hot dispenser instead"]],
+  ["Small appliances", ["Toaster", "Blender", "Stand mixer", "Hand mixer", "Food processor", "Slow cooker", "Pressure cooker", "Steamer", "Bread maker", "Juicer"]],
+  ["Storage", [
+    "Pull-out pantry", "Magic corner", "Tall larder unit", "Deep drawers instead of doors", "Open shelves", "Dish rack in a cabinet",
+    "Spice pull-out", "Appliance garage", "Overhead lift-up doors",
+  ]],
+  ["Kitchen lights", ["Under-cabinet strip lights", "Downlights", "Pendants over island", "Track lights", "Sensor lights in cabinets"]],
+  ["Cookware", ["Non-stick", "Stainless steel", "Cast iron", "Carbon steel wok", "Induction-ready set"]],
+  ["Utensils", ["Cooking utensils", "Knife set", "Chopping boards", "Mixing bowls", "Measuring tools"]],
+  ["Dishes & cutlery", ["Plates & bowls", "Cutlery", "Chopsticks", "Glasses & mugs", "Wine glasses", "Serving dishes", "Food containers"]],
+  BIN, FLOOR,
+];
+
+const BATHROOM: Template = [
+  ["Retile", ["Overlay new tiles", "Hack and retile", "Keep HDB's tiles", "Matte / anti-slip floor", "Large-format wall tiles", "Feature wall tiles"]],
+  ["Shower", ["Rain shower + hand shower", "Hand shower only", "Shower panel / column", "Thermostatic mixer", "Concealed mixer", "Exposed shower set"]],
+  ["Water heater", ["Storage heater", "Instant heater", "Heat pump", "Gas heater", "Solar", "Shared storage heater for 2 baths"]],
+  ["Shower screen", ["Fixed glass panel", "Sliding glass door", "Swing glass door", "Bi-fold door", "Shower curtain", "None (walk-in)"]],
+  ["Toilet bowl", ["One-piece", "Two-piece", "Wall-hung", "Rimless", "Smart toilet", "Back-to-wall"]],
+  ["Bidet", ["Bidet spray", "Electronic bidet seat", "Non-electric bidet seat", "None"]],
+  ["Basin", ["Vanity with cabinet", "Countertop vessel", "Undermount", "Semi-recessed", "Wall-hung", "Pedestal", "Integrated basin + top"]],
+  ["Basin tap", ["Single lever", "Tall tap for vessel basin", "Wall-mounted", "Sensor tap", "Two-handle"]],
+  ["Vanity cabinet", ["Floating", "Floor-standing", "Open shelf", "None"]],
+  ["Mirror", ["Plain mirror", "Mirror cabinet", "LED mirror", "LED mirror cabinet", "Anti-fog mirror", "Round mirror"]],
+  ["Ventilation", ["Exhaust fan", "Window only", "Exhaust fan + light", "Bathroom dryer / heater"]],
+  ["Storage", ["Wall niche in the shower", "Over-toilet shelf", "Corner shelf", "Shower caddy", "Tall cabinet", "Under-basin organiser"]],
+  ["Towel rail", ["Heated towel rail", "Towel bar", "Hooks", "Towel ring", "Freestanding ladder"]],
+  ["Accessories", ["Soap dispenser", "Toilet roll holder", "Toothbrush holder", "Bath mat", "Toilet brush", "Grab bar"]],
+  ["Towels", ["Bath towels", "Hand towels", "Washcloths", "Bath robes"]],
+  ["Toiletries", ["Soap, shampoo, conditioner", "Hand soap containers", "Refill bottles"]],
+  ["Hair dryer", ["Wall-mounted", "Handheld", "Dyson-type", "None"]],
+  ["Bathroom lights", ["Downlights", "Ceiling light", "Mirror light", "Strip light in niche"]],
+  BIN,
+];
+
+const LAUNDRY: Template = [
+  ["Washing machine", ["Front load", "Top load", "Washer-dryer combo", "Compact / slim front load"]],
+  ["Dryer", ["Heat pump dryer", "Condenser dryer", "Vented dryer", "Gas dryer", "Washer-dryer combo instead", "None (air dry)"]],
+  ["Washer & dryer placement", ["Stacked (with stacking kit)", "Side by side", "Built into a cabinet", "Under a countertop"]],
+  ["Laundry rack", ["Ceiling pulley rack", "Motorised ceiling rack", "Retractable wall rack", "Standing rack", "Bamboo pole holders outside", "Foldable rack"]],
+  ["Utility sink", ["Ceramic sink", "Stainless steel sink", "With washboard", "None"]],
+  ["Storage", ["Utility cabinet", "Open shelves", "Broom / mop cupboard", "Overhead cabinets", "Rolling cart"]],
+  ["Ironing", ["Iron + ironing board", "Wall-mounted ironing board", "Garment steamer", "Steam closet (clothes care cabinet)", "None"]],
+  ["Detergent", ["Detergent pods", "Liquid detergent", "Powder", "Auto-dose in the washer", "Dryer sheets", "Fabric softener"]],
+  ["Laundry baskets", ["Laundry basket", "Collapsible basket", "Rolling cart", "Hamper with sorting"]],
+  ["Cleaning tools", ["Mop & bucket", "Spin mop", "Broom & dustpan", "Steam mop", "Wet & dry vacuum"]],
+  ["Dehumidifier", ["Dehumidifier", "Dryer only", "None"]],
+];
+
+const ENTRANCE: Template = [
+  ["Main door", ["Keep HDB's door", "New fire-rated laminate door", "Solid timber door", "Repaint / reskin", "Pivot door"]],
+  ["Digital lock", ["Fingerprint", "Face recognition", "PIN code", "Card / key fob", "Push-pull lock", "With app / remote unlock", "Lock on gate too", "Keep a key lock"]],
+  ["Gate", ["Mild steel gate", "Laser-cut design gate", "Aluminium gate", "Gate with digital lock", "Keep HDB's gate", "No gate"]],
+  ["Shoe cabinet", ["Full-height cabinet", "Floating with bench", "Open shoe rack", "Shoe bench", "Tilt-out cabinet", "Cabinet with ventilation", "Outside in the corridor"]],
+  ["Seat", ["Built-in bench", "Stool", "None"]],
+  ["Mirror", ["Full-length mirror", "Half mirror", "Mirror on cabinet door", "None"]],
+  ["Hooks & keys", ["Key hooks", "Key tray", "Coat hooks", "Mail / letter holder"]],
+  ["Doorbell", ["Video doorbell", "Peephole camera", "Wireless bell", "Keep HDB's bell"]],
+  ["Umbrella stand", ["Umbrella stand", "Hooks", "None"]],
+  ["Doormat", ["Coir mat", "Rubber mat", "Washable mat", "Custom-printed mat"]],
+  ["Entrance light", ["Downlight", "Motion-sensor light", "Feature pendant"]],
+];
+
+const CORRIDOR: Template = [
+  ["Corridor lights", ["Downlights", "Strip lights", "Wall sconces", "Motion-sensor lights"]],
+  ["Corridor storage", ["Built-in cabinet", "Shallow shelves", "None"]],
+  ["Runner rug", ["Runner", "None"]],
+  WALL_DECOR,
+];
+
+const WHOLE: Template = [
+  ["Wifi", ["Mesh system", "Single router", "Router + access points", "Wired ethernet to rooms", "Wifi 7"]],
+  ["Smart home", ["Google Home", "Amazon Alexa", "Apple Home", "Zigbee / Matter hub", "Xiaomi / Aqara", "None"]],
+  ["Switches", ["Standard switches", "Smart switches", "Matte black", "Brass / gold", "Hidden / flush switches", "Scene panels"]],
+  ["Power points", ["Extra power points", "USB / USB-C sockets", "Floor sockets", "Sockets in cabinets", "Pop-up sockets"]],
+  ["Light colour", ["Warm white (3000K)", "Neutral (4000K)", "Daylight (6000K)", "Tunable white", "Mix by room"]],
+  ["Paint", ["Full repaint", "Selected walls only", "Keep HDB's paint", "Washable paint", "Limewash / special finish"]],
+  ["Robot vacuum", ["Vacuum only", "Vacuum + mop", "Self-emptying dock", "Self-washing mop dock", "Plumbed-in dock", "None"]],
+  ["Stick vacuum", ["Cordless stick", "Corded", "Wet & dry vacuum", "Handheld", "None"]],
+  ["Security", ["Indoor camera", "Door camera", "Window sensors", "Alarm", "None"]],
+  ["Safety", ["Fire extinguisher", "Fire blanket", "Smoke detector", "First aid kit", "Torch / emergency light"]],
+  ["Hair dryer", ["Handheld", "Dyson-type", "Wall-mounted"]],
+  ["Clothes care", ["Iron + board", "Garment steamer", "Steam closet"]],
+  ["Spare linen", ["Sheet sets (2 per bed)", "Comforter / duvet set (2 per bed)", "Towels (4 per bed)", "Washcloths", "Hand towels"]],
+  AIR,
+];
+
+const STUDY: Template = [
+  BEDROOM.find(([t]) => t === "Desk")!, BEDROOM.find(([t]) => t === "Desk chair")!, BEDROOM.find(([t]) => t === "Desk lamp")!,
+  ["Monitor", ["Single monitor", "Dual monitors", "Ultrawide", "Monitor arm", "Laptop stand only"]],
+  ["Study storage", ["Bookshelf", "Floating shelves", "Drawer unit", "Pegboard", "Filing cabinet", "Overhead cabinets"]],
+  ["Guest bed", ["Sofa bed", "Day bed", "Murphy (wall) bed", "Foldable mattress", "None"]],
+  FAN, AIRCON, CEILING_LIGHT, CURTAINS, RUG, PLANTS,
+];
+
+/** Which suggested list fits a room, from its name or plan id. */
+export function templateFor(room: { id: string; name: string }): { kind: string; items: Template } {
+  const n = `${room.name} ${room.id}`.toLowerCase();
+  if (/whole|home|general/.test(n)) return { kind: "whole home", items: WHOLE };
+  if (/bath|toilet|wc|powder/.test(n)) return { kind: "bathroom", items: BATHROOM };
+  if (/kitchen|pantry/.test(n)) return { kind: "kitchen", items: KITCHEN };
+  if (/yard|laundry|utility/.test(n)) return { kind: "laundry", items: LAUNDRY };
+  if (/living/.test(n) && /dining/.test(n)) return { kind: "living & dining", items: [...LIVING, ...DINING.filter(([t]) => !LIVING.some(([l]) => l === t))] };
+  if (/living|lounge|family/.test(n)) return { kind: "living room", items: LIVING };
+  if (/dining/.test(n)) return { kind: "dining room", items: DINING };
+  if (/study|office|work/.test(n)) return { kind: "study", items: STUDY };
+  if (/entrance|foyer|door|shoe/.test(n)) return { kind: "entrance", items: ENTRANCE };
+  if (/corridor|hall|passage/.test(n)) return { kind: "corridor", items: CORRIDOR };
+  if (/bed|master|guest|kid|room/.test(n)) return { kind: "bedroom", items: BEDROOM };
+  return { kind: "room", items: [FAN, AIRCON, CEILING_LIGHT, CURTAINS, FLOOR, RUG, WALL_DECOR, PLANTS, BIN] };
+}
+
+/** Buy-list type for a checklist choice, when it's added to the furniture list. */
+export function kindFor(text: string) {
+  const t = text.toLowerCase();
+  if (/\bfans?\b|aircon/.test(t)) return "Appliance";
+  if (/light|lamp|chandelier|pendant|sconce/.test(t)) return "Lighting";
+  if (/\btv\b|wifi|router|lock|camera|doorbell|speaker|soundbar|smart|monitor|projector|security|switch/.test(t)) return "Electronics";
+  if (/fan|aircon|fridge|oven|hob|hood|wash|dryer|microwave|dishwasher|heater|cooker|fryer|kettle|coffee|toaster|blender|vacuum|purifier|dehumid|humidif|dispenser|filter|iron|steam|mixer|bidet/.test(t)) return "Appliance";
+  if (/curtain|blind|rug|bedding|sheet|pillow|cushion|towel|mattress|blanket|duvet|comforter|mat\b/.test(t)) return "Soft furnishing";
+  if (/decor|art|plant|mirror|centrepiece|vase|frame/.test(t)) return "Decor";
+  return "Furniture";
+}
+
+/** The suggested types for an item typed in by hand (e.g. "fan"), from any room's list. */
+export function suggestOptions(title: string): string[] {
+  const t = title.trim().toLowerCase();
+  for (const list of [BEDROOM, LIVING, DINING, KITCHEN, BATHROOM, LAUNDRY, ENTRANCE, CORRIDOR, WHOLE, STUDY]) {
+    const hit = list.find(([x]) => x.toLowerCase() === t || x.toLowerCase().replace(/s$/, "") === t.replace(/s$/, ""));
+    if (hit) return hit[1];
+  }
+  return [];
+}

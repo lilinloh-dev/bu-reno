@@ -2,7 +2,6 @@ import { Fragment, useMemo, useState } from "react";
 import { api, imgUrl, load, money, remove, reportError, save, uid, useApp } from "../store";
 import type { Expense, Product, ProductStatus, ProductType } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal } from "../ui";
-import RoomExplorer from "./RoomExplorer";
 
 export const PRODUCT_STATUS: Record<ProductStatus, string> = {
   considering: "Considering", decided: "Decided", ordered: "Ordered", delivered: "Delivered", dropped: "Dropped",
@@ -43,7 +42,7 @@ const numOrUndef = (s: string, label: string) => {
   return n;
 };
 
-function ProductForm({ product, onClose }: { product: Product; onClose: () => void }) {
+export function ProductForm({ product, onClose }: { product: Product; onClose: () => void }) {
   const { products, rooms, expenses, user } = useApp();
   const isNew = !products.some((x) => x.id === product.id);
   const [d, setD] = useState<Product>({ ...product, images: product.images || [] });
@@ -321,7 +320,7 @@ function TypesModal({ p, busy, onRefresh, onClose }: { p: Product; busy: boolean
 
 type SortKey = "name" | "brand" | "supplier" | "room" | "cost" | "need" | "status" | "delivery";
 
-function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: () => void }) {
+export function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const specs = specLines(p.specs);
   return (
@@ -401,8 +400,8 @@ const STARTER: Array<[string, string, "need" | "nice", Partial<Product>?]> = [
   ["Dehumidifier", "Appliance", "nice"],
 ];
 
-export default function Products() {
-  const { products, rooms, user, home } = useApp();
+export default function Products({ embedded }: { embedded?: boolean }) {
+  const { products, rooms, user } = useApp();
   const [editing, setEditing] = useState<Product | null>(null);
   const [status, setStatus] = useState<"active" | ProductStatus>("active");
   const [filters, setFiltersState] = useState<Filters>(loadFilters);
@@ -410,8 +409,8 @@ export default function Products() {
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "status", dir: 1 });
   const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "cost" ? -1 : 1 }));
-  type View = "rooms" | "cards" | "table";
-  const [view, setView] = useState<View>(() => { const v = localStorage.getItem("buyView"); return v === "table" || v === "cards" ? v : "rooms"; });
+  type View = "cards" | "table";
+  const [view, setView] = useState<View>(() => (localStorage.getItem("buyView") === "table" ? "table" : "cards"));
   const pickView = (v: View) => { setView(v); localStorage.setItem("buyView", v); };
   const roomName = (id?: string) => rooms.find((r) => r.id === id)?.name || "Whole home";
 
@@ -436,22 +435,6 @@ export default function Products() {
   }, [products, rooms, status, filters, sort]);
   const active = (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter((k) => filters[k] !== NO_FILTERS[k]).length;
 
-  // Rooms view: items grouped by room around the floor plan. Items with no room (or a room since deleted) go to Whole home.
-  const whole = rooms.find((r) => /whole/i.test(r.name));
-  const roomKey = (p: Product) => (p.roomId && rooms.some((r) => r.id === p.roomId) ? p.roomId : whole?.id || "home");
-  const byRoom = useMemo(() => {
-    const m = new Map<string, Product[]>();
-    for (const p of list) m.set(roomKey(p), [...(m.get(roomKey(p)) || []), p]);
-    return m;
-  }, [list, rooms]);
-  const roomsWithItems = useMemo(() => [...rooms, ...(whole ? [] : [{ id: "home", name: "Whole home", order: -1 }])].filter((r) => byRoom.has(r.id)), [rooms, byRoom]);
-  const roomStat = (id: string) => {
-    const items = byRoom.get(id) || [];
-    const total = items.filter((p) => p.status !== "dropped").reduce((n, p) => n + cost(p), 0);
-    const cover = items.find((p) => p.images?.length)?.images[0];
-    return { count: items.length, cover: cover && imgUrl(cover), sub: `${items.length} item${items.length === 1 ? "" : "s"}${total ? ` · ${money(total)}` : ""}` };
-  };
-
   const chosen = products.filter(isChosen);
   const chosenTotal = chosen.reduce((s, p) => s + cost(p), 0);
   const unpriced = chosen.filter((p) => !p.price && !p.priceLow && !p.priceHigh).length;
@@ -470,7 +453,7 @@ export default function Products() {
 
   return (
     <section>
-      <h1>Furniture & appliances</h1>
+      {!embedded && <h1>Furniture & appliances</h1>}
       <p className="lede">Everything we're buying for the home: photos, brand and model, specs, where to buy it and what it costs.</p>
 
       <div className="tiles">
@@ -487,13 +470,12 @@ export default function Products() {
           </button>
         ))}
       </div>
-      <div className="bar">
+      <div className="bar buy-bar">
         <button type="button" className={active ? "on-filter" : ""} aria-expanded={showFilters} aria-controls="buy-filters" onClick={() => setShowFilters(!showFilters)}>
           Filters{active ? ` (${active})` : ""} {showFilters ? "▴" : "▾"}
         </button>
         {active > 0 && <button type="button" className="link" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>}
         <div className="seg" role="group" aria-label="View">
-          <button className={view === "rooms" ? "on" : ""} aria-pressed={view === "rooms"} onClick={() => pickView("rooms")}>Rooms</button>
           <button className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => pickView("cards")}>Cards</button>
           <button className={view === "table" ? "on" : ""} aria-pressed={view === "table"} onClick={() => pickView("table")}>Table</button>
         </div>
@@ -511,19 +493,40 @@ export default function Products() {
             <button className="primary" onClick={() => setEditing(blankProduct())}>Add the first item</button>{" "}
             <button onClick={importStarter}>Import our appliance list ({STARTER.length})</button></>}
         </Empty>
-      ) : view === "rooms"
-        ? (
-          <div className="mb-wrap buy-rooms">
-            <RoomExplorer rooms={roomsWithItems} stat={roomStat} hint="Tap a room to see what we're buying for it." remember="buyRoom" colours={(home.palette || []).map((c) => c.hex)}>
-              {(room) => <div className="buy-grid">{(byRoom.get(room.id) || []).map((p) => <ProductCard key={p.id} p={p} room={p.roomId ? roomName(p.roomId) : undefined} onEdit={() => setEditing(p)} />)}</div>}
-            </RoomExplorer>
-          </div>
-        )
-        : view === "table"
+      ) : view === "table"
         ? <ProductTable list={list} roomName={roomName} onEdit={setEditing} sort={sort} onSort={onSort} />
         : <div className="buy-grid">{list.map((p) => <ProductCard key={p.id} p={p} room={p.roomId ? roomName(p.roomId) : undefined} onEdit={() => setEditing(p)} />)}</div>}
 
       {editing && <ProductForm product={editing} onClose={() => setEditing(null)} />}
     </section>
+  );
+}
+
+/** One room's furniture and appliances, in the Rooms tab: what's confirmed, and what's still being considered. */
+export function RoomFurniture({ room }: { room: { id: string; name: string } }) {
+  const { products, rooms } = useApp();
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  // Items with no room (or a room since deleted) belong to the Whole home room, if there is one.
+  const isWhole = /whole/i.test(room.name);
+  const mine = products.filter((p) => (p.roomId && rooms.some((r) => r.id === p.roomId) ? p.roomId === room.id : isWhole));
+  const confirmed = mine.filter(isChosen).sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.name.localeCompare(b.name));
+  const considering = mine.filter((p) => p.status === "considering").sort((a, b) => (a.necessity === "need" ? 0 : 1) - (b.necessity === "need" ? 0 : 1) || a.name.localeCompare(b.name));
+  const total = confirmed.reduce((s, p) => s + cost(p), 0);
+  const shown = showAll ? [...confirmed, ...considering] : confirmed;
+  return (
+    <div data-tour="room-furniture">
+      <div className="bar tour-head">
+        <h2 className="section">Furniture</h2>
+        <span className="muted ck-sum">{confirmed.length} confirmed{total ? ` · ${money(total)}` : ""}</span>
+        <span className="grow" />
+        {considering.length > 0 && <button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? "Confirmed only" : `Show ${considering.length} still considering`}</button>}
+        <button onClick={() => setEditing({ ...blankProduct(), roomId: isWhole ? undefined : room.id })}>+ Item</button>
+      </div>
+      {shown.length === 0
+        ? <p className="muted">{considering.length ? `Nothing confirmed yet. ${considering.length} item${considering.length === 1 ? "" : "s"} still being considered.` : "Nothing on the list for this room yet. Add an item, or tick a type in the checklist and tap + Furniture."}</p>
+        : <div className="buy-grid">{shown.map((p) => <ProductCard key={p.id} p={p} room={room.name} onEdit={() => setEditing(p)} />)}</div>}
+      {editing && <ProductForm product={editing} onClose={() => setEditing(null)} />}
+    </div>
   );
 }

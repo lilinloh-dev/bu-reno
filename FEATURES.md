@@ -21,12 +21,12 @@ Version 0.1.0 · Last updated 2026-12-18
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 17 | 17 | 0 |
-| Frontend — UI & Interactions | 46 | 46 | 0 |
+| Frontend — UI & Interactions | 47 | 47 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
-| Backend — MCP / Agent Tools | 19 | 19 | 0 |
-| Data & Database | 8 | 8 | 0 |
+| Backend — MCP / Agent Tools | 20 | 20 | 0 |
+| Data & Database | 9 | 9 | 0 |
 | Integrations & Third-party Services | 8 | 8 | 0 |
 | AI / ML | 4 | 4 | 0 |
 | Notifications & Messaging | 4 | 4 | 0 |
@@ -37,21 +37,21 @@ Version 0.1.0 · Last updated 2026-12-18
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **168** | **167** | **1** |
+| **Total** | **171** | **170** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
   Files: `src/views/Tour.tsx`, `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
 - **3D view of the flat** (`live`, user) — Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, rough furniture from a room's ideas. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size (sofas are modelled as sofas: base, seat and back cushions per seat, bolster arms on wood side frames or padded arms on legs, coloured from the item's colour and specs; other items are boxes), read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you. 📏 Measure: tap one end then the other (on a wall, the floor or furniture) to see the distance, with how much is across and how much up; Shift keeps it straight, and measurements last until you change room or close the view.
   Files: `src/views/Room3D.tsx`, `src/model3d.ts`, `src/furniture3d.ts`, `src/views/Rooms.tsx` · Added 2026-12-15
-- **App shell with tab navigation** (`live`, user) — Seven tabs (Home, Rooms, To-do, IDs, Buy list, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px.
+- **App shell with tab navigation** (`live`, user) — Six tabs (Home, Rooms, To-do, IDs, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px. Furniture & appliances live in the Rooms tab.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
-- **Buy list tab** (`live`, user) — Furniture and appliances being bought: summary tiles, status chips with counts, a filter panel, cards or sortable table view.
-  Files: `src/views/Products.tsx` · Added 2026-12-11
-- **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #buy…) via history.replaceState, so reloads and bookmarks land on the same tab.
+- **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #todos…) via history.replaceState, so reloads and bookmarks land on the same tab. #buy (the old Buy list tab) opens Rooms → Furniture.
   Files: `src/App.tsx` · Added 2026-11-16
 - **Each ID's own timeline (Gantt)** (`live`, user) — Every ID card has a Timeline button that opens that ID's proposed schedule for our reno as its own Gantt chart, kept apart from our to-do timeline: phases (design & quote, contract, keys & defects, permits, works, handover), drag to move or resize steps, zoom, shift all steps, add/edit/delete steps, or start from typical steps built from today and our key collection date. Cards and the table show each plan's date span. IDs also get a 'Meeting photos & sketches' field (e.g. the floor plan they marked up).
   Files: `src/views/IdTimeline.tsx`, `src/views/Gantt.tsx`, `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-12
+- **Furniture tab (in Rooms)** (`live`, user) — Rooms → Furniture (beside Plan & ideas and Mood board), formerly the Buy list tab: furniture and appliances being bought, with summary tiles (decided, bought, still considering, necessities to decide), status chips with counts, a filter panel, cards or a sortable table. Old #buy links open it.
+  Files: `src/views/Products.tsx`, `src/views/Rooms.tsx`, `src/App.tsx` · Added 2026-12-11
 - **Home tab** (`live`, user) — Home details hero (name, type, address with Google Maps link, area), summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.
   Files: `src/views/Home.tsx` · Added 2026-11-16
 - **ID confidence, offers and meeting notes** (`live`, user) — Each ID gets a 'how sure are we' rating out of 10 (shown as a badge, a Front-runner tile and a column in the cards, table and quote comparison), an offer/promo with a commit-by date and days left, and meeting notes in the contact log that keep their headings and bullet points, folding long notes behind 'Show all'.
@@ -84,8 +84,6 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Budget and category breakdown** (`live`, user) — Set a total budget; tiles for committed, paid, still owed and left/over budget; per-category paid vs owed bars that filter the list.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
-- **Buy list by room on the floor plan** (`live`, user) — Buy list → Rooms (the default view): the floor plan with a tile per room (photo, item count, cost), the same layout as the mood board. Tap a room on the plan or a tile to show just its items, step through rooms with Previous / Next; items with no room are under Whole home. The status chips and filters still apply. Cards and Table stay as before.
-  Files: `src/views/Products.tsx`, `src/views/RoomExplorer.tsx`, `src/views/FloorPlan.tsx` · Added 2026-12-15
 - **Buy list filters** (`live`, user) — Filter panel for cards and table: text search (name, brand, model, supplier, specs, size, colour, warranty, notes, dislikes), necessity, type, room, total cost range (a price range matches if it overlaps), price set/estimate/none, brand, supplier, added to Spending, delivery date set. Shows how many match, with Clear filters.
   Files: `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-12
 - **Buy list items** (`live`, user) — Photos, type, room, brand, model, specs (one per line), size, colour, supplier and link, price range seen, actual price and quantity, delivery date, warranty, dislikes and notes; status considering → decided → ordered → delivered / dropped; need or nice-to-have.
@@ -150,8 +148,12 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Renovation ideas** (`live`, user) — Ideas per room with details, motivation, worries, still-to-decide, photos, source link and status (considering / decided / dropped); filter by status. Remove an idea from its card (with a confirm) or from its edit form.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
+- **Room checklist** (`live`, user) — Each room in Rooms → Plan & ideas has a checklist of decisions (Fan, Bed frame, Curtains…). Tick an item (we'll have it) to open its types (e.g. ceiling fan, standing fan, tower fan) and tick or strike out each; strike an item out (we won't) and all its types are struck out too. Pressing a mark again sets it back to undecided. Start from a suggested list for the kind of room (bedroom, living & dining, kitchen, bathroom, service yard, entrance, corridor, study, whole home: 10–17 types per item), add single suggestions, or type your own items and types (a known item like Fan gets its types filled in). Add, rename and remove items and types, keep notes per item, clear choices, hide struck-out items; a bar shows how many are decided. A ticked type can be added to the room's furniture list in one tap.
+  Files: `src/views/Checklist.tsx`, `src/checklist.ts`, `src/views/Rooms.tsx`, `src/styles.css` · Added 2026-12-18
 - **Room sizes drawn on the floor** (`live`, user) — 📏 Sizes draws wall-to-wall length and breadth lines on the floor of bedrooms and living room, and a size label in smaller rooms. _Line positions are hand-calibrated per room; other rooms get a label only._
   Files: `src/floor.ts`, `src/pano.ts`, `src/views/Tour.tsx` · Added 2026-12-10
+- **Room's furniture in Rooms** (`live`, user) — Rooms → Plan & ideas shows each room's confirmed furniture and appliances (decided, ordered, delivered) with their total, under the checklist; Show still considering adds the rest. + Item adds one to that room. Items with no room appear under a Whole home room.
+  Files: `src/views/Products.tsx`, `src/views/Rooms.tsx` · Added 2026-12-18
 - **Save a link to the inbox** (`live`, user) — Paste any link; it is saved with platform detection and, for TikTok/YouTube, caption and cover image.
   Files: `src/views/Inbox.tsx`, `server/lib/inbox.mts` · Added 2026-11-16
 - **Spending records** (`live`, user) — Item, total cost, paid so far (with Mark fully paid), category, room, vendor, date, paid by and notes; status Not paid / Part paid / Paid.
@@ -184,7 +186,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/App.tsx` · Added 2026-11-16
 - **Remembers last room** (`live`, user) — The selected room on the Rooms tab is kept in localStorage (reno.room).
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
-- **Remembers view choices** (`live`, user) — Cards/table choice on IDs (idView) and Buy list (buyView, and its filters in buyFilters), and the tour's compare mode, plan and sizes toggles (reno.tour*) are kept in localStorage.
+- **Remembers view choices** (`live`, user) — The Rooms view (Plan & ideas, Mood board or Furniture: reno.roomsView), cards/table choice on IDs (idView) and Furniture (buyView, and its filters in buyFilters), whether struck-out checklist items are hidden (reno.ckHide), and the tour's compare mode, plan and sizes toggles (reno.tour*) are kept in localStorage.
   Files: `src/views/Designers.tsx`, `src/views/Products.tsx`, `src/views/Tour.tsx` · Added 2026-12-08
 
 ## Authentication & Authorisation
@@ -240,16 +242,18 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/lib/tools.mts` · Added 2026-12-10
 - **Tool: add_to_inbox** (`live`, user) — Save a TikTok, Instagram, YouTube or web link to the inbox. Inputs: url, note.
   Files: `server/lib/tools.mts` · Added 2026-12-04
-- **Tool: delete_item** (`live`, user) — Permanently delete an item from any collection (rooms only once empty). Inputs: collection, id.
+- **Tool: delete_item** (`live`, user) — Permanently delete an item from any collection, room checklist items included (rooms only once they have no ideas or worries; deleting a room also deletes its checklist). Inputs: collection, id.
   Files: `server/lib/tools.mts` · Added 2026-12-04
-- **Tool: find** (`live`, user) — List or search a collection (ideas, worries, todos, expenses, designers, contacts, inbox, rooms, products). Inputs: collection, query, room, status, limit.
+- **Tool: find** (`live`, user) — List or search a collection (ideas, worries, todos, expenses, designers, contacts, inbox, rooms, products, checklist). Inputs: collection, query, room, status, limit.
   Files: `server/lib/tools.mts` · Added 2026-12-04
-- **Tool: get_overview** (`live`, user) — Home details, budget and spend totals, rooms with idea counts, open and overdue to-dos, designers with follow-ups due, buy list, unsorted inbox count and today's date (Singapore). No inputs.
+- **Tool: get_overview** (`live`, user) — Home details, budget and spend totals, rooms with idea counts and checklist progress (items, ticked, struck out), open and overdue to-dos, designers with follow-ups due, buy list, unsorted inbox count and today's date (Singapore). No inputs.
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: render_room** (`live`, user) — Start a 360° or single-image render of a room. Inputs: room, ideas, kind (360 | image), note.
   Files: `server/lib/tools.mts` · Added 2026-12-10
 - **Tool: render_status** (`live`, user) — Latest renders of a room or the whole home with status and progress. Inputs: room?, limit.
   Files: `server/lib/tools.mts` · Added 2026-12-10
+- **Tool: save_checklist_item** (`live`, user) — Add or update a room checklist item, found by id or by room and title: state (yes, no, open), notes, addOptions, tick, strikeOut, removeOptions (option names, matched case-insensitively; ticking a missing one adds it).
+  Files: `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-18
 - **Tool: save_contact** (`live`, user) — Add or update a contact. Inputs: id?, name, role, phone, email, link, notes.
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: save_designer** (`live`, user) — Log or update an interior designer, including scorecard scores, how sure we are we'd go with them (confidence 0–10), their current offer and its commit-by date, and a dated contact-log entry (log: date, kind, note; notes can use ### headings and - bullets). Also takes plan (the ID's proposed timeline as steps with phase, start and end; replaces the whole timeline) and inboxPost (attach photos shared to the inbox as meeting photos & sketches).
@@ -274,6 +278,8 @@ Version 0.1.0 · Last updated 2026-12-18
 ## Data & Database
 - **Bundled tour photos** (`live`, internal) — HDB show-flat photos for 10 rooms (6 cube faces, 4 views and thumbnails each) shipped as static files.
   Files: `public/tour`, `src/tour.ts` · Added 2026-12-09
+- **Checklist collection** (`live`, internal) — Room checklist items are a collection (checklist) like the others: room, title, state (open, yes, no), options (name and state each), notes and order. Included in backups.
+  Files: `src/types.ts`, `server/lib/store.mts` · Added 2026-12-18
 - **D1 items table** (`live`, internal) — One row per item: items(col, id, data JSON, PRIMARY KEY (col, id)). Saves merge with SQLite json_patch inside the database, so two people saving at once don't overwrite each other.
   Files: `server/lib/store.mts` · Services: Cloudflare D1 · Added 2026-12-04
 - **D1 meta table** (`live`, internal) — meta(key, value) holds the home details (merged with json_patch) and once/* keys for one-time OAuth codes.
@@ -410,6 +416,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-18 — Rooms: a checklist per room (tick or strike out each item and its types, suggested lists per room), the room's confirmed furniture, and a Furniture view replacing the Buy list tab.
 - 2026-12-18 — 3D view: Buy list sofas are drawn as real sofas (cushions, bolster or box arms, wood frame or legs) instead of boxes.
 - 2026-12-16 — 3D view: 📏 Measure, a ruler to measure between any two points in a room or the whole flat.
 - 2026-12-16 — Ideas: a Remove button on each idea card.

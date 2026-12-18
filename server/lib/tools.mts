@@ -38,7 +38,8 @@ const ID_CRITERIA: Record<string, string> = {
 const WORRY_STATUS = ["open", "sorted"] as const;
 const PRODUCT_STATUS = ["considering", "decided", "ordered", "delivered", "dropped"] as const;
 const PRODUCT_KINDS = ["Furniture", "Appliance", "Lighting", "Electronics", "Soft furnishing", "Decor", "Other"] as const;
-const FINDABLE = ["ideas", "worries", "todos", "expenses", "designers", "contacts", "inbox", "rooms", "products"] as const;
+const FINDABLE = ["ideas", "worries", "todos", "expenses", "designers", "contacts", "inbox", "rooms", "products", "checklist"] as const;
+const CHECK_STATE = ["open", "yes", "no"] as const;
 
 class UserError extends Error {}
 export const isUserError = (e: unknown): e is Error => e instanceof UserError;
@@ -239,6 +240,10 @@ export const TOOLS: Tool[] = [
           decided: s.ideas.filter((i) => i.roomId === r.id && i.status === "decided").length,
           openWorries: s.worries.filter((w) => w.roomId === r.id && w.status !== "sorted").length,
           parts: [...new Set(s.worries.filter((w) => w.roomId === r.id).map((w) => String(w.part)))],
+          checklist: (() => {
+            const c = s.checklist.filter((x) => x.roomId === r.id);
+            return { items: c.length, ticked: c.filter((x) => x.state === "yes").length, struckOut: c.filter((x) => x.state === "no").length };
+          })(),
         })),
         todos: {
           open: open.length, done: s.todos.length - open.length,
@@ -272,7 +277,7 @@ export const TOOLS: Tool[] = [
   {
     name: "find",
     title: "Find items",
-    description: "List or search ideas, worries (per part of a room), to-dos, spending (expenses), interior designers (designers), contacts, inbox posts, rooms or the furniture & appliance buy list (products). Returns ids to use with the save_* and delete tools.",
+    description: "List or search ideas, worries (per part of a room), to-dos, spending (expenses), interior designers (designers), contacts, inbox posts, rooms, the furniture & appliance buy list (products) or room checklists (checklist: decisions like Fan with their types). Returns ids to use with the save_* and delete tools.",
     inputSchema: obj({
       collection: oneOf(FINDABLE, "What to look in"),
       query: str("Words to match anywhere in the item (optional)"),
@@ -329,6 +334,53 @@ export const TOOLS: Tool[] = [
       need(String(a.name || "").trim(), "Give the room a name");
       const rooms = await db.getCollection("rooms");
       return present("rooms", await upsert("rooms", a.id, { name: String(a.name).trim() }, () => ({ order: Math.max(0, ...rooms.map((r) => Number(r.order) || 0)) + 1 })), new Map());
+    },
+  },
+  {
+    name: "save_checklist_item",
+    title: "Add or update a room checklist item",
+    description: "A room's checklist holds decisions like Fan or Bed frame, each ticked (yes: we'll have one), struck out (no: we won't) or open, with the types to choose between as options (e.g. Ceiling fan, Standing fan), each also yes / no / open. Give the id, or the room and title to find an existing item (one is added if none matches). Option names are matched case-insensitively; ticking or striking a name that isn't there adds it.",
+    inputSchema: obj(withId({
+      room: str("Room name, as listed by get_overview"),
+      title: str("The decision, e.g. Fan, Bed frame, Curtains"),
+      state: oneOf(CHECK_STATE, "yes (ticked: we'll have it), no (struck out: we won't) or open (undecided)"),
+      notes: str("Short notes, replaces what's there"),
+      addOptions: { type: "array", items: { type: "string" }, description: "Types to add as undecided options" },
+      tick: { type: "array", items: { type: "string" }, description: "Options we want (also ticks the item)" },
+      strikeOut: { type: "array", items: { type: "string" }, description: "Options we've ruled out" },
+      removeOptions: { type: "array", items: { type: "string" }, description: "Options to delete" },
+    }, "checklist item")),
+    async run(a, who) {
+      const roomId = a.room !== undefined ? await roomIdFor(a.room) : undefined;
+      const title = String(a.title || "").trim();
+      let id = a.id as string | undefined;
+      if (!id && roomId && title) id = (await db.getCollection("checklist")).find((c) => c.roomId === roomId && String(c.title).toLowerCase() === title.toLowerCase())?.id;
+      const existing = id ? await db.getItem("checklist", id) : null;
+      need(!id || existing, "No checklist item with that id. Use find with collection checklist.");
+      type Opt = { id: string; name: string; state: string };
+      let options = ((existing?.options as Opt[]) || []).slice();
+      const list = (k: string) => (Array.isArray(a[k]) ? (a[k] as unknown[]).map((x) => String(x).trim()).filter(Boolean) : []);
+      const setOpt = (name: string, state?: string) => {
+        const i = options.findIndex((o) => o.name.toLowerCase() === name.toLowerCase());
+        if (i < 0) options.push({ id: db.newId(), name, state: state || "open" });
+        else if (state) options[i] = { ...options[i], state };
+      };
+      list("addOptions").forEach((n) => setOpt(n));
+      list("tick").forEach((n) => setOpt(n, "yes"));
+      list("strikeOut").forEach((n) => setOpt(n, "no"));
+      const drop = new Set(list("removeOptions").map((n) => n.toLowerCase()));
+      options = options.filter((o) => !drop.has(o.name.toLowerCase()));
+      const f: Args = { ...pick(a, ["state", "notes"]), options };
+      if (title) f.title = title;
+      if (roomId) f.roomId = roomId;
+      if (list("tick").length && !a.state) f.state = "yes";
+      const all = await db.getCollection("checklist");
+      const saved = await upsert("checklist", id, f, () => {
+        need(title, "What's the decision? (title)");
+        need(roomId, "Say which room (room)");
+        return { state: "open", by: who.name, order: Math.max(0, ...all.filter((c) => c.roomId === roomId).map((c) => Number(c.order) || 0)) + 1 };
+      });
+      return present("checklist", saved, await roomNames());
     },
   },
   {
@@ -622,7 +674,7 @@ export const TOOLS: Tool[] = [
   {
     name: "delete_item",
     title: "Delete an item",
-    description: "Permanently delete an idea, worry, to-do, expense, interior designer, contact, inbox post, buy-list item (products) or room. Confirm with the person first. A room can only be deleted once it has no ideas or worries.",
+    description: "Permanently delete an idea, worry, to-do, expense, interior designer, contact, inbox post, buy-list item (products), room checklist item (checklist) or room. Confirm with the person first. A room can only be deleted once it has no ideas or worries.",
     inputSchema: obj({ collection: oneOf(FINDABLE, "What kind of item"), id: str("The item's id, from find") }, ["collection", "id"]),
     annotations: { destructiveHint: true },
     async run(a) {
@@ -632,6 +684,7 @@ export const TOOLS: Tool[] = [
       need(item, "Nothing with that id");
       if (col === "rooms") need(!(await db.getCollection("ideas")).some((i) => i.roomId === a.id), "Move or delete this room's ideas first");
       if (col === "rooms") need(!(await db.getCollection("worries")).some((i) => i.roomId === a.id), "Move or delete this room's worries first");
+      if (col === "rooms") for (const c of (await db.getCollection("checklist")).filter((c) => c.roomId === a.id)) await db.remove("checklist", c.id);
       await db.remove(col, a.id as string);
       return { deleted: true, collection: col, id: a.id, was: item!.title || item!.worry || item!.name || item!.item || item!.firm || item!.url };
     },
