@@ -510,6 +510,22 @@
       "addedOn": "2026-12-08"
     },
     {
+      "id": "checklist-idea-links",
+      "name": "Drag ideas onto the checklist",
+      "category": "Frontend — UI & Interactions",
+      "description": "Drag an idea card onto a type in a room's checklist (e.g. Bed → Storage bed) to link it, or onto an item's heading to link it to the item as a whole; hovering a closed item while dragging opens it. Linked ideas show as small chips (photo and title) under the type: tap to open the idea, × to unlink. Each item shows how many ideas are linked, and each idea card lists its links. On phones, where dragging isn't available, the idea's edit form has a Checklist field to link and unlink.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Checklist.tsx",
+        "src/views/Rooms.tsx",
+        "src/types.ts",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-18"
+    },
+    {
       "id": "feature-log",
       "name": "Feature Log",
       "category": "Frontend — UI & Interactions",
@@ -2538,6 +2554,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-18",
+      "summary": "Checklist: drag an idea onto a type (or an item) to link it; linked ideas show under the type and on the idea card."
+    },
     {
       "date": "2026-12-18",
       "summary": "Ideas: Archive to hide an idea without deleting it; Show archived to see and bring them back."

@@ -6,7 +6,7 @@ import { hasTour, needsMirror, TOUR_SOURCE, tourViews } from "../tour";
 import Tour from "./Tour";
 import FloorPlan from "./FloorPlan";
 import MoodBoard from "./MoodBoard";
-import Checklist from "./Checklist";
+import Checklist, { IDEA_DRAG, ideaLinks, linkIdea } from "./Checklist";
 import Products, { RoomFurniture } from "./Products";
 import { area, metres, PLAN_ROOMS } from "../plan";
 import { hasModel } from "../model3d";
@@ -14,6 +14,35 @@ import { hasModel } from "../model3d";
 const Room3D = lazy(() => import("./Room3D"));
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
+
+/** Link an idea to a checklist item or type without dragging (phones): links show with × to remove. */
+function ChecklistLinks({ idea, roomId }: { idea: Idea; roomId: string }) {
+  const { checklist } = useApp();
+  const links = ideaLinks(checklist, idea.id);
+  const items = checklist.filter((c) => c.roomId === roomId && c.state !== "no").sort((a, b) => a.order - b.order);
+  if (!items.length && !links.length) return null;
+  const add = (v: string) => {
+    const [itemId, optId] = v.split("|");
+    const item = checklist.find((c) => c.id === itemId);
+    if (item) linkIdea(item, optId || undefined, idea.id);
+  };
+  return (
+    <Field label="Checklist" hint="Or drag the idea card onto a type in the room's checklist">
+      {links.length > 0 && <div className="buy-tags">{links.map((l) => (
+        <span key={l.label} className="pill plat">{l.label} <button type="button" className="ck-idea-x" aria-label={`Unlink from ${l.label}`} onClick={() => linkIdea(l.item, l.option?.id, idea.id, false)}>×</button></span>
+      ))}</div>}
+      {items.length > 0 && <select value="" onChange={(e) => e.target.value && add(e.target.value)} aria-label="Link to a checklist item">
+        <option value="">Link to…</option>
+        {items.map((c) => (
+          <optgroup key={c.id} label={c.title}>
+            <option value={c.id}>{c.title} (any type)</option>
+            {c.options.filter((o) => o.state !== "no").map((o) => <option key={o.id} value={`${c.id}|${o.id}`}>{o.name}</option>)}
+          </optgroup>
+        ))}
+      </select>}
+    </Field>
+  );
+}
 
 export function IdeaForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   const { rooms, ideas, user } = useApp();
@@ -52,6 +81,7 @@ export function IdeaForm({ idea, onClose }: { idea: Idea; onClose: () => void })
       <Field label="Worries"><textarea rows={2} value={d.worries || ""} onChange={(e) => up({ worries: e.target.value })} placeholder="What could go wrong, and possible fixes" /></Field>
       <Field label="Still to decide"><textarea rows={2} value={d.pending || ""} onChange={(e) => up({ pending: e.target.value })} /></Field>
       <Field label="Photos"><Images ids={d.images} onChange={(images) => up({ images })} /></Field>
+      {!isNew && <ChecklistLinks idea={d} roomId={d.roomId} />}
       <Field label="Source link"><input type="url" value={d.sourceUrl || ""} onChange={(e) => up({ sourceUrl: e.target.value })} placeholder="TikTok / Instagram / shop link" /></Field>
       <label className="check"><input type="checkbox" checked={!!d.offBoard} onChange={(e) => up({ offBoard: e.target.checked })} />Keep off the mood board we share with IDs</label>
     </Modal>
@@ -61,9 +91,15 @@ export function IdeaForm({ idea, onClose }: { idea: Idea; onClose: () => void })
 export const blankIdea = (roomId: string): Idea => ({ id: uid(), roomId, title: "", status: "considering", images: [], createdAt: Date.now() });
 
 function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
+  const { checklist } = useApp();
   const [open, setOpen] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const links = ideaLinks(checklist, idea.id);
   return (
-    <article className={`card idea ${idea.status}${idea.archived ? " archived" : ""}`}>
+    <article className={`card idea ${idea.status}${idea.archived ? " archived" : ""}${dragging ? " dragging" : ""}`} draggable
+      title="Drag onto a type in the checklist to link it"
+      onDragStart={(e) => { e.dataTransfer.setData(IDEA_DRAG, idea.id); e.dataTransfer.setData("text/plain", idea.title); e.dataTransfer.effectAllowed = "link"; setDragging(true); }}
+      onDragEnd={() => setDragging(false)}>
       {idea.images.length > 0 && (
         <div className="idea-cover" onClick={() => setOpen(0)}>
           <img src={imgUrl(idea.images[0])} alt="" loading="lazy" />
@@ -80,6 +116,7 @@ function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
         {idea.worries && <div className="note worry"><b>Worries</b><p className="pre">{idea.worries}</p></div>}
         {idea.pending && <div className="note pending"><b>Still to decide</b><p className="pre">{idea.pending}</p></div>}
         {!idea.details && !idea.motivation && !idea.worries && !idea.pending && <p className="muted">Nothing filled in yet. Tap to add details.</p>}
+        {links.length > 0 && <div className="buy-tags idea-links">{links.map((l) => <span key={l.label} className="pill plat" title="Linked in the checklist">☑ {l.label}</span>)}</div>}
       </div>
       <div className="idea-foot">
         {idea.sourceUrl && <a href={idea.sourceUrl} target="_blank" rel="noreferrer">Open source ↗</a>}
@@ -443,7 +480,7 @@ export default function Rooms() {
         <button data-tour="render" onClick={() => setRendering("flat")}>✦ Render room</button>
       </div>
 
-      <Checklist room={room} />
+      <Checklist room={room} onOpenIdea={setEditing} />
 
       <RoomFurniture room={room} />
 

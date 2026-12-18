@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-18
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 17 | 17 | 0 |
-| Frontend — UI & Interactions | 48 | 48 | 0 |
+| Frontend — UI & Interactions | 49 | 49 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -37,7 +37,7 @@ Version 0.1.0 · Last updated 2026-12-18
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **172** | **171** | **1** |
+| **Total** | **173** | **172** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -110,6 +110,8 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/views/Designers.tsx`, `src/types.ts` · Added 2026-12-08
 - **Designers table view** (`live`, user) — Cards or table toggle for the IDs list with aligned field rows.
   Files: `src/views/Designers.tsx` · Added 2026-12-08
+- **Drag ideas onto the checklist** (`live`, user) — Drag an idea card onto a type in a room's checklist (e.g. Bed → Storage bed) to link it, or onto an item's heading to link it to the item as a whole; hovering a closed item while dragging opens it. Linked ideas show as small chips (photo and title) under the type: tap to open the idea, × to unlink. Each item shows how many ideas are linked, and each idea card lists its links. On phones, where dragging isn't available, the idea's edit form has a Checklist field to link and unlink.
+  Files: `src/views/Checklist.tsx`, `src/views/Rooms.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-18
 - **Feature Log** (`live`, user) — This list: every feature of the app grouped by category, with search, status and layer filters, technical details and a changelog. Mirrored in FEATURES.md.
   Files: `src/views/FeatureLog.tsx`, `src/data/features.json`, `src/features.ts` · Added 2026-12-12
 - **Floor plan room picker** (`live`, user) — Rooms tab opens on HDB's own floor plan drawing with each room as a see-through box on top (placed from the plan's dimension ticks). Badges show each room's idea count; hover lists the ideas; tap a room to open its ideas (adds the room if it's missing).
@@ -418,6 +420,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-18 — Checklist: drag an idea onto a type (or an item) to link it; linked ideas show under the type and on the idea card.
 - 2026-12-18 — Ideas: Archive to hide an idea without deleting it; Show archived to see and bring them back.
 - 2026-12-18 — Rooms: a checklist per room (tick or strike out each item and its types, suggested lists per room), the room's confirmed furniture, and a Furniture view replacing the Buy list tab.
 - 2026-12-18 — 3D view: Buy list sofas are drawn as real sofas (cushions, bolster or box arms, wood frame or legs) instead of boxes.

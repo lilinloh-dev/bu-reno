@@ -1,10 +1,50 @@
-import { useState } from "react";
-import { remove, save, uid, useApp } from "../store";
-import type { CheckItem, CheckOption, CheckState, Product, Room } from "../types";
+import { useState, type DragEvent } from "react";
+import { imgUrl, remove, save, uid, useApp } from "../store";
+import type { CheckItem, CheckOption, CheckState, Idea, Product, Room } from "../types";
 import { confirmDelete } from "../ui";
 import { kindFor, suggestOptions, templateFor } from "../checklist";
 
 const newOption = (name: string): CheckOption => ({ id: uid(), name, state: "open" });
+
+/** Drag type for an idea card dragged onto the checklist. */
+export const IDEA_DRAG = "application/x-reno-idea";
+const isIdeaDrag = (e: DragEvent) => e.dataTransfer.types.includes(IDEA_DRAG);
+
+/** Link an idea to a checklist item (optionId undefined) or one of its types; unlink with on = false. */
+export function linkIdea(item: CheckItem, optionId: string | undefined, ideaId: string, on = true) {
+  const set = (ids: string[] | undefined) => (on ? [...new Set([...(ids || []), ideaId])] : (ids || []).filter((x) => x !== ideaId));
+  return save("checklist", optionId
+    ? { ...item, options: item.options.map((o) => (o.id === optionId ? { ...o, ideaIds: set(o.ideaIds) } : o)) }
+    : { ...item, ideaIds: set(item.ideaIds) });
+}
+
+/** Where an idea is linked in the checklist: "Bed frame → Storage bed", or just "Bed frame". */
+export function ideaLinks(checklist: CheckItem[], ideaId: string) {
+  const out: { item: CheckItem; option?: CheckOption; label: string }[] = [];
+  for (const item of checklist) {
+    if (item.ideaIds?.includes(ideaId)) out.push({ item, label: item.title });
+    for (const o of item.options) if (o.ideaIds?.includes(ideaId)) out.push({ item, option: o, label: `${item.title} → ${o.name}` });
+  }
+  return out;
+}
+
+/** The ideas linked to a checklist item or type, as small chips: tap to open, × to unlink. */
+function Linked({ ids, ideas, onOpen, onUnlink }: { ids?: string[]; ideas: Idea[]; onOpen?: (i: Idea) => void; onUnlink: (id: string) => void }) {
+  const list = (ids || []).map((id) => ideas.find((i) => i.id === id)).filter((i): i is Idea => !!i);
+  if (!list.length) return null;
+  return (
+    <span className="ck-ideas">
+      {list.map((i) => (
+        <span key={i.id} className="ck-idea">
+          <button type="button" className="ck-idea-open" title={`Open idea: ${i.title}`} onClick={() => onOpen?.(i)}>
+            {i.images[0] ? <img src={imgUrl(i.images[0])} alt="" loading="lazy" /> : <i aria-hidden>💡</i>}<span>{i.title || "Untitled idea"}</span>
+          </button>
+          <button type="button" className="ck-idea-x" aria-label={`Unlink ${i.title}`} title="Unlink" onClick={() => onUnlink(i.id)}>×</button>
+        </span>
+      ))}
+    </span>
+  );
+}
 
 /** Tick / strike-out pair. Pressing the one already on sets it back to undecided. */
 function Marks({ state, onChange, label, small }: { state: CheckState; onChange: (s: CheckState) => void; label: string; small?: boolean }) {
@@ -22,9 +62,10 @@ const productName = (item: CheckItem, o: CheckOption) => {
   return o.name.toLowerCase().includes(key) ? o.name : `${item.title} (${o.name})`;
 };
 
-function Row({ item, room, products }: { item: CheckItem; room: Room; products: Product[] }) {
-  const { user } = useApp();
+function Row({ item, room, products, onOpenIdea }: { item: CheckItem; room: Room; products: Product[]; onOpenIdea?: (i: Idea) => void }) {
+  const { user, ideas } = useApp();
   const [open, setOpen] = useState(false);
+  const [over, setOver] = useState<string | null>(null); // "item" or an option id, while an idea is dragged over it
   const [adding, setAdding] = useState("");
   const [notes, setNotes] = useState<string | null>(null);
   const put = (p: Partial<CheckItem>) => save("checklist", { ...item, ...p });
@@ -45,31 +86,48 @@ function Row({ item, room, products }: { item: CheckItem; room: Room; products: 
     save("products", { id: uid(), name, kind: kindFor(`${item.title} ${o.name}`), roomId: room.id, status: "considering", necessity: "need", images: [], by: user.name, createdAt: Date.now() });
   };
 
+  // Drop targets for idea cards. Hovering a closed item opens it, so its types can be reached.
+  const drop = (target: string) => ({
+    onDragOver: (e: DragEvent) => { if (!isIdeaDrag(e)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "link"; if (over !== target) setOver(target); },
+    onDragLeave: (e: DragEvent) => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node)) setOver((x) => (x === target ? null : x)); },
+    onDrop: (e: DragEvent) => {
+      const id = e.dataTransfer.getData(IDEA_DRAG);
+      if (!id) return;
+      e.preventDefault(); e.stopPropagation(); setOver(null);
+      linkIdea(item, target === "item" ? undefined : target, id);
+    },
+  });
+  const peek = (e: DragEvent) => { if (isIdeaDrag(e) && !expanded) setOpen(item.state !== "yes"); };
+  const linkedCount = new Set([...(item.ideaIds || []), ...item.options.flatMap((o) => o.ideaIds || [])].filter((id) => ideas.some((i) => i.id === id))).size;
+
   return (
-    <li className={`ck-item ${item.state}`}>
-      <div className="ck-row">
+    <li className={`ck-item ${item.state}`} onDragEnter={peek}>
+      <div className={`ck-row${over === "item" ? " drop" : ""}`} {...drop("item")}>
         <Marks state={item.state} label={item.title} onChange={(state) => { put({ state }); setOpen(false); }} />
         <button type="button" className="ck-title" aria-expanded={expanded} onClick={() => setOpen(!open)}>
           <span className="ck-name">{item.title}</span>
           {!struck && picked.length > 0 && <span className="ck-picked">{picked.map((o) => o.name).join(", ")}</span>}
           {struck && <span className="ck-picked">Not having</span>}
+          {linkedCount > 0 && <span className="ck-linked" title="Ideas linked">💡 {linkedCount}</span>}
           <span className="ck-count muted">{item.options.length ? `${item.options.length} option${item.options.length === 1 ? "" : "s"}` : ""} {expanded ? "▴" : "▾"}</span>
         </button>
       </div>
       {expanded && (
         <div className="ck-body">
+          <Linked ids={item.ideaIds} ideas={ideas} onOpen={onOpenIdea} onUnlink={(id) => linkIdea(item, undefined, id, false)} />
           {item.options.length > 0 && (
             <ul className={`ck-options${struck ? " struck" : ""}`}>
               {item.options.map((o) => {
                 const inList = o.state === "yes" && !struck && listed(o);
                 return (
-                  <li key={o.id} className={`ck-opt ${struck ? "no" : o.state}`}>
+                  <li key={o.id} className={`ck-opt ${struck ? "no" : o.state}${over === o.id ? " drop" : ""}`} {...drop(o.id)}>
                     <Marks small state={struck ? "no" : o.state} label={o.name} onChange={(state) => (struck ? put({ state: "yes", options: item.options.map((x) => (x.id === o.id ? { ...x, state } : x)) }) : setOpt(o.id, { state }))} />
                     <span className="ck-opt-name">{o.name}</span>
                     {o.state === "yes" && !struck && (inList
                       ? <span className="pill nice" title="Already on the furniture list">On list</span>
                       : <button type="button" className="link ck-add-buy" title="Add to this room's furniture list" onClick={() => toFurniture(o)}>+ Furniture</button>)}
                     <button type="button" className="icon ck-del" aria-label={`Remove ${o.name}`} title="Remove" onClick={() => put({ options: item.options.filter((x) => x.id !== o.id) })}>×</button>
+                    <Linked ids={o.ideaIds} ideas={ideas} onOpen={onOpenIdea} onUnlink={(id) => linkIdea(item, o.id, id, false)} />
                   </li>
                 );
               })}
@@ -93,7 +151,7 @@ function Row({ item, room, products }: { item: CheckItem; room: Room; products: 
 }
 
 /** A room's checklist: decisions to make (Fan, Bed frame…), each with the types to choose between. */
-export default function Checklist({ room }: { room: Room }) {
+export default function Checklist({ room, onOpenIdea }: { room: Room; onOpenIdea?: (i: Idea) => void }) {
   const { checklist, products, user } = useApp();
   const [adding, setAdding] = useState("");
   const [hideStruck, setHideStruck] = useState(() => localStorage.getItem("reno.ckHide") === "1");
@@ -119,6 +177,7 @@ export default function Checklist({ room }: { room: Room }) {
       <div className="bar tour-head">
         <h2 className="section">Checklist</h2>
         {items.length > 0 && <span className="muted ck-sum">{decided} of {items.length} decided · ✓ {yes} · ✕ {no}</span>}
+        {items.length > 0 && <span className="muted ck-sum ck-hint">Drag an idea card onto a type to link it</span>}
         <span className="grow" />
         {no > 0 && <button className="link" onClick={() => { setHideStruck(!hideStruck); localStorage.setItem("reno.ckHide", hideStruck ? "0" : "1"); }}>{hideStruck ? `Show ${no} struck out` : "Hide struck out"}</button>}
         {items.length > 0 && missing.length > 0 && <button className="link" onClick={() => setPicking(!picking)}>{picking ? "Close suggestions" : `+ Suggestions (${missing.length})`}</button>}
@@ -143,7 +202,7 @@ export default function Checklist({ room }: { room: Room }) {
         </div>
       )}
 
-      {shown.length > 0 && <ul className="card ck-list">{shown.map((i) => <Row key={i.id} item={i} room={room} products={roomProducts} />)}</ul>}
+      {shown.length > 0 && <ul className="card ck-list">{shown.map((i) => <Row key={i.id} item={i} room={room} products={roomProducts} onOpenIdea={onOpenIdea} />)}</ul>}
 
       <div className="ck-add ck-add-item">
         <input value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustom()} placeholder="Add a decision, e.g. Fan, Bed frame, Curtains…" aria-label="Add a checklist item" />
