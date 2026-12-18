@@ -810,3 +810,18 @@ small.due { color: var(--red); font-weight: 650; }
 h2.editable { margin: 0 -.2rem; }
 .ck-row > .ck-name { flex: none; }
 .ck-row > .ck-name + .ck-title { padding-left: 0; }
+
+/* Nesting and reordering checklist items by their ⠿ handle. */
+.ck-row, .ck-opt { -webkit-user-select: none; user-select: none; }
+.ck-handle { cursor: grab; color: var(--muted); opacity: .45; font-size: 1rem; padding: .2rem .1rem; user-select: none; flex: none; }
+.ck-row:hover .ck-handle { opacity: 1; }
+.ck-row.ins-before { box-shadow: inset 0 3px 0 var(--accent); }
+.ck-row.ins-after { box-shadow: inset 0 -3px 0 var(--accent); }
+.ck-sub { list-style: none; margin: 0 0 .3rem 2.2rem; padding: 0 0 0 .6rem; border-left: 2px solid var(--line); }
+.ck-sub .ck-item:last-child { border-bottom: 0; }
+.ck-item.no > .ck-sub { opacity: .55; }
+.ck-count-sub { font-size: .8rem; }
+.ck-move { width: auto; max-width: 260px; min-height: 30px; padding: .2rem .5rem; font-size: .82rem; }
+.ck-body { padding-left: calc(64px + 1.75rem); }
+@media (hover: none) { .ck-handle { display: none; } }
+@media (max-width: 760px) { .ck-sub { margin-left: .6rem; } .ck-body { padding-left: .2rem; } }

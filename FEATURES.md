@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-18
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 17 | 17 | 0 |
-| Frontend — UI & Interactions | 51 | 51 | 0 |
+| Frontend — UI & Interactions | 52 | 52 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -37,7 +37,7 @@ Version 0.1.0 · Last updated 2026-12-18
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **175** | **174** | **1** |
+| **Total** | **176** | **175** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -138,6 +138,8 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/ui.tsx`, `src/styles.css` · Added 2026-11-16
 - **Mood board view** (`live`, user) — Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing.
   Files: `src/board.ts`, `src/styles.css`, `src/views/MoodBoard.tsx`, `src/views/RoomExplorer.tsx`, `src/views/Rooms.tsx` · Added 2026-12-15
+- **Nest and reorder checklist items** (`live`, user) — Drag a checklist item by its ⠿ handle onto the middle of another item to put it inside (e.g. Sofa material under Sofa), or onto the top or bottom edge of a row to move it above or below that item, which also takes a sub-item back out. Sub-items show indented under their item, always visible, and a closed item says how many are inside. On phones (no dragging) each open item has a Put under… picker. Removing an item moves its sub-items up a level. The connector's save_checklist_item takes under (an item's title, or "" for the top).
+  Files: `src/views/Checklist.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts` · Added 2026-12-18
 - **Paste or drop photos** (`live`, user) — Every photo picker (ideas, furniture, IDs' quotes, floor plans and meeting photos, inbox posts) takes pictures three more ways besides + Photo: Ctrl+V / ⌘V a copied picture or screenshot while a form is open (even with a text box focused, unless text is being pasted), a 📋 Paste button that reads the clipboard, and dragging picture files onto it. With several pickers, the one last pointed at gets the paste; outside a form, only a picker pointed at in the last 20 seconds takes it.
   Files: `src/ui.tsx`, `src/styles.css` · Added 2026-12-18
 - **Photo lightbox** (`live`, user) — Full-screen photo viewer: click or arrow keys to step through, Escape to close, with an n / total counter.
@@ -260,7 +262,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/lib/tools.mts` · Added 2026-12-10
 - **Tool: render_status** (`live`, user) — Latest renders of a room or the whole home with status and progress. Inputs: room?, limit.
   Files: `server/lib/tools.mts` · Added 2026-12-10
-- **Tool: save_checklist_item** (`live`, user) — Add or update a room checklist item, found by id or by room and title: state (yes, no, open), notes, addOptions, tick, strikeOut, removeOptions (option names, matched case-insensitively; ticking a missing one adds it).
+- **Tool: save_checklist_item** (`live`, user) — Add or update a room checklist item, found by id or by room and title: state (yes, no, open), notes, under (nest under another item by title; "" for the top), addOptions, tick, strikeOut, removeOptions (option names, matched case-insensitively; ticking a missing one adds it).
   Files: `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-18
 - **Tool: save_contact** (`live`, user) — Add or update a contact. Inputs: id?, name, role, phone, email, link, notes.
   Files: `server/lib/tools.mts` · Added 2026-12-04
@@ -424,6 +426,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-18 — Checklist: drag an item by ⠿ onto another to nest it (e.g. Sofa material under Sofa), or above / below one to reorder.
 - 2026-12-18 — Tap a room's name, or a checklist item or type, to edit it in place; the Rename buttons are gone.
 - 2026-12-18 — Photos: paste a picture (Ctrl+V / ⌘V or 📋 Paste) or drop files onto any photo picker.
 - 2026-12-18 — Checklist links: a drop panel appears while dragging an idea, the page scrolls near its edges, and ☑ Link on each idea card links without dragging.

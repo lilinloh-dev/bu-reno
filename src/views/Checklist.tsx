@@ -62,8 +62,39 @@ const productName = (item: CheckItem, o: CheckOption) => {
   return o.name.toLowerCase().includes(key) ? o.name : `${item.title} (${o.name})`;
 };
 
-function Row({ item, room, products, onOpenIdea }: { item: CheckItem; room: Room; products: Product[]; onOpenIdea?: (i: Idea) => void }) {
+/** Drag type for moving a checklist item by its handle. */
+const ITEM_DRAG = "application/x-reno-check";
+let draggingItem: string | null = null; // the item being moved (drag data can't be read until the drop)
+type Where = "before" | "after" | "inside";
+
+const parentOf = (all: CheckItem[], c: CheckItem) => (c.parentId && all.some((x) => x.id === c.parentId) ? c.parentId : "");
+const childrenOf = (all: CheckItem[], id: string) => all.filter((c) => parentOf(all, c) === id).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+/** True if `id` is `of` or nested anywhere under it (an item can't go inside itself). */
+const within = (all: CheckItem[], id: string, of: string): boolean => {
+  for (let c = all.find((x) => x.id === id); c; c = all.find((x) => x.id === parentOf(all, c!))) if (c.id === of) return true;
+  return false;
+};
+
+/** Move an item inside another (as its last sub-item), or just before or after it, among its siblings. */
+function moveItem(all: CheckItem[], id: string, target: CheckItem, where: Where) {
+  const item = all.find((c) => c.id === id);
+  if (!item || within(all, target.id, id)) return;
+  if (where === "inside") {
+    const kids = childrenOf(all, target.id).filter((c) => c.id !== id);
+    return save("checklist", { ...item, parentId: target.id, order: kids.length ? kids[kids.length - 1].order + 1 : 1 });
+  }
+  const parentId = parentOf(all, target);
+  const sibs = childrenOf(all, parentId).filter((c) => c.id !== id);
+  const i = sibs.findIndex((c) => c.id === target.id);
+  const next = where === "before" ? sibs[i - 1] : sibs[i + 1];
+  const order = next ? (target.order + next.order) / 2 : target.order + (where === "before" ? -1 : 1);
+  save("checklist", { ...item, parentId, order });
+}
+
+function Row({ item, room, products, all, hideStruck, onOpenIdea }: { item: CheckItem; room: Room; products: Product[]; all: CheckItem[]; hideStruck: boolean; onOpenIdea?: (i: Idea) => void }) {
   const { user, ideas } = useApp();
+  const [moveOver, setMoveOver] = useState<Where | null>(null);
+  const kids = childrenOf(all, item.id).filter((c) => !hideStruck || c.state !== "no");
   const [open, setOpen] = useState(false);
   const [over, setOver] = useState<string | null>(null); // "item" or an option id, while an idea is dragged over it
   const [adding, setAdding] = useState("");
@@ -96,12 +127,38 @@ function Row({ item, room, products, onOpenIdea }: { item: CheckItem; room: Room
       linkIdea(item, target === "item" ? undefined : target, id);
     },
   });
+  // Moving items by their handle: the middle of a row nests inside it, its top or bottom edge places before or after.
+  const isItemDrag = (e: DragEvent) => e.dataTransfer.types.includes(ITEM_DRAG);
+  const zone = (e: DragEvent): Where => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), y = (e.clientY - r.top) / r.height;
+    return y < 0.28 ? "before" : y > 0.72 ? "after" : "inside";
+  };
+  const moveDrop = {
+    onDragOver: (e: DragEvent) => {
+      if (!isItemDrag(e) || !draggingItem || within(all, item.id, draggingItem)) return;
+      e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "move";
+      const z = zone(e); if (z !== moveOver) setMoveOver(z);
+    },
+    onDragLeave: (e: DragEvent) => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node)) setMoveOver(null); },
+    onDrop: (e: DragEvent) => {
+      const id = e.dataTransfer.getData(ITEM_DRAG);
+      if (!id) return;
+      e.preventDefault(); e.stopPropagation(); setMoveOver(null);
+      moveItem(all, id, item, zone(e));
+    },
+  };
   const peek = (e: DragEvent) => { if (isIdeaDrag(e) && !expanded) setOpen(item.state !== "yes"); };
   const linkedCount = new Set([...(item.ideaIds || []), ...item.options.flatMap((o) => o.ideaIds || [])].filter((id) => ideas.some((i) => i.id === id))).size;
 
   return (
     <li className={`ck-item ${item.state}`} onDragEnter={peek}>
-      <div className={`ck-row${over === "item" ? " drop" : ""}`} {...drop("item")}>
+      <div className={`ck-row${over === "item" || moveOver === "inside" ? " drop" : ""}${moveOver === "before" ? " ins-before" : moveOver === "after" ? " ins-after" : ""}`}
+        onDragOver={(e) => (isItemDrag(e) ? moveDrop.onDragOver(e) : drop("item").onDragOver(e))}
+        onDragLeave={(e) => { moveDrop.onDragLeave(e); drop("item").onDragLeave(e); }}
+        onDrop={(e) => (isItemDrag(e) ? moveDrop.onDrop(e) : drop("item").onDrop(e))}>
+        <span className="ck-handle" draggable title="Drag to move: onto another item to put it inside, or above / below one" aria-hidden
+          onDragStart={(e) => { draggingItem = item.id; e.dataTransfer.setData(ITEM_DRAG, item.id); e.dataTransfer.setData("text/plain", item.title); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(e.currentTarget.parentElement!, 20, 20); }}
+          onDragEnd={() => { draggingItem = null; }}>⠿</span>
         <Marks state={item.state} label={item.title} onChange={(state) => { put({ state }); setOpen(false); }} />
         {expanded && <EditableText className="ck-name" value={item.title} label="Item name" onSave={(title) => put({ title })} />}
         <button type="button" className="ck-title" aria-expanded={expanded} onClick={() => setOpen(!open)}>
@@ -109,6 +166,7 @@ function Row({ item, room, products, onOpenIdea }: { item: CheckItem; room: Room
           {!struck && picked.length > 0 && <span className="ck-picked">{picked.map((o) => o.name).join(", ")}</span>}
           {struck && <span className="ck-picked">Not having</span>}
           {linkedCount > 0 && <span className="ck-linked" title="Ideas linked">💡 {linkedCount}</span>}
+          {kids.length > 0 && !expanded && <span className="ck-count-sub muted">{kids.length} inside</span>}
           <span className="ck-count muted">{item.options.length ? `${item.options.length} option${item.options.length === 1 ? "" : "s"}` : ""} {expanded ? "▴" : "▾"}</span>
         </button>
       </div>
@@ -141,10 +199,21 @@ function Row({ item, room, products, onOpenIdea }: { item: CheckItem; room: Room
             onChange={(e) => setNotes(e.target.value)} onBlur={() => { if (notes !== null && notes !== (item.notes || "")) put({ notes }); setNotes(null); }} aria-label={`Notes on ${item.title}`} />
           <div className="ck-tools">
             {item.options.some((o) => o.state !== "open") && <button type="button" className="link" onClick={() => put({ options: item.options.map((o) => ({ ...o, state: "open" })) })}>Clear choices</button>}
-            <button type="button" className="link danger" onClick={() => confirmDelete(`"${item.title}" from the checklist`) && remove("checklist", item.id)}>Remove item</button>
+            <select className="compact ck-move" value={parentOf(all, item)} aria-label={`Put ${item.title} under another item`}
+              onChange={(e) => { const p = all.find((c) => c.id === e.target.value); if (p) moveItem(all, item.id, p, "inside"); else { const top = childrenOf(all, ""); save("checklist", { ...item, parentId: "", order: top.length ? top[top.length - 1].order + 1 : 1 }); } }}>
+              <option value="">Put under: nothing (top level)</option>
+              {all.filter((c) => !within(all, c.id, item.id)).map((c) => <option key={c.id} value={c.id}>Put under: {c.title}</option>)}
+            </select>
+            <button type="button" className="link danger" onClick={() => {
+              if (!confirmDelete(`"${item.title}" from the checklist`)) return;
+              // Its sub-items move up a level rather than disappear.
+              childrenOf(all, item.id).forEach((c) => save("checklist", { ...c, parentId: parentOf(all, item) }));
+              remove("checklist", item.id);
+            }}>Remove item</button>
           </div>
         </div>
       )}
+      {kids.length > 0 && <ul className="ck-sub">{kids.map((c) => <Row key={c.id} item={c} room={room} products={products} all={all} hideStruck={hideStruck} onOpenIdea={onOpenIdea} />)}</ul>}
     </li>
   );
 }
@@ -169,14 +238,14 @@ export default function Checklist({ room, onOpenIdea }: { room: Room; onOpenIdea
 
   const yes = items.filter((i) => i.state === "yes").length, no = items.filter((i) => i.state === "no").length;
   const decided = items.filter((i) => i.state === "no" || (i.state === "yes" && (!i.options.length || i.options.some((o) => o.state === "yes")))).length;
-  const shown = hideStruck ? items.filter((i) => i.state !== "no") : items;
+  const shown = childrenOf(items, "").filter((i) => !hideStruck || i.state !== "no");
 
   return (
     <div className="ck" data-tour="checklist">
       <div className="bar tour-head">
         <h2 className="section">Checklist</h2>
         {items.length > 0 && <span className="muted ck-sum">{decided} of {items.length} decided · ✓ {yes} · ✕ {no}</span>}
-        {items.length > 0 && <span className="muted ck-sum ck-hint">Drag an idea card onto a type to link it</span>}
+        {items.length > 0 && <span className="muted ck-sum ck-hint">Drag ⠿ onto another item to put it inside · drag an idea card onto a type to link it</span>}
         <span className="grow" />
         {no > 0 && <button className="link" onClick={() => { setHideStruck(!hideStruck); localStorage.setItem("reno.ckHide", hideStruck ? "0" : "1"); }}>{hideStruck ? `Show ${no} struck out` : "Hide struck out"}</button>}
         {items.length > 0 && missing.length > 0 && <button className="link" onClick={() => setPicking(!picking)}>{picking ? "Close suggestions" : `+ Suggestions (${missing.length})`}</button>}
@@ -201,7 +270,7 @@ export default function Checklist({ room, onOpenIdea }: { room: Room; onOpenIdea
         </div>
       )}
 
-      {shown.length > 0 && <ul className="card ck-list">{shown.map((i) => <Row key={i.id} item={i} room={room} products={roomProducts} onOpenIdea={onOpenIdea} />)}</ul>}
+      {shown.length > 0 && <ul className="card ck-list">{shown.map((i) => <Row key={i.id} item={i} room={room} products={roomProducts} all={items} hideStruck={hideStruck} onOpenIdea={onOpenIdea} />)}</ul>}
 
       <div className="ck-add ck-add-item">
         <input value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustom()} placeholder="Add a decision, e.g. Fan, Bed frame, Curtains…" aria-label="Add a checklist item" />

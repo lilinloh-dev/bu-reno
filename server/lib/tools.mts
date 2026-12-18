@@ -347,6 +347,7 @@ export const TOOLS: Tool[] = [
       title: str("The decision, e.g. Fan, Bed frame, Curtains"),
       state: oneOf(CHECK_STATE, "yes (ticked: we'll have it), no (struck out: we won't) or open (undecided)"),
       notes: str("Short notes, replaces what's there"),
+      under: str("Title of another checklist item in the same room to nest this one under (e.g. Sofa material under Sofa); \"\" moves it back to the top level"),
       addOptions: { type: "array", items: { type: "string" }, description: "Types to add as undecided options" },
       tick: { type: "array", items: { type: "string" }, description: "Options we want (also ticks the item)" },
       strikeOut: { type: "array", items: { type: "string" }, description: "Options we've ruled out" },
@@ -377,6 +378,17 @@ export const TOOLS: Tool[] = [
       if (roomId) f.roomId = roomId;
       if (list("tick").length && !a.state) f.state = "yes";
       const all = await db.getCollection("checklist");
+      if (a.under !== undefined) {
+        const under = String(a.under).trim();
+        if (!under) f.parentId = "";
+        else {
+          const rid = roomId || existing?.roomId;
+          const parent = all.find((c) => c.roomId === rid && String(c.title).toLowerCase() === under.toLowerCase());
+          need(parent, `No checklist item called "${under}" in that room`);
+          need(parent!.id !== id, "An item can't go under itself");
+          f.parentId = parent!.id;
+        }
+      }
       const saved = await upsert("checklist", id, f, () => {
         need(title, "What's the decision? (title)");
         need(roomId, "Say which room (room)");

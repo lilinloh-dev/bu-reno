@@ -127,7 +127,7 @@ export type CheckState = "open" | "yes" | "no";
 /** One type to choose between under a checklist item, e.g. Ceiling fan under Fan. */
 export type CheckOption = { id: string; name: string; state: CheckState; /** Ideas dragged onto this type. */ ideaIds?: string[] };
 /** A decision point in a room's checklist (e.g. Fan): ticked means we'll have one and pick between its options; struck out means we won't. */
-export type CheckItem = { id: string; roomId: string; title: string; state: CheckState; options: CheckOption[]; /** Ideas about the item as a whole. */ ideaIds?: string[]; notes?: string; order: number; by?: string; createdAt: number };
+export type CheckItem = { id: string; roomId: string; title: string; state: CheckState; options: CheckOption[]; /** Ideas about the item as a whole. */ ideaIds?: string[]; /** Nested under another item (e.g. Sofa material under Sofa); "" or missing at the top. */ parentId?: string; notes?: string; order: number; by?: string; createdAt: number };
 
 export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[]; products: Product[]; checklist: CheckItem[] };
 export type CollectionName = keyof Collections;

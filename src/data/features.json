@@ -721,6 +721,22 @@
       "addedOn": "2026-12-15"
     },
     {
+      "id": "checklist-nesting",
+      "name": "Nest and reorder checklist items",
+      "category": "Frontend — UI & Interactions",
+      "description": "Drag a checklist item by its ⠿ handle onto the middle of another item to put it inside (e.g. Sofa material under Sofa), or onto the top or bottom edge of a row to move it above or below that item, which also takes a sub-item back out. Sub-items show indented under their item, always visible, and a closed item says how many are inside. On phones (no dragging) each open item has a Put under… picker. Removing an item moves its sub-items up a level. The connector's save_checklist_item takes under (an item's title, or \"\" for the top).",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Checklist.tsx",
+        "src/types.ts",
+        "src/styles.css",
+        "server/lib/tools.mts"
+      ],
+      "addedOn": "2026-12-18"
+    },
+    {
       "id": "photos-paste-drop",
       "name": "Paste or drop photos",
       "category": "Frontend — UI & Interactions",
@@ -1541,7 +1557,7 @@
       "id": "mcp-save-checklist-item",
       "name": "Tool: save_checklist_item",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Add or update a room checklist item, found by id or by room and title: state (yes, no, open), notes, addOptions, tick, strikeOut, removeOptions (option names, matched case-insensitively; ticking a missing one adds it).",
+      "description": "Add or update a room checklist item, found by id or by room and title: state (yes, no, open), notes, under (nest under another item by title; \"\" for the top), addOptions, tick, strikeOut, removeOptions (option names, matched case-insensitively; ticking a missing one adds it).",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -2584,6 +2600,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-18",
+      "summary": "Checklist: drag an item by ⠿ onto another to nest it (e.g. Sofa material under Sofa), or above / below one to reorder."
+    },
     {
       "date": "2026-12-18",
       "summary": "Tap a room's name, or a checklist item or type, to edit it in place; the Rename buttons are gone."
