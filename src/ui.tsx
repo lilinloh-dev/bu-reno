@@ -155,3 +155,20 @@ export function confirmDelete(what: string) {
 }
 
 export const when = (t: number) => new Date(t).toLocaleDateString("en-SG", { day: "numeric", month: "short" });
+
+/** Text you tap to edit in place: Enter or tapping away saves, Esc cancels. An empty name isn't saved. */
+export function EditableText({ value, onSave, className = "", label, as: Tag = "span" }: { value: string; onSave: (v: string) => void; className?: string; label: string; as?: "span" | "h2" }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  if (draft === null) return (
+    <Tag className={`editable ${className}`} role="button" tabIndex={0} title="Tap to edit" aria-label={`${label}: ${value}. Tap to edit`}
+      onClick={(e) => { e.stopPropagation(); setDraft(value); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDraft(value); } }}>{value}</Tag>
+  );
+  const done = (save: boolean) => { const v = draft.trim(); if (save && v && v !== value) onSave(v); setDraft(null); };
+  return (
+    <input className={`editable-input ${className}`} autoFocus value={draft} aria-label={label} size={Math.max(8, draft.length + 1)}
+      onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.stopPropagation()}
+      onChange={(e) => setDraft(e.target.value)} onBlur={() => done(true)}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); done(true); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); } }} />
+  );
+}

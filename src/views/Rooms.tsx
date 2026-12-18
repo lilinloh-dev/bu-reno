@@ -2,7 +2,7 @@ import { createPortal } from "react-dom";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, imgUrl, load, remove, reportError, save, uid, useApp } from "../store";
 import type { Idea, IdeaStatus, Render, Room, Worry } from "../types";
-import { confirmDelete, Empty, Field, Images, Lightbox, Modal, when } from "../ui";
+import { confirmDelete, EditableText, Empty, Field, Images, Lightbox, Modal, when } from "../ui";
 import { hasTour, needsMirror, TOUR_SOURCE, tourViews } from "../tour";
 import Tour from "./Tour";
 import FloorPlan from "./FloorPlan";
@@ -446,7 +446,6 @@ export default function Rooms() {
   const archivedCount = ideas.filter((i) => i.roomId === room.id && i.archived).length;
   const roomIdeas = ideas.filter((i) => i.roomId === room.id && !!i.archived === showArchived && (filter === "all" || i.status === filter)).sort((a, b) => a.createdAt - b.createdAt);
   const roomRenders = renders.filter((r) => r.roomId === room.id).sort((a, b) => b.createdAt - a.createdAt);
-  const renameRoom = () => { const name = window.prompt("Rename room", room.name)?.trim(); if (name) save("rooms", { ...room, name }); };
   const deleteRoom = () => {
     if (ideas.some((i) => i.roomId === room.id)) return reportError("Move or delete this room's ideas first");
     if (worries.some((w) => w.roomId === room.id)) return reportError("Move or delete this room's worries first");
@@ -479,9 +478,8 @@ export default function Rooms() {
 
       <div ref={detail} className="room-detail" />
       <div className="bar">
-        <h2>{room.name}</h2>
+        <EditableText as="h2" value={room.name} label="Room name" onSave={(name) => save("rooms", { ...room, name })} />
         {plan && <span className="muted room-size">{plan.approx ? "≈ " : ""}{metres(plan.w, plan.d)} · about {area(plan.poly)} m²</span>}
-        <button className="link" onClick={renameRoom}>Rename</button>
         <button className="link danger" onClick={deleteRoom}>Delete</button>
         <span className="grow" />
         {hasModel(room.id) && <button onClick={() => setViewing3d(room.id)}>🧊 3D view</button>}

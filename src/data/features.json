@@ -832,7 +832,7 @@
       "id": "rooms-checklist",
       "name": "Room checklist",
       "category": "Frontend — UI & Interactions",
-      "description": "Each room in Rooms → Plan & ideas has a checklist of decisions (Fan, Bed frame, Curtains…). Tick an item (we'll have it) to open its types (e.g. ceiling fan, standing fan, tower fan) and tick or strike out each; strike an item out (we won't) and all its types are struck out too. Pressing a mark again sets it back to undecided. Start from a suggested list for the kind of room (bedroom, living & dining, kitchen, bathroom, service yard, entrance, corridor, study, whole home: 10–17 types per item), add single suggestions, or type your own items and types (a known item like Fan gets its types filled in). Add, rename and remove items and types, keep notes per item, clear choices, hide struck-out items; a bar shows how many are decided. A ticked type can be added to the room's furniture list in one tap.",
+      "description": "Each room in Rooms → Plan & ideas has a checklist of decisions (Fan, Bed frame, Curtains…). Tick an item (we'll have it) to open its types (e.g. ceiling fan, standing fan, tower fan) and tick or strike out each; strike an item out (we won't) and all its types are struck out too. Pressing a mark again sets it back to undecided. Start from a suggested list for the kind of room (bedroom, living & dining, kitchen, bathroom, service yard, entrance, corridor, study, whole home: 10–17 types per item), add single suggestions, or type your own items and types (a known item like Fan gets its types filled in). Add and remove items and types, and rename them in place (tap a type's name, or an open item's name, to edit it; Enter or tapping away saves, Esc cancels), keep notes per item, clear choices, hide struck-out items; a bar shows how many are decided. A ticked type can be added to the room's furniture list in one tap.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -900,6 +900,22 @@
         "src/views/Spend.tsx"
       ],
       "addedOn": "2026-11-16"
+    },
+    {
+      "id": "inline-rename",
+      "name": "Tap-to-edit names",
+      "category": "Frontend — UI & Interactions",
+      "description": "The room's name in Rooms, and checklist item and type names, are edited in place: tap the text to get a text box, Enter or tapping away saves, Esc cancels. Replaces the Rename buttons.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/ui.tsx",
+        "src/views/Rooms.tsx",
+        "src/views/Checklist.tsx",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-18"
     },
     {
       "id": "todo-timeline",
@@ -2568,6 +2584,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-18",
+      "summary": "Tap a room's name, or a checklist item or type, to edit it in place; the Rename buttons are gone."
+    },
     {
       "date": "2026-12-18",
       "summary": "Photos: paste a picture (Ctrl+V / ⌘V or 📋 Paste) or drop files onto any photo picker."

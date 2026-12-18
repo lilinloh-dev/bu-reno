@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { imgUrl, remove, save, uid, useApp } from "../store";
 import type { CheckItem, CheckOption, CheckState, Idea, Product, Room } from "../types";
-import { confirmDelete } from "../ui";
+import { confirmDelete, EditableText } from "../ui";
 import { kindFor, suggestOptions, templateFor } from "../checklist";
 
 const newOption = (name: string): CheckOption => ({ id: uid(), name, state: "open" });
@@ -79,7 +79,6 @@ function Row({ item, room, products, onOpenIdea }: { item: CheckItem; room: Room
     put({ options: [...item.options, newOption(name)] });
     setAdding("");
   };
-  const rename = () => { const t = window.prompt("Rename", item.title)?.trim(); if (t) put({ title: t }); };
   const listed = (o: CheckOption) => products.find((p) => p.name.toLowerCase() === productName(item, o).toLowerCase());
   const toFurniture = (o: CheckOption) => {
     const name = productName(item, o);
@@ -104,8 +103,9 @@ function Row({ item, room, products, onOpenIdea }: { item: CheckItem; room: Room
     <li className={`ck-item ${item.state}`} onDragEnter={peek}>
       <div className={`ck-row${over === "item" ? " drop" : ""}`} {...drop("item")}>
         <Marks state={item.state} label={item.title} onChange={(state) => { put({ state }); setOpen(false); }} />
+        {expanded && <EditableText className="ck-name" value={item.title} label="Item name" onSave={(title) => put({ title })} />}
         <button type="button" className="ck-title" aria-expanded={expanded} onClick={() => setOpen(!open)}>
-          <span className="ck-name">{item.title}</span>
+          {!expanded && <span className="ck-name">{item.title}</span>}
           {!struck && picked.length > 0 && <span className="ck-picked">{picked.map((o) => o.name).join(", ")}</span>}
           {struck && <span className="ck-picked">Not having</span>}
           {linkedCount > 0 && <span className="ck-linked" title="Ideas linked">💡 {linkedCount}</span>}
@@ -122,7 +122,7 @@ function Row({ item, room, products, onOpenIdea }: { item: CheckItem; room: Room
                 return (
                   <li key={o.id} className={`ck-opt ${struck ? "no" : o.state}${over === o.id ? " drop" : ""}`} {...drop(o.id)}>
                     <Marks small state={struck ? "no" : o.state} label={o.name} onChange={(state) => (struck ? put({ state: "yes", options: item.options.map((x) => (x.id === o.id ? { ...x, state } : x)) }) : setOpt(o.id, { state }))} />
-                    <span className="ck-opt-name">{o.name}</span>
+                    <EditableText className="ck-opt-name" value={o.name} label="Type name" onSave={(name) => setOpt(o.id, { name })} />
                     {o.state === "yes" && !struck && (inList
                       ? <span className="pill nice" title="Already on the furniture list">On list</span>
                       : <button type="button" className="link ck-add-buy" title="Add to this room's furniture list" onClick={() => toFurniture(o)}>+ Furniture</button>)}
@@ -140,7 +140,6 @@ function Row({ item, room, products, onOpenIdea }: { item: CheckItem; room: Room
           <textarea className="ck-notes" rows={notes !== null || item.notes ? 2 : 1} value={notes ?? item.notes ?? ""} placeholder="Notes: what to consider, sizes, what we agreed…"
             onChange={(e) => setNotes(e.target.value)} onBlur={() => { if (notes !== null && notes !== (item.notes || "")) put({ notes }); setNotes(null); }} aria-label={`Notes on ${item.title}`} />
           <div className="ck-tools">
-            <button type="button" className="link" onClick={rename}>Rename</button>
             {item.options.some((o) => o.state !== "open") && <button type="button" className="link" onClick={() => put({ options: item.options.map((o) => ({ ...o, state: "open" })) })}>Clear choices</button>}
             <button type="button" className="link danger" onClick={() => confirmDelete(`"${item.title}" from the checklist`) && remove("checklist", item.id)}>Remove item</button>
           </div>

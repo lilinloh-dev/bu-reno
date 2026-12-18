@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-18
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 17 | 17 | 0 |
-| Frontend — UI & Interactions | 50 | 50 | 0 |
+| Frontend — UI & Interactions | 51 | 51 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -37,7 +37,7 @@ Version 0.1.0 · Last updated 2026-12-18
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **174** | **173** | **1** |
+| **Total** | **175** | **174** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -154,7 +154,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Renovation ideas** (`live`, user) — Ideas per room with details, motivation, worries, still-to-decide, photos, source link and status (considering / decided / dropped); filter by status. Remove an idea from its card (with a confirm) or from its edit form.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
-- **Room checklist** (`live`, user) — Each room in Rooms → Plan & ideas has a checklist of decisions (Fan, Bed frame, Curtains…). Tick an item (we'll have it) to open its types (e.g. ceiling fan, standing fan, tower fan) and tick or strike out each; strike an item out (we won't) and all its types are struck out too. Pressing a mark again sets it back to undecided. Start from a suggested list for the kind of room (bedroom, living & dining, kitchen, bathroom, service yard, entrance, corridor, study, whole home: 10–17 types per item), add single suggestions, or type your own items and types (a known item like Fan gets its types filled in). Add, rename and remove items and types, keep notes per item, clear choices, hide struck-out items; a bar shows how many are decided. A ticked type can be added to the room's furniture list in one tap.
+- **Room checklist** (`live`, user) — Each room in Rooms → Plan & ideas has a checklist of decisions (Fan, Bed frame, Curtains…). Tick an item (we'll have it) to open its types (e.g. ceiling fan, standing fan, tower fan) and tick or strike out each; strike an item out (we won't) and all its types are struck out too. Pressing a mark again sets it back to undecided. Start from a suggested list for the kind of room (bedroom, living & dining, kitchen, bathroom, service yard, entrance, corridor, study, whole home: 10–17 types per item), add single suggestions, or type your own items and types (a known item like Fan gets its types filled in). Add and remove items and types, and rename them in place (tap a type's name, or an open item's name, to edit it; Enter or tapping away saves, Esc cancels), keep notes per item, clear choices, hide struck-out items; a bar shows how many are decided. A ticked type can be added to the room's furniture list in one tap.
   Files: `src/views/Checklist.tsx`, `src/checklist.ts`, `src/views/Rooms.tsx`, `src/styles.css` · Added 2026-12-18
 - **Room sizes drawn on the floor** (`live`, user) — 📏 Sizes draws wall-to-wall length and breadth lines on the floor of bedrooms and living room, and a size label in smaller rooms. _Line positions are hand-calibrated per room; other rooms get a label only._
   Files: `src/floor.ts`, `src/pano.ts`, `src/views/Tour.tsx` · Added 2026-12-10
@@ -164,6 +164,8 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/views/Inbox.tsx`, `server/lib/inbox.mts` · Added 2026-11-16
 - **Spending records** (`live`, user) — Item, total cost, paid so far (with Mark fully paid), category, room, vendor, date, paid by and notes; status Not paid / Part paid / Paid.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
+- **Tap-to-edit names** (`live`, user) — The room's name in Rooms, and checklist item and type names, are edited in place: tap the text to get a text box, Enter or tapping away saves, Esc cancels. Replaces the Rename buttons.
+  Files: `src/ui.tsx`, `src/views/Rooms.tsx`, `src/views/Checklist.tsx`, `src/styles.css` · Added 2026-12-18
 - **To-do Gantt chart** (`live`, user) — Interactive Gantt chart of dated to-dos (Timeline view): task names on the left, a coloured bar per to-do from start to due (a diamond for single-day ones) grouped into collapsible sections with summary bars, month and week headers, a line for today and a Today button, and Weeks / Months / Overview zoom (remembered on the device). Drag a bar to move it or its ends to change start or due (saved on release, with a live date tip); arrow keys nudge a focused bar by a day. Tap a bar for a details card with tick-off, ±1 week and Edit. Shift dates moves every open to-do from a date onwards by days or weeks, e.g. when key collection moves.
   Files: `src/views/Gantt.tsx`, `src/views/Todos.tsx`, `src/styles.css` · Added 2026-12-12
 - **To-dos with details, dates and owners** (`live`, user) — Short titles with a + that opens the details (steps as a bulleted list), who and when; edit title, section, start and due dates, who and details; overdue dates are highlighted.
@@ -422,6 +424,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-18 — Tap a room's name, or a checklist item or type, to edit it in place; the Rename buttons are gone.
 - 2026-12-18 — Photos: paste a picture (Ctrl+V / ⌘V or 📋 Paste) or drop files onto any photo picker.
 - 2026-12-18 — Checklist links: a drop panel appears while dragging an idea, the page scrolls near its edges, and ☑ Link on each idea card links without dragging.
 - 2026-12-18 — Checklist: drag an idea onto a type (or an item) to link it; linked ideas show under the type and on the idea card.
