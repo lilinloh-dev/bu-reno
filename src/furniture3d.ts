@@ -8,7 +8,13 @@ import type { Home, Place3D, Product } from "./types";
 
 export type Dims = { w: number; d: number; h: number };
 /** One box of a piece, relative to the piece's centre (mm), unturned. */
-export type Part = { x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; color: string };
+export type Part = {
+  x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; color: string;
+  /** box (default); round = a box with soft edges of radius r; cylX / cylY = a cylinder lying along plan x / y. */
+  shape?: "box" | "round" | "cylX" | "cylY"; r?: number;
+  /** Leans the part back by this many degrees (about plan x, top towards -y). */
+  tilt?: number; rough?: number;
+};
 export type Piece = {
   key: string; room: string; label: string; w: number; d: number; h: number; parts: Part[];
   x: number; y: number; rot: number; approx?: boolean; product?: Product;
@@ -80,8 +86,81 @@ export function productPiece(p: Product, dims: Dims, place: Place3D): Piece {
   return {
     key: `p:${p.id}`, room: place.room, label: p.name + (p.brand ? ` · ${p.brand}` : ""), product: p,
     w: dims.w, d: dims.d, h: dims.h, x: place.x, y: place.y, rot: place.rot,
-    parts: [{ x0: -dims.w / 2, x1: dims.w / 2, y0: -dims.d / 2, y1: dims.d / 2, z0: 0, z1: dims.h, color: productColor(p) }],
+    parts: productParts(p, dims),
   };
+}
+
+const isSofa = (p: Product) => /sofa|couch|settee|loveseat/i.test(`${p.name} ${p.model ?? ""}`);
+const about = (p: Product) => `${p.name} ${p.model ?? ""} ${p.specs ?? ""} ${p.colour ?? ""} ${p.notes ?? ""}`;
+
+/** Fabric and wood colours from what the item says about itself. */
+function fabricColor(text: string) {
+  const c: [RegExp, string][] = [
+    [/cream|ivory|off.?white|boucl/i, "#e8dfcf"], [/\bwhite\b/i, "#efede8"], [/beige|oat|sand|linen/i, "#d6c6ab"],
+    [/charcoal|dark grey|dark gray/i, "#55534f"], [/grey|gray/i, "#9a9893"], [/black/i, "#2f2d2b"], [/green|olive|sage/i, "#8a927a"],
+    [/blue|navy/i, "#4c5d78"], [/brown|tan|cognac|leather/i, "#8a5a3a"], [/pink|blush|rose/i, "#d8b4a8"], [/terracotta|rust|orange/i, "#b56a45"],
+  ];
+  return c.find(([re]) => re.test(text))?.[1] ?? "#cfc3b0";
+}
+const woodColor = (text: string) => (/walnut|dark wood/i.test(text) ? "#5b3a24" : /white oak|ash|light wood/i.test(text) ? "#c49a6c" : "#93623a");
+
+/** The parts that draw a product: a shaped model for the kinds we know, a box for the rest. */
+export function productParts(p: Product, dims: Dims): Part[] {
+  if (isSofa(p)) return sofaParts(dims, about(p));
+  return [{ x0: -dims.w / 2, x1: dims.w / 2, y0: -dims.d / 2, y1: dims.d / 2, z0: 0, z1: dims.h, color: productColor(p) }];
+}
+
+/**
+ * A sofa built to its size, back along -y and seat facing +y: upholstered base, seat cushion and back cushions
+ * (one per seat), with bolster arms on wood side frames when it says so (rolled / bolster arms, wood base),
+ * otherwise padded box arms on short legs.
+ */
+export function sofaParts({ w, d, h }: Dims, text: string): Part[] {
+  const fabric = fabricColor(text), wood = woodColor(text), out: Part[] = [];
+  const W = w / 2, D = d / 2, add = (q: Part) => out.push({ rough: 0.95, ...q });
+  const seats = Number(text.match(/(\d)\s*-?\s*seat/i)?.[1]) || Math.max(1, Math.min(4, Math.round(w / 700)));
+  const bolsters = /bolster|roll(ed)?\s*arm|cylind/i.test(text);
+  const woodFrame = /wood|oak|walnut|teak|timber/i.test(text);
+  const seatTop = Math.min(460, h * 0.54), back = Math.min(200, d * 0.22);
+
+  let inner: number, seatIn: number; // half the width between the arms, and of the seat cushion
+  if (bolsters) {
+    const r = Math.min(145, h * 0.17), frame = Math.min(130, w * 0.06), rail = seatTop - 60;
+    inner = W - frame;
+    for (const s of [-1, 1]) {
+      const x0 = s < 0 ? -W : W - frame, x1 = x0 + frame;
+      const sides = woodFrame ? { color: wood, rough: 0.6 } : { color: fabric };
+      add({ x0, x1, y0: D - 130, y1: D, z0: 0, z1: rail, ...sides, shape: "round", r: 12 });   // front post
+      add({ x0, x1, y0: -D, y1: -D + 130, z0: 0, z1: rail, ...sides, shape: "round", r: 12 }); // back post
+      add({ x0, x1, y0: -D, y1: D, z0: rail - 110, z1: rail, ...sides, shape: "round", r: 12 }); // top rail
+      const cx = s * (W - r - 20);
+      add({ x0: cx - r, x1: cx + r, y0: -D + back - 40, y1: D - 10, z0: rail, z1: rail + 2 * r, color: fabric, shape: "cylY" });
+    }
+    seatIn = W - 2 * r - 25;
+  } else {
+    const arm = Math.min(200, w * 0.09), armTop = Math.min(h - 150, seatTop + 180);
+    inner = seatIn = W - arm;
+    for (const s of [-1, 1]) {
+      const x0 = s < 0 ? -W : W - arm;
+      add({ x0, x1: x0 + arm, y0: -D, y1: D, z0: 120, z1: armTop, color: fabric, shape: "round", r: 50 });
+    }
+    for (const [x, y] of [[-W + 60, -D + 60], [W - 60, -D + 60], [-W + 60, D - 60], [W - 60, D - 60]])
+      add({ x0: x - 25, x1: x + 25, y0: y - 25, y1: y + 25, z0: 0, z1: 120, color: woodFrame ? wood : "#3b3632", rough: 0.6 });
+  }
+
+  // Base, the back it leans on and the seat cushion.
+  const base0 = bolsters ? 140 : 120, cushion = Math.min(160, seatTop * 0.35);
+  add({ x0: -inner, x1: inner, y0: -D, y1: D - 30, z0: base0, z1: seatTop - cushion, color: fabric, shape: "round", r: 30 });
+  add({ x0: -inner, x1: inner, y0: -D, y1: -D + back, z0: seatTop - cushion, z1: Math.min(h - 120, seatTop + 220), color: fabric, shape: "round", r: 40 });
+  add({ x0: -seatIn, x1: seatIn, y0: -D + back - 20, y1: D - 20, z0: seatTop - cushion, z1: seatTop, color: fabric, shape: "round", r: 45 });
+
+  // Back cushions, one per seat, leaning back a little.
+  const gap = 10, each = (2 * seatIn - gap * (seats - 1)) / seats, thick = Math.min(190, d * 0.2);
+  for (let i = 0; i < seats; i++) {
+    const x0 = -seatIn + i * (each + gap);
+    add({ x0, x1: x0 + each, y0: -D + back - 30, y1: -D + back - 30 + thick, z0: seatTop - 10, z1: h, color: fabric, shape: "round", r: 90, tilt: 10 });
+  }
+  return out;
 }
 
 /** Every piece in the flat: the ones standing, the model pieces taken out, and the confirmed items with their sizes. */

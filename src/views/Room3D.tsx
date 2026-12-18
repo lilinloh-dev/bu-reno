@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { m } from "../plan";
 import { FLAT, NOTES, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
 import { save, saveHome, useApp } from "../store";
-import { clampPlace, footprint, furnitureOf, gaps, type Dims, type Piece } from "../furniture3d";
+import { clampPlace, footprint, furnitureOf, gaps, type Dims, type Part, type Piece } from "../furniture3d";
 import type { Place3D, Product } from "../types";
 
 /**
@@ -433,16 +434,29 @@ function clearGroup(g: THREE.Object3D) {
 }
 
 /** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
+/** A part's shape in metres, centred on itself (three's y is up, z is plan y). */
+function partGeometry(b: Part): THREE.BufferGeometry {
+  const w = (b.x1 - b.x0) / 1000, h = (b.z1 - b.z0) / 1000, d = (b.y1 - b.y0) / 1000;
+  if (b.shape === "cylY" || b.shape === "cylX") {
+    const along = b.shape === "cylY" ? d : w, r = Math.min(h, b.shape === "cylY" ? w : d) / 2;
+    const g = new THREE.CylinderGeometry(r, r, along, 32);
+    return b.shape === "cylY" ? g.rotateX(Math.PI / 2) : g.rotateZ(Math.PI / 2);
+  }
+  if (b.shape === "round") return new RoundedBoxGeometry(w, h, d, 4, Math.min((b.r ?? 30) / 1000, w / 2, h / 2, d / 2) * 0.999);
+  return new THREE.BoxGeometry(w, h, d);
+}
+
 function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { labels: boolean; showLabels: boolean; selected: string | null }) {
   for (const c of [...into.children]) { disposeTree(c); into.remove(c); }
   for (const p of pieces) {
     const g = new THREE.Group();
     g.userData.key = p.key;
     for (const b of p.parts) {
-      const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.85 });
+      const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.85 });
       if (p.key === opts.selected) { mat.emissive.set("#ff8a3d"); mat.emissiveIntensity = 0.18; }
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry((b.x1 - b.x0) / 1000, (b.z1 - b.z0) / 1000, (b.y1 - b.y0) / 1000), mat);
+      const mesh = new THREE.Mesh(partGeometry(b), mat);
       mesh.position.set((b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000);
+      if (b.tilt) mesh.rotation.x = -(b.tilt * Math.PI) / 180;
       mesh.castShadow = mesh.receiveShadow = true;
       g.add(mesh);
     }
