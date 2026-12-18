@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, imgUrl, load, remove, reportError, save, uid, useApp } from "../store";
 import type { Idea, IdeaStatus, Render, Room, Worry } from "../types";
@@ -6,7 +7,7 @@ import { hasTour, needsMirror, TOUR_SOURCE, tourViews } from "../tour";
 import Tour from "./Tour";
 import FloorPlan from "./FloorPlan";
 import MoodBoard from "./MoodBoard";
-import Checklist, { IDEA_DRAG, ideaLinks, linkIdea } from "./Checklist";
+import Checklist, { announceIdeaDrag, DropTray, IDEA_DRAG, ideaLinks, linkIdea } from "./Checklist";
 import Products, { RoomFurniture } from "./Products";
 import { area, metres, PLAN_ROOMS } from "../plan";
 import { hasModel } from "../model3d";
@@ -16,11 +17,11 @@ const Room3D = lazy(() => import("./Room3D"));
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
 
 /** Link an idea to a checklist item or type without dragging (phones): links show with × to remove. */
-function ChecklistLinks({ idea, roomId }: { idea: Idea; roomId: string }) {
+function ChecklistLinks({ idea, roomId, empty }: { idea: Idea; roomId: string; empty?: boolean }) {
   const { checklist } = useApp();
   const links = ideaLinks(checklist, idea.id);
   const items = checklist.filter((c) => c.roomId === roomId && c.state !== "no").sort((a, b) => a.order - b.order);
-  if (!items.length && !links.length) return null;
+  if (!items.length && !links.length) return empty ? <p className="muted">This room has no checklist items yet. Add some in the Checklist section first.</p> : null;
   const add = (v: string) => {
     const [itemId, optId] = v.split("|");
     const item = checklist.find((c) => c.id === itemId);
@@ -94,12 +95,13 @@ function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
   const { checklist } = useApp();
   const [open, setOpen] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [linking, setLinking] = useState(false);
   const links = ideaLinks(checklist, idea.id);
   return (
     <article className={`card idea ${idea.status}${idea.archived ? " archived" : ""}${dragging ? " dragging" : ""}`} draggable
       title="Drag onto a type in the checklist to link it"
-      onDragStart={(e) => { e.dataTransfer.setData(IDEA_DRAG, idea.id); e.dataTransfer.setData("text/plain", idea.title); e.dataTransfer.effectAllowed = "link"; setDragging(true); }}
-      onDragEnd={() => setDragging(false)}>
+      onDragStart={(e) => { e.dataTransfer.setData(IDEA_DRAG, idea.id); e.dataTransfer.setData("text/plain", idea.title); e.dataTransfer.effectAllowed = "link"; setDragging(true); announceIdeaDrag(idea.id); }}
+      onDragEnd={() => { setDragging(false); announceIdeaDrag(null); }}>
       {idea.images.length > 0 && (
         <div className="idea-cover" onClick={() => setOpen(0)}>
           <img src={imgUrl(idea.images[0])} alt="" loading="lazy" />
@@ -120,10 +122,16 @@ function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
       </div>
       <div className="idea-foot">
         {idea.sourceUrl && <a href={idea.sourceUrl} target="_blank" rel="noreferrer">Open source ↗</a>}
+        <button className="link" title="Link to a type in the room's checklist" onClick={() => setLinking(true)}>☑ Link</button>
         <button className="link" title={idea.archived ? "Show it with the room's ideas again" : "Hide it from the room's ideas without deleting it"} onClick={() => save("ideas", { ...idea, archived: !idea.archived })}>{idea.archived ? "Unarchive" : "Archive"}</button>
         <button className="link danger" onClick={() => confirmDelete(`"${idea.title || "this idea"}"`) && remove("ideas", idea.id)}>Remove</button>
       </div>
       {open !== null && <Lightbox ids={idea.images} start={open} onClose={() => setOpen(null)} />}
+      {linking && createPortal(
+        <Modal title={`Link “${idea.title}” to the checklist`} onClose={() => setLinking(false)} footer={<><span className="grow" /><button className="primary" onClick={() => setLinking(false)}>Done</button></>}>
+          <ChecklistLinks idea={idea} roomId={idea.roomId} empty />
+        </Modal>, document.body,
+      )}
     </article>
   );
 }
@@ -481,6 +489,7 @@ export default function Rooms() {
       </div>
 
       <Checklist room={room} onOpenIdea={setEditing} />
+      <DropTray room={room} />
 
       <RoomFurniture room={room} />
 

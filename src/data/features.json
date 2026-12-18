@@ -513,7 +513,7 @@
       "id": "checklist-idea-links",
       "name": "Drag ideas onto the checklist",
       "category": "Frontend — UI & Interactions",
-      "description": "Drag an idea card onto a type in a room's checklist (e.g. Bed → Storage bed) to link it, or onto an item's heading to link it to the item as a whole; hovering a closed item while dragging opens it. Linked ideas show as small chips (photo and title) under the type: tap to open the idea, × to unlink. Each item shows how many ideas are linked, and each idea card lists its links. On phones, where dragging isn't available, the idea's edit form has a Checklist field to link and unlink.",
+      "description": "Link an idea to a type in a room's checklist (e.g. Bed → Storage bed) or to an item as a whole. Dragging an idea card opens a drop panel at the side with the room's checklist, so there's no scrolling up to it: rest on an item to open its types, drop on a type or on the item. The page also scrolls when dragging near its top or bottom edge, and the checklist itself accepts drops too (hovering a closed item opens it). Each idea card's ☑ Link button links without dragging (also on phones), as does the Checklist field in the idea's edit form. Linked ideas show as small chips (photo and title) under the type: tap to open the idea, × to unlink. Each item shows how many ideas are linked, and each idea card lists its links.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2554,6 +2554,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-18",
+      "summary": "Checklist links: a drop panel appears while dragging an idea, the page scrolls near its edges, and ☑ Link on each idea card links without dragging."
+    },
     {
       "date": "2026-12-18",
       "summary": "Checklist: drag an idea onto a type (or an item) to link it; linked ideas show under the type and on the idea card."

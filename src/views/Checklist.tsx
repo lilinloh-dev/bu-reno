@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { imgUrl, remove, save, uid, useApp } from "../store";
 import type { CheckItem, CheckOption, CheckState, Idea, Product, Room } from "../types";
 import { confirmDelete } from "../ui";
@@ -208,6 +208,88 @@ export default function Checklist({ room, onOpenIdea }: { room: Room; onOpenIdea
         <input value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustom()} placeholder="Add a decision, e.g. Fan, Bed frame, Curtains…" aria-label="Add a checklist item" />
         <button type="button" disabled={!adding.trim()} onClick={addCustom}>Add</button>
       </div>
+    </div>
+  );
+}
+
+/** Tell the drop tray an idea is being dragged (id) or has been let go (null). */
+export const announceIdeaDrag = (id: string | null) => window.dispatchEvent(new CustomEvent("reno:ideadrag", { detail: id }));
+
+/** Scroll the page when an idea is dragged near the top or bottom edge (browsers barely do this themselves). */
+function edgeScroll(e: globalThis.DragEvent) {
+  const zone = 90, y = e.clientY;
+  if (y < zone) window.scrollBy(0, -Math.ceil((zone - y) / 4));
+  else if (y > innerHeight - zone) window.scrollBy(0, Math.ceil((y - (innerHeight - zone)) / 4));
+}
+
+/** While an idea card is dragged: a panel with the room's checklist to drop it on, so the list needn't be scrolled to. */
+export function DropTray({ room }: { room: Room }) {
+  const { checklist, ideas } = useApp();
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [done, setDone] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => {
+    const on = (e: Event) => {
+      const id = (e as CustomEvent<string | null>).detail;
+      // Show it a tick later: changing the page inside dragstart can cancel the drag in some browsers.
+      setTimeout(() => { setDragId(id); if (!id) { setOver(null); setOpenId(null); clearTimeout(timer.current); } }, id ? 0 : 150);
+    };
+    window.addEventListener("reno:ideadrag", on);
+    return () => window.removeEventListener("reno:ideadrag", on);
+  }, []);
+  useEffect(() => {
+    if (!dragId) return;
+    document.addEventListener("dragover", edgeScroll);
+    return () => document.removeEventListener("dragover", edgeScroll);
+  }, [dragId]);
+  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(""), 2500); return () => clearTimeout(t); }, [done]);
+
+  const items = checklist.filter((c) => c.roomId === room.id && c.state !== "no").sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+  const idea = ideas.find((i) => i.id === dragId);
+  if (!dragId && !done) return null;
+  if (!dragId) return <div className="ck-tray done" role="status">✓ {done}</div>;
+
+  const target = (key: string, item: CheckItem, opt?: CheckOption) => ({
+    // An item opens once the idea rests on it a moment, so passing over items doesn't make the list jump.
+    onDragEnter: (e: DragEvent) => {
+      if (!isIdeaDrag(e)) return;
+      setOver(key);
+      if (!opt) { clearTimeout(timer.current); timer.current = setTimeout(() => setOpenId(item.id), 450); }
+    },
+    onDragOver: (e: DragEvent) => { if (!isIdeaDrag(e)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "link"; if (over !== key) setOver(key); },
+    onDrop: (e: DragEvent) => {
+      const id = e.dataTransfer.getData(IDEA_DRAG);
+      if (!id) return;
+      e.preventDefault(); e.stopPropagation();
+      linkIdea(item, opt?.id, id);
+      setDone(`Linked to ${item.title}${opt ? ` → ${opt.name}` : ""}`);
+    },
+  });
+  // Scroll the panel's list when dragging near its ends.
+  const listScroll = (e: DragEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), y = e.clientY;
+    if (y < r.top + 50) e.currentTarget.scrollTop -= 12; else if (y > r.bottom - 50) e.currentTarget.scrollTop += 12;
+  };
+  return (
+    <div className="ck-tray" aria-label="Drop the idea on a checklist type">
+      <b>Drop “{idea?.title || "idea"}” on a type</b>
+      <small className="muted">Rest on an item to see its types, or drop on the item itself</small>
+      {items.length === 0 ? <p className="muted">No checklist items in {room.name} yet.</p> : (
+        <div className="ck-tray-list" onDragOver={listScroll}>
+          {items.map((c) => (
+            <div key={c.id} className="ck-tray-item">
+              <div className={`ck-tray-row${over === c.id ? " drop" : ""}`} {...target(c.id, c)}>
+                <span>{c.title}</span><small className="muted">{openId === c.id ? "whole item" : `${c.options.filter((o) => o.state !== "no").length} types ▸`}</small>
+              </div>
+              {openId === c.id && c.options.filter((o) => o.state !== "no").map((o) => (
+                <div key={o.id} className={`ck-tray-opt${over === o.id ? " drop" : ""}${o.state === "yes" ? " yes" : ""}`} {...target(o.id, c, o)}>{o.name}</div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

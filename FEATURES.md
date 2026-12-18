@@ -110,7 +110,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/views/Designers.tsx`, `src/types.ts` · Added 2026-12-08
 - **Designers table view** (`live`, user) — Cards or table toggle for the IDs list with aligned field rows.
   Files: `src/views/Designers.tsx` · Added 2026-12-08
-- **Drag ideas onto the checklist** (`live`, user) — Drag an idea card onto a type in a room's checklist (e.g. Bed → Storage bed) to link it, or onto an item's heading to link it to the item as a whole; hovering a closed item while dragging opens it. Linked ideas show as small chips (photo and title) under the type: tap to open the idea, × to unlink. Each item shows how many ideas are linked, and each idea card lists its links. On phones, where dragging isn't available, the idea's edit form has a Checklist field to link and unlink.
+- **Drag ideas onto the checklist** (`live`, user) — Link an idea to a type in a room's checklist (e.g. Bed → Storage bed) or to an item as a whole. Dragging an idea card opens a drop panel at the side with the room's checklist, so there's no scrolling up to it: rest on an item to open its types, drop on a type or on the item. The page also scrolls when dragging near its top or bottom edge, and the checklist itself accepts drops too (hovering a closed item opens it). Each idea card's ☑ Link button links without dragging (also on phones), as does the Checklist field in the idea's edit form. Linked ideas show as small chips (photo and title) under the type: tap to open the idea, × to unlink. Each item shows how many ideas are linked, and each idea card lists its links.
   Files: `src/views/Checklist.tsx`, `src/views/Rooms.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-18
 - **Feature Log** (`live`, user) — This list: every feature of the app grouped by category, with search, status and layer filters, technical details and a changelog. Mirrored in FEATURES.md.
   Files: `src/views/FeatureLog.tsx`, `src/data/features.json`, `src/features.ts` · Added 2026-12-12
@@ -420,6 +420,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-18 — Checklist links: a drop panel appears while dragging an idea, the page scrolls near its edges, and ☑ Link on each idea card links without dragging.
 - 2026-12-18 — Checklist: drag an idea onto a type (or an item) to link it; linked ideas show under the type and on the idea card.
 - 2026-12-18 — Ideas: Archive to hide an idea without deleting it; Show archived to see and bring them back.
 - 2026-12-18 — Rooms: a checklist per room (tick or strike out each item and its types, suggested lists per room), the room's confirmed furniture, and a Furniture view replacing the Buy list tab.
