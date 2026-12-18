@@ -721,6 +721,20 @@
       "addedOn": "2026-12-15"
     },
     {
+      "id": "photos-paste-drop",
+      "name": "Paste or drop photos",
+      "category": "Frontend — UI & Interactions",
+      "description": "Every photo picker (ideas, furniture, IDs' quotes, floor plans and meeting photos, inbox posts) takes pictures three more ways besides + Photo: Ctrl+V / ⌘V a copied picture or screenshot while a form is open (even with a text box focused, unless text is being pasted), a 📋 Paste button that reads the clipboard, and dragging picture files onto it. With several pickers, the one last pointed at gets the paste; outside a form, only a picker pointed at in the last 20 seconds takes it.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/ui.tsx",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-18"
+    },
+    {
       "id": "ui-lightbox",
       "name": "Photo lightbox",
       "category": "Frontend — UI & Interactions",
@@ -2554,6 +2568,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-18",
+      "summary": "Photos: paste a picture (Ctrl+V / ⌘V or 📋 Paste) or drop files onto any photo picker."
+    },
     {
       "date": "2026-12-18",
       "summary": "Checklist links: a drop panel appears while dragging an idea, the page scrolls near its edges, and ☑ Link on each idea card links without dragging."

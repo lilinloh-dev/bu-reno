@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-18
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 17 | 17 | 0 |
-| Frontend — UI & Interactions | 49 | 49 | 0 |
+| Frontend — UI & Interactions | 50 | 50 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -37,7 +37,7 @@ Version 0.1.0 · Last updated 2026-12-18
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **173** | **172** | **1** |
+| **Total** | **174** | **173** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -138,6 +138,8 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/ui.tsx`, `src/styles.css` · Added 2026-11-16
 - **Mood board view** (`live`, user) — Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing.
   Files: `src/board.ts`, `src/styles.css`, `src/views/MoodBoard.tsx`, `src/views/RoomExplorer.tsx`, `src/views/Rooms.tsx` · Added 2026-12-15
+- **Paste or drop photos** (`live`, user) — Every photo picker (ideas, furniture, IDs' quotes, floor plans and meeting photos, inbox posts) takes pictures three more ways besides + Photo: Ctrl+V / ⌘V a copied picture or screenshot while a form is open (even with a text box focused, unless text is being pasted), a 📋 Paste button that reads the clipboard, and dragging picture files onto it. With several pickers, the one last pointed at gets the paste; outside a form, only a picker pointed at in the last 20 seconds takes it.
+  Files: `src/ui.tsx`, `src/styles.css` · Added 2026-12-18
 - **Photo lightbox** (`live`, user) — Full-screen photo viewer: click or arrow keys to step through, Escape to close, with an n / total counter.
   Files: `src/ui.tsx` · Added 2026-11-16
 - **Photo thumbnails with add/remove** (`live`, user) — Reusable thumbnail strip that opens the lightbox and, when editable, uploads several photos at once and removes them.
@@ -420,6 +422,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-18 — Photos: paste a picture (Ctrl+V / ⌘V or 📋 Paste) or drop files onto any photo picker.
 - 2026-12-18 — Checklist links: a drop panel appears while dragging an idea, the page scrolls near its edges, and ☑ Link on each idea card links without dragging.
 - 2026-12-18 — Checklist: drag an idea onto a type (or an item) to link it; linked ideas show under the type and on the idea card.
 - 2026-12-18 — Ideas: Archive to hide an idea without deleting it; Show archived to see and bring them back.
