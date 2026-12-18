@@ -24,6 +24,8 @@ export type Idea = {
   status: IdeaStatus; images: string[]; sourceUrl?: string; by?: string; createdAt: number;
   /** Kept off the mood board shared with interior designers. */
   offBoard?: boolean;
+  /** Archived: hidden from the room's ideas, the plan and the mood board, but kept. */
+  archived?: boolean;
 };
 export type WorryStatus = "open" | "sorted";
 /** A worry about one part of a room (bed, floor, wardrobe…), with the answer or fixes found, e.g. from a Claude chat. */

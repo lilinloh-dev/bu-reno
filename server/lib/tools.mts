@@ -104,6 +104,7 @@ const ideaFields = {
   worries: str("What could go wrong and the fix, up to 3 short \"- \" bullets"),
   pending: str("Still to decide, up to 3 short \"- \" bullets"),
   status: oneOf(IDEA_STATUS, "considering (default), decided, or rejected (shown as Dropped)"),
+  archived: bool("Archived: hidden from the room's ideas but kept. false brings it back"),
   sourceUrl: str("Link the idea came from"),
 };
 const worryFields = {
@@ -236,7 +237,8 @@ export const TOOLS: Tool[] = [
         money: { budget: home.budget || null, committed, paid, owed: committed - paid, leftInBudget: home.budget ? Number(home.budget) - committed : null },
         rooms: [...s.rooms].sort((a, b) => Number(a.order) - Number(b.order)).map((r) => ({
           id: r.id, name: r.name,
-          ideas: s.ideas.filter((i) => i.roomId === r.id).length,
+          ideas: s.ideas.filter((i) => i.roomId === r.id && !i.archived).length,
+          archivedIdeas: s.ideas.filter((i) => i.roomId === r.id && i.archived).length,
           decided: s.ideas.filter((i) => i.roomId === r.id && i.status === "decided").length,
           openWorries: s.worries.filter((w) => w.roomId === r.id && w.status !== "sorted").length,
           parts: [...new Set(s.worries.filter((w) => w.roomId === r.id).map((w) => String(w.part)))],
@@ -389,7 +391,7 @@ export const TOOLS: Tool[] = [
     description: "Add a renovation idea to a room, or update one (with its id). Only the fields you send change.",
     inputSchema: obj(withId(ideaFields, "idea")),
     async run(a, who) {
-      const f = pick(a, ["title", "details", "motivation", "worries", "pending", "status", "sourceUrl"]);
+      const f = pick(a, ["title", "details", "motivation", "worries", "pending", "status", "sourceUrl", "archived"]);
       if (a.room !== undefined) f.roomId = await roomIdFor(a.room);
       const saved = await upsert("ideas", a.id, f, () => {
         need(f.title, "Give the idea a name (title)");

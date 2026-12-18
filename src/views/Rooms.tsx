@@ -63,7 +63,7 @@ export const blankIdea = (roomId: string): Idea => ({ id: uid(), roomId, title: 
 function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
   return (
-    <article className={`card idea ${idea.status}`}>
+    <article className={`card idea ${idea.status}${idea.archived ? " archived" : ""}`}>
       {idea.images.length > 0 && (
         <div className="idea-cover" onClick={() => setOpen(0)}>
           <img src={imgUrl(idea.images[0])} alt="" loading="lazy" />
@@ -73,7 +73,7 @@ function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
       <div className="idea-body" onClick={onEdit}>
         <div className="idea-head">
           <h3>{idea.title}</h3>
-          <span className={`pill ${idea.status}`}>{STATUS[idea.status]}</span>
+          {idea.archived ? <span className="pill rejected">Archived</span> : <span className={`pill ${idea.status}`}>{STATUS[idea.status]}</span>}
         </div>
         {idea.details && <p className="pre">{idea.details}</p>}
         {idea.motivation && <div className="note why"><b>Motivation</b><p className="pre">{idea.motivation}</p></div>}
@@ -83,6 +83,7 @@ function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
       </div>
       <div className="idea-foot">
         {idea.sourceUrl && <a href={idea.sourceUrl} target="_blank" rel="noreferrer">Open source ↗</a>}
+        <button className="link" title={idea.archived ? "Show it with the room's ideas again" : "Hide it from the room's ideas without deleting it"} onClick={() => save("ideas", { ...idea, archived: !idea.archived })}>{idea.archived ? "Unarchive" : "Archive"}</button>
         <button className="link danger" onClick={() => confirmDelete(`"${idea.title || "this idea"}"`) && remove("ideas", idea.id)}>Remove</button>
       </div>
       {open !== null && <Lightbox ids={idea.images} start={open} onClose={() => setOpen(null)} />}
@@ -193,7 +194,7 @@ function WorriesSection({ room, onEdit }: { room: Room; onEdit: (w: Worry) => vo
 function RenderDialog({ room, tour, onClose }: { room: Room; tour?: boolean; onClose: () => void }) {
   const { ideas, home, ai } = useApp();
   const roomIdeas = ideas.filter((i) => i.roomId === room.id);
-  const [picked, setPicked] = useState<string[]>(roomIdeas.filter((i) => i.status !== "rejected").map((i) => i.id));
+  const [picked, setPicked] = useState<string[]>(roomIdeas.filter((i) => i.status !== "rejected" && !i.archived).map((i) => i.id));
   const [note, setNote] = useState("");
   const [aspect, setAspect] = useState("16:9");
   const [busy, setBusy] = useState(false);
@@ -335,6 +336,7 @@ export default function Rooms() {
   const [rendering, setRendering] = useState<"flat" | "tour" | null>(null);
   const [touring, setTouring] = useState<{ room: string; render?: string } | null>(null);
   const [filter, setFilter] = useState<"all" | IdeaStatus>("all");
+  const [showArchived, setShowArchived] = useState(false);
   type View = "plan" | "board" | "furniture";
   const [view, setView] = useState<View>(() => { const v = localStorage.getItem("reno.roomsView"); return v === "board" || v === "furniture" ? v : "plan"; });
   const pickView = (v: View) => { setView(v); localStorage.setItem("reno.roomsView", v); };
@@ -369,7 +371,7 @@ export default function Rooms() {
     });
   };
   const nameOf = (id: string) => rooms.find((r) => r.id === id)?.name;
-  const ideaTitles = (id: string) => ideas.filter((i) => i.roomId === id && i.status !== "rejected").map((i) => `• ${i.title}`);
+  const ideaTitles = (id: string) => ideas.filter((i) => i.roomId === id && i.status !== "rejected" && !i.archived).map((i) => `• ${i.title}`);
   const offPlan = sorted.filter((r) => !PLAN_ROOMS[r.id]);
 
   const views = (
@@ -396,7 +398,8 @@ export default function Rooms() {
   if (!room) return <section><h1>Rooms & ideas</h1><Empty>No rooms yet.<br /><button className="primary" onClick={addRoom}>Add your first room</button></Empty></section>;
 
   const plan = PLAN_ROOMS[room.id];
-  const roomIdeas = ideas.filter((i) => i.roomId === room.id && (filter === "all" || i.status === filter)).sort((a, b) => a.createdAt - b.createdAt);
+  const archivedCount = ideas.filter((i) => i.roomId === room.id && i.archived).length;
+  const roomIdeas = ideas.filter((i) => i.roomId === room.id && !!i.archived === showArchived && (filter === "all" || i.status === filter)).sort((a, b) => a.createdAt - b.createdAt);
   const roomRenders = renders.filter((r) => r.roomId === room.id).sort((a, b) => b.createdAt - a.createdAt);
   const renameRoom = () => { const name = window.prompt("Rename room", room.name)?.trim(); if (name) save("rooms", { ...room, name }); };
   const deleteRoom = () => {
@@ -415,7 +418,7 @@ export default function Rooms() {
           onPick={pickOnPlan}
           photo
           name={nameOf}
-          badge={(id) => ideas.filter((i) => i.roomId === id && i.status !== "rejected").length}
+          badge={(id) => ideas.filter((i) => i.roomId === id && i.status !== "rejected" && !i.archived).length}
           tip={(id) => { const t = ideaTitles(id); return `${nameOf(id) || PLAN_ROOMS[id].label}\n${t.length ? t.join("\n") : "No ideas yet"}`; }}
         />
         <p className="muted plan-board-hint">Tap a room to see its ideas. The number is how many ideas it has. <button className="link" onClick={() => setViewing3d("flat")}>🧊 Whole flat in 3D</button></p>
@@ -423,7 +426,7 @@ export default function Rooms() {
       <div className="chips" role="tablist" aria-label="Other rooms">
         {offPlan.length > 0 && <span className="muted chips-label">Not on the plan:</span>}
         {offPlan.map((r) => {
-          const n = ideas.filter((i) => i.roomId === r.id).length;
+          const n = ideas.filter((i) => i.roomId === r.id && !i.archived).length;
           return <button key={r.id} role="tab" aria-selected={r.id === room.id} className={`chip${r.id === room.id ? " on" : ""}`} onClick={() => setRoomId(r.id)}>{r.name}{n > 0 && <span>{n}</span>}</button>;
         })}
         <button className="chip dashed" onClick={addRoom}>+ Room</button>
@@ -447,13 +450,14 @@ export default function Rooms() {
       <div className="bar tour-head">
         <h2 className="section">Ideas</h2>
         <span className="grow" />
+        {(archivedCount > 0 || showArchived) && <button className="link" aria-pressed={showArchived} onClick={() => setShowArchived(!showArchived)}>{showArchived ? "Back to current ideas" : `Show ${archivedCount} archived`}</button>}
         <select className="compact" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter ideas">
           <option value="all">All ideas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <button className="primary" onClick={() => setEditing(blankIdea(room.id))}>+ Idea</button>
       </div>
 
-      {roomIdeas.length === 0 ? <Empty>No ideas here yet.</Empty> : (
+      {roomIdeas.length === 0 ? <Empty>{showArchived ? "No archived ideas in this room." : archivedCount ? "No current ideas here. The rest are archived." : "No ideas here yet."}</Empty> : (
         <div className="grid" data-tour="ideas">{roomIdeas.map((i) => <IdeaCard key={i.id} idea={i} onEdit={() => setEditing(i)} />)}</div>
       )}
 

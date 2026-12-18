@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-18
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 17 | 17 | 0 |
-| Frontend — UI & Interactions | 47 | 47 | 0 |
+| Frontend — UI & Interactions | 48 | 48 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -37,7 +37,7 @@ Version 0.1.0 · Last updated 2026-12-18
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **171** | **170** | **1** |
+| **Total** | **172** | **171** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -82,6 +82,8 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/views/Tour.tsx` · Added 2026-12-10
 - **Add buy-list item to Spending** (`live`, user) — Turns an item into a Spend record and keeps its amount in step with the price on later saves.
   Files: `src/views/Products.tsx` · Added 2026-12-11
+- **Archive ideas** (`live`, user) — Each idea card has Archive beside Remove: an archived idea is hidden from the room's ideas, the plan's idea counts and tooltips, the room chips, the mood board and the render's default picks, but kept. Show N archived lists a room's archived ideas, each with Unarchive. The connector's save_idea takes archived, and get_overview counts archived ideas per room.
+  Files: `src/views/Rooms.tsx`, `src/board.ts`, `src/types.ts`, `server/lib/tools.mts` · Added 2026-12-18
 - **Budget and category breakdown** (`live`, user) — Set a total budget; tiles for committed, paid, still owed and left/over budget; per-category paid vs owed bars that filter the list.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
 - **Buy list filters** (`live`, user) — Filter panel for cards and table: text search (name, brand, model, supplier, specs, size, colour, warranty, notes, dislikes), necessity, type, room, total cost range (a price range matches if it overlaps), price set/estimate/none, brand, supplier, added to Spending, delivery date set. Shows how many match, with Clear filters.
@@ -416,6 +418,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-18 — Ideas: Archive to hide an idea without deleting it; Show archived to see and bring them back.
 - 2026-12-18 — Rooms: a checklist per room (tick or strike out each item and its types, suggested lists per room), the room's confirmed furniture, and a Furniture view replacing the Buy list tab.
 - 2026-12-18 — 3D view: Buy list sofas are drawn as real sofas (cushions, bolster or box arms, wood frame or legs) instead of boxes.
 - 2026-12-16 — 3D view: 📏 Measure, a ruler to measure between any two points in a room or the whole flat.

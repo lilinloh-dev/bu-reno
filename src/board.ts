@@ -56,7 +56,7 @@ export function inkOn(hex: string) {
 export function buildBoard(home: Home, rooms: Room[], ideas: Idea[], opts: BoardOptions): Board {
   const clean = opts.hidePrices ? stripPrices : (s?: string) => s;
   const shown = ideas
-    .filter((i) => !i.offBoard && (opts.showDropped || i.status !== "rejected"))
+    .filter((i) => !i.offBoard && !i.archived && (opts.showDropped || i.status !== "rejected"))
     .map((i): BoardIdea => ({
       id: i.id, roomId: i.roomId, title: i.title, status: i.status, images: (i.images || []).slice(0, 12),
       details: clean(i.details), motivation: clean(i.motivation), worries: clean(i.worries), pending: clean(i.pending),
