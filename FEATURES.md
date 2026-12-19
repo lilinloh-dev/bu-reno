@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-18
+Version 0.1.0 · Last updated 2026-12-19
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -88,7 +88,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `src/views/Spend.tsx` · Added 2026-11-16
 - **Buy list filters** (`live`, user) — Filter panel for cards and table: text search (name, brand, model, supplier, specs, size, colour, warranty, notes, dislikes), necessity, type, room, total cost range (a price range matches if it overlaps), price set/estimate/none, brand, supplier, added to Spending, delivery date set. Shows how many match, with Clear filters.
   Files: `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-12
-- **Buy list items** (`live`, user) — Photos, type, room, brand, model, specs (one per line), size, colour, supplier and link, price range seen, actual price and quantity, delivery date, warranty, dislikes and notes; status considering → decided → ordered → delivered / dropped; need or nice-to-have.
+- **Buy list items** (`live`, user) — Photos, type, one or more rooms with a quantity for each (e.g. 1 in the living room, 1 in the bedroom), brand, model, specs (one per line), size, colour, supplier and link, price range seen, actual price and quantity, delivery date, warranty, dislikes and notes; status considering → decided → ordered → delivered / dropped; need or nice-to-have.
   Files: `src/views/Products.tsx`, `src/types.ts` · Added 2026-12-11
 - **Buy list table view with sorting** (`live`, user) — Cards or table toggle. The table has sortable columns (item, brand/model, supplier, room, price, need, status, delivery date; click again to reverse), a delivery column, and a footer with the item count and total of what is shown. _Sorting added 2026-12-12._
   Files: `src/views/Products.tsx` · Added 2026-12-11
@@ -272,7 +272,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: save_idea** (`live`, user) — Add or update an idea. Inputs: id?, title, room, details, motivation, worries, pending, status, sourceUrl.
   Files: `server/lib/tools.mts` · Added 2026-12-04
-- **Tool: save_product** (`live`, user) — Add or update a buy-list item: name, kind, room, status, necessity, brand, model, supplier, link, prices, qty, specs, size, colour, warranty, deliveryOn, dislikes, notes, imageUrl.
+- **Tool: save_product** (`live`, user) — Add or update a buy-list item: name, kind, room, rooms (several rooms with a qty each), status, necessity, brand, model, supplier, link, prices, qty, specs, size, colour, warranty, deliveryOn, dislikes, notes, imageUrl.
   Files: `server/lib/tools.mts` · Added 2026-12-11
 - **Tool: save_room** (`live`, user) — Add or rename a room. Inputs: id?, name.
   Files: `server/lib/tools.mts` · Added 2026-12-04
@@ -426,6 +426,7 @@ Version 0.1.0 · Last updated 2026-12-18
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-19 — Buy list: an item can go in several rooms with its own quantity in each; room filter, cards, table, room Furniture and checklist use the split; connector save_product takes rooms.
 - 2026-12-18 — Checklist: drag an item by ⠿ onto another to nest it (e.g. Sofa material under Sofa), or above / below one to reorder.
 - 2026-12-18 — Tap a room's name, or a checklist item or type, to edit it in place; the Rename buttons are gone.
 - 2026-12-18 — Photos: paste a picture (Ctrl+V / ⌘V or 📋 Paste) or drop files onto any photo picker.

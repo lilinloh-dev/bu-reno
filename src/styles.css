@@ -540,6 +540,12 @@ p.small { font-size: .82rem; margin: -.3rem 0 .4rem; }
 /* Buy list filters and sortable table */
 .buy-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .2rem .8rem; margin-bottom: .8rem; }
 .buy-filters .field:first-child { grid-column: 1 / -1; }
+.buy-places { display: flex; flex-direction: column; gap: .4rem; }
+.buy-place-head span { font-size: .78rem; font-weight: 650; color: var(--muted); }
+.buy-place-qty { display: flex; gap: .4rem; align-items: center; }
+.buy-place-qty input { flex: 1; min-width: 0; }
+.buy-place-qty button { min-width: 2.2rem; padding: 0 .5rem; }
+.buy-place-foot { margin: 0; font-size: .88rem; }
 .on-filter { background: var(--accent-soft); border-color: var(--accent); }
 .buy-count { margin: 0 0 .6rem; font-size: .88rem; }
 .th-sort { background: none; border: 0; padding: 0; min-height: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; white-space: nowrap; }

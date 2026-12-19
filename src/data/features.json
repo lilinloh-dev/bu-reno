@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-18",
+  "lastUpdated": "2026-12-19",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -363,7 +363,7 @@
       "id": "buy-items",
       "name": "Buy list items",
       "category": "Frontend — UI & Interactions",
-      "description": "Photos, type, room, brand, model, specs (one per line), size, colour, supplier and link, price range seen, actual price and quantity, delivery date, warranty, dislikes and notes; status considering → decided → ordered → delivered / dropped; need or nice-to-have.",
+      "description": "Photos, type, one or more rooms with a quantity for each (e.g. 1 in the living room, 1 in the bedroom), brand, model, specs (one per line), size, colour, supplier and link, price range seen, actual price and quantity, delivery date, warranty, dislikes and notes; status considering → decided → ordered → delivered / dropped; need or nice-to-have.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -1623,7 +1623,7 @@
       "id": "mcp-save-product",
       "name": "Tool: save_product",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Add or update a buy-list item: name, kind, room, status, necessity, brand, model, supplier, link, prices, qty, specs, size, colour, warranty, deliveryOn, dislikes, notes, imageUrl.",
+      "description": "Add or update a buy-list item: name, kind, room, rooms (several rooms with a qty each), status, necessity, brand, model, supplier, link, prices, qty, specs, size, colour, warranty, deliveryOn, dislikes, notes, imageUrl.",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -2600,6 +2600,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-19",
+      "summary": "Buy list: an item can go in several rooms with its own quantity in each; room filter, cards, table, room Furniture and checklist use the split; connector save_product takes rooms."
+    },
     {
       "date": "2026-12-18",
       "summary": "Checklist: drag an item by ⠿ onto another to nest it (e.g. Sofa material under Sofa), or above / below one to reorder."

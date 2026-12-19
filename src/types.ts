@@ -104,6 +104,7 @@ export type Designer = {
 /** One step of an ID's timeline; group is its phase. */
 export type PlanStep = { id: string; title: string; group: string; start?: string; due?: string; notes?: string; done: boolean; assignee?: string };
 
+export type ProductPlace = { roomId: string; qty: number };
 export type ProductStatus = "considering" | "decided" | "ordered" | "delivered" | "dropped";
 /** Pros and cons may start with a category, e.g. "Cost: Cheap" (see TYPE_CATEGORIES). */
 export type ProductType = { name: string; pros: string[]; cons: string[] };
@@ -113,7 +114,10 @@ export type Product = {
   brand?: string; model?: string; supplier?: string; link?: string;
   /** Price range seen while shopping around, and the price we actually pay (each, in S$). */
   priceLow?: number; priceHigh?: number; price?: number; qty?: number;
-  specs?: string; size?: string; /** Width × depth × height (mm) for the 3D view, when `size` doesn't say. */ dims?: { w: number; d: number; h: number }; colour?: string; warranty?: string; deliveryOn?: string;
+  /** Set only when the item goes in more than one room: how many in each ("" = whole home).
+   *  roomId is then the first room and qty the total, so older readers still work. */
+  rooms?: ProductPlace[];
+    specs?: string; size?: string; /** Width × depth × height (mm) for the 3D view, when `size` doesn't say. */ dims?: { w: number; d: number; h: number }; colour?: string; warranty?: string; deliveryOn?: string;
   dislikes?: string; notes?: string; images: string[];
   /** Types of this item to choose between (e.g. pedestal vs vanity basin), each with short pros and cons. */
   types?: ProductType[];

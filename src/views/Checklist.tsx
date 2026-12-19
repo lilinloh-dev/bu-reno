@@ -3,6 +3,7 @@ import { imgUrl, remove, save, uid, useApp } from "../store";
 import type { CheckItem, CheckOption, CheckState, Idea, Product, Room } from "../types";
 import { confirmDelete, EditableText } from "../ui";
 import { kindFor, suggestOptions, templateFor } from "../checklist";
+import { inRoom } from "./Products";
 
 const newOption = (name: string): CheckOption => ({ id: uid(), name, state: "open" });
 
@@ -225,7 +226,7 @@ export default function Checklist({ room, onOpenIdea }: { room: Room; onOpenIdea
   const [hideStruck, setHideStruck] = useState(() => localStorage.getItem("reno.ckHide") === "1");
   const [picking, setPicking] = useState(false);
   const items = checklist.filter((c) => c.roomId === room.id).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
-  const roomProducts = products.filter((p) => p.roomId === room.id);
+  const roomProducts = products.filter((p) => inRoom(p, room.id));
   const tpl = templateFor(room);
   const have = new Set(items.map((i) => i.title.toLowerCase()));
   const missing = tpl.items.filter(([t]) => !have.has(t.toLowerCase()));

@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { api, imgUrl, load, money, remove, reportError, save, uid, useApp } from "../store";
-import type { Expense, Product, ProductStatus, ProductType } from "../types";
+import type { Expense, Product, ProductPlace, ProductStatus, ProductType } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal } from "../ui";
 
 export const PRODUCT_STATUS: Record<ProductStatus, string> = {
@@ -15,6 +15,14 @@ const SPEND_CATEGORY: Record<string, string> = { Furniture: "Furniture", Applian
 const isBought = (p: Product) => p.status === "ordered" || p.status === "delivered";
 const isChosen = (p: Product) => p.status === "decided" || isBought(p);
 const qty = (p: Product) => Math.max(1, p.qty || 1);
+/** Where the item goes and how many in each room ("" = whole home). */
+export const places = (p: Product): ProductPlace[] => (p.rooms?.length ? p.rooms : [{ roomId: p.roomId || "", qty: qty(p) }]);
+export const inRoom = (p: Product, roomId: string) => places(p).some((x) => (x.roomId || "home") === roomId);
+/** "Living / Dining × 1 · Bedroom × 1", or just the room name when it's in one room. */
+const placeText = (p: Product, roomName: (id?: string) => string) => {
+  const ps = places(p);
+  return ps.length > 1 ? ps.map((x) => `${roomName(x.roomId || undefined)} × ${x.qty}`).join(" · ") : roomName(p.roomId);
+};
 /** Best guess at what an item costs in total: the actual price, else the top of the range. */
 export const cost = (p: Product) => (p.price ?? p.priceHigh ?? p.priceLow ?? 0) * qty(p);
 const specLines = (s?: string) => (s || "").split("\n").map((l) => l.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
@@ -50,19 +58,24 @@ export function ProductForm({ product, onClose }: { product: Product; onClose: (
     priceLow: product.priceLow != null ? String(product.priceLow) : "",
     priceHigh: product.priceHigh != null ? String(product.priceHigh) : "",
     price: product.price != null ? String(product.price) : "",
-    qty: product.qty && product.qty > 1 ? String(product.qty) : "",
   });
+  const [where, setWhere] = useState(() => places(product).map((x) => ({ roomId: x.roomId, qty: x.qty > 1 || product.rooms?.length ? String(x.qty) : "" })));
+  const setPlace = (i: number, p: Partial<{ roomId: string; qty: string }>) => setWhere((w) => w.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const placeTotal = where.reduce((s, x) => s + Math.max(1, Math.round(Number(x.qty) || 1)), 0);
   const up = (p: Partial<Product>) => setD((x) => ({ ...x, ...p }));
   const linked = d.expenseId ? expenses.find((e) => e.id === d.expenseId) : undefined;
 
   const build = (): Product | null => {
     if (!d.name.trim()) { reportError("What is it? Add a name"); return null; }
     try {
-      const q = numOrUndef(nums.qty, "Quantity");
+      const ps = where.map((x) => ({ roomId: x.roomId, qty: Math.max(1, Math.round(numOrUndef(x.qty, "Quantity") || 1)) }));
+      if (new Set(ps.map((x) => x.roomId)).size < ps.length) throw new Error("Each room only once: add to its quantity instead");
+      const total = ps.reduce((s, x) => s + x.qty, 0);
       return {
         ...d, name: d.name.trim(), by: d.by || user.name,
         priceLow: numOrUndef(nums.priceLow, "Lowest price"), priceHigh: numOrUndef(nums.priceHigh, "Highest price"),
-        price: numOrUndef(nums.price, "Actual price"), qty: q && q > 1 ? Math.round(q) : undefined,
+        price: numOrUndef(nums.price, "Actual price"),
+        roomId: ps[0].roomId || undefined, qty: total > 1 ? total : undefined, rooms: ps.length > 1 ? ps : undefined,
       };
     } catch (e) {
       reportError((e as Error).message);
@@ -110,11 +123,23 @@ export function ProductForm({ product, onClose }: { product: Product; onClose: (
       </div>
       <div className="row">
         <Field label="Status"><select value={d.status} onChange={(e) => up({ status: e.target.value as ProductStatus })}>{Object.entries(PRODUCT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-        <Field label="Room"><select value={d.roomId || ""} onChange={(e) => up({ roomId: e.target.value || undefined })}><option value="">Whole home</option>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
-      </div>
-      <div className="row">
         <Field label="Need it?"><select value={d.necessity || ""} onChange={(e) => up({ necessity: (e.target.value || undefined) as Product["necessity"] })}><option value="">—</option><option value="need">Necessity</option><option value="nice">Optional</option></select></Field>
-        <Field label="Quantity"><input inputMode="numeric" value={nums.qty} onChange={(e) => setNums({ ...nums, qty: e.target.value })} placeholder="1" /></Field>
+      </div>
+      <div className="buy-places" role="group" aria-label="Rooms and quantity">
+      <div className="row buy-place-head"><span>Room</span><span>Quantity</span></div>
+      {where.map((x, i) => (
+        <div className="row buy-place" key={i}>
+          <select aria-label={`Room ${i + 1}`} value={x.roomId} onChange={(e) => setPlace(i, { roomId: e.target.value })}><option value="">Whole home</option>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          <div className="buy-place-qty">
+            <input aria-label={`Quantity in room ${i + 1}`} inputMode="numeric" value={x.qty} onChange={(e) => setPlace(i, { qty: e.target.value })} placeholder="1" />
+            {where.length > 1 && <button type="button" className="ghost" aria-label="Remove this room" onClick={() => setWhere((w) => w.filter((_, j) => j !== i))}>×</button>}
+          </div>
+        </div>
+      ))}
+      <p className="muted buy-place-foot">
+        <button type="button" className="link" onClick={() => setWhere((w) => [...w, { roomId: rooms.find((r) => !w.some((y) => y.roomId === r.id))?.id || "", qty: "1" }])}>+ Another room</button>
+        {where.length > 1 && <> · {placeTotal} in total</>}
+      </p>
       </div>
 
       <h3>Product</h3>
@@ -173,7 +198,7 @@ function matches(p: Product, f: Filters) {
   const q = norm(f.q);
   if (q && ![p.name, p.kind, p.brand, p.model, p.supplier, p.specs, p.size, p.colour, p.warranty, p.notes, p.dislikes].some((x) => norm(x).includes(q))) return false;
   if (f.kind && p.kind !== f.kind) return false;
-  if (f.room && (p.roomId || "home") !== f.room) return false;
+  if (f.room && !inRoom(p, f.room)) return false;
   if (f.necessity && (f.necessity === "unset" ? !!p.necessity : p.necessity !== f.necessity)) return false;
   if (f.supplier && norm(p.supplier) !== norm(f.supplier)) return false;
   if (f.brand && norm(p.brand) !== norm(f.brand)) return false;
@@ -372,7 +397,7 @@ function ProductTable({ list, roomName, onEdit, sort, onSort }: {
               <td>{[p.brand, p.model].filter(Boolean).join(" ") || "—"}</td>
               <td><span className="clamp">{specLines(p.specs).join(" · ") || "—"}</span></td>
               <td>{p.supplier || "—"}</td>
-              <td className="nowrap">{roomName(p.roomId)}</td>
+              <td className={places(p).length > 1 ? "" : "nowrap"}>{placeText(p, roomName)}</td>
               <td className="num"><PriceText p={p} /></td>
               <td>{p.necessity ? <span className={`pill ${p.necessity}`}>{p.necessity === "need" ? "Necessity" : "Optional"}</span> : "—"}</td>
               <td><span className={`pill buy-${p.status}`}>{PRODUCT_STATUS[p.status]}</span></td>
@@ -495,7 +520,7 @@ export default function Products({ embedded }: { embedded?: boolean }) {
         </Empty>
       ) : view === "table"
         ? <ProductTable list={list} roomName={roomName} onEdit={setEditing} sort={sort} onSort={onSort} />
-        : <div className="buy-grid">{list.map((p) => <ProductCard key={p.id} p={p} room={p.roomId ? roomName(p.roomId) : undefined} onEdit={() => setEditing(p)} />)}</div>}
+        : <div className="buy-grid">{list.map((p) => <ProductCard key={p.id} p={p} room={placeText(p, roomName)} onEdit={() => setEditing(p)} />)}</div>}
 
       {editing && <ProductForm product={editing} onClose={() => setEditing(null)} />}
     </section>
@@ -509,10 +534,14 @@ export function RoomFurniture({ room }: { room: { id: string; name: string } }) 
   const [showAll, setShowAll] = useState(false);
   // Items with no room (or a room since deleted) belong to the Whole home room, if there is one.
   const isWhole = /whole/i.test(room.name);
-  const mine = products.filter((p) => (p.roomId && rooms.some((r) => r.id === p.roomId) ? p.roomId === room.id : isWhole));
+  const placed = (p: Product) => places(p).filter((x) => x.roomId && rooms.some((r) => r.id === x.roomId));
+  const mine = products.filter((p) => (placed(p).length ? placed(p).some((x) => x.roomId === room.id) : isWhole));
+  // An item split across rooms counts here only for the ones in this room.
+  const here = (p: Product) => (p.rooms?.length ? p.rooms.find((x) => x.roomId === room.id)?.qty ?? qty(p) : qty(p));
+  const roomName = (id?: string) => rooms.find((r) => r.id === id)?.name || "Whole home";
   const confirmed = mine.filter(isChosen).sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.name.localeCompare(b.name));
   const considering = mine.filter((p) => p.status === "considering").sort((a, b) => (a.necessity === "need" ? 0 : 1) - (b.necessity === "need" ? 0 : 1) || a.name.localeCompare(b.name));
-  const total = confirmed.reduce((s, p) => s + cost(p), 0);
+  const total = confirmed.reduce((s, p) => s + (cost(p) / qty(p)) * here(p), 0);
   const shown = showAll ? [...confirmed, ...considering] : confirmed;
   return (
     <div data-tour="room-furniture">
@@ -525,7 +554,7 @@ export function RoomFurniture({ room }: { room: { id: string; name: string } }) 
       </div>
       {shown.length === 0
         ? <p className="muted">{considering.length ? `Nothing confirmed yet. ${considering.length} item${considering.length === 1 ? "" : "s"} still being considered.` : "Nothing on the list for this room yet. Add an item, or tick a type in the checklist and tap + Furniture."}</p>
-        : <div className="buy-grid">{shown.map((p) => <ProductCard key={p.id} p={p} room={room.name} onEdit={() => setEditing(p)} />)}</div>}
+        : <div className="buy-grid">{shown.map((p) => <ProductCard key={p.id} p={p} room={p.rooms?.length ? placeText(p, roomName) : room.name} onEdit={() => setEditing(p)} />)}</div>}
       {editing && <ProductForm product={editing} onClose={() => setEditing(null)} />}
     </div>
   );

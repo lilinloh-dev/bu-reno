@@ -91,6 +91,7 @@ function present(col: string, item: db.Item, rooms: Map<string, string>, transcr
   if (Array.isArray(images)) out.photos = images.length;
   if (Array.isArray(quoteImages)) out.quotePhotos = quoteImages.length;
   if (typeof item.roomId === "string") { out.room = rooms.get(item.roomId) || "(deleted room)"; delete out.roomId; }
+  if (Array.isArray(item.rooms)) out.rooms = (item.rooms as Args[]).map((x) => ({ room: x.roomId ? rooms.get(String(x.roomId)) || "(deleted room)" : "Whole home", qty: x.qty }));
   if ((col === "expenses" || col === "products") && !item.roomId) out.room = "Whole home";
   if (typeof item.createdAt === "number") out.createdAt = new Date(item.createdAt).toISOString().slice(0, 10);
   return out;
@@ -201,7 +202,11 @@ const productFields = {
   brand: str("Brand"), model: str("Model name or number"),
   supplier: str("Shop or supplier, e.g. Courts, Gain City, IKEA"), link: str("Product page link"),
   priceLow: num("Lowest price seen, S$ each"), priceHigh: num("Highest price seen, S$ each"), price: num("Actual price we pay, S$ each"),
-  qty: { type: "integer", minimum: 1, description: "How many (default 1)" },
+  qty: { type: "integer", minimum: 1, description: "How many (default 1), when it goes in one room" },
+  rooms: {
+    type: "array", description: "When it goes in more than one room: each room and how many there, e.g. 1 in Living, 1 in Bedroom. Replaces room and qty",
+    items: obj({ room: str('Room name, or "Whole home"'), qty: { type: "integer", minimum: 1, description: "How many in this room" } }, ["room"]),
+  },
   specs: str("Specs and features, one per line. Send the full list; it replaces what's there"),
   size: str("Dimensions, e.g. 220 × 95 × 85 cm"), colour: str("Colour / finish"), warranty: str("Warranty"),
   deliveryOn: date("Delivery date"), dislikes: str("What we don't like about it"), notes: str("Notes"),
@@ -294,7 +299,7 @@ export const TOOLS: Tool[] = [
       need((FINDABLE as readonly string[]).includes(col), `collection must be one of ${FINDABLE.join(", ")}`);
       let items = await db.getCollection(col);
       const rooms = await roomNames();
-      if (a.room) { const rid = await roomIdFor(a.room, col === "expenses" || col === "products"); items = items.filter((i) => (i.roomId || undefined) === rid); }
+      if (a.room) { const rid = await roomIdFor(a.room, col === "expenses" || col === "products"); items = items.filter((i) => (i.roomId || undefined) === rid || (Array.isArray(i.rooms) && (i.rooms as Args[]).some((x) => (x.roomId || undefined) === rid))); }
       const st = String(a.status || "").toLowerCase();
       if (st) items = items.filter((i) =>
         col === "todos" ? (st === "done") === !!i.done
@@ -545,7 +550,23 @@ export const TOOLS: Tool[] = [
         const list = (l: unknown) => (Array.isArray(l) ? l.map((x) => String(x).trim()).filter(Boolean).slice(0, 3) : []);
         f.types = (f.types as Args[]).filter((t) => t && String(t.name || "").trim()).map((t) => ({ name: String(t.name).trim(), pros: list(t.pros), cons: list(t.cons) }));
       }
-      if (a.room !== undefined) f.roomId = (await roomIdFor(a.room, true)) || "";
+      if (Array.isArray(a.rooms) && a.rooms.length) {
+        const ps: { roomId: string; qty: number }[] = [];
+        for (const x of a.rooms as Args[]) {
+          const roomId = (await roomIdFor(x.room, true)) || "";
+          const n = Math.max(1, Math.round(Number(x.qty) || 1));
+          const same = ps.find((y) => y.roomId === roomId);
+          if (same) same.qty += n; else ps.push({ roomId, qty: n });
+        }
+        const total = ps.reduce((t, x) => t + x.qty, 0);
+        f.roomId = ps[0].roomId;
+        f.qty = total;
+        f.rooms = ps.length > 1 ? ps : a.id ? null : undefined;
+      } else if (a.room !== undefined || a.qty !== undefined) {
+        // A single room or quantity replaces any split across rooms.
+        if (a.room !== undefined) f.roomId = (await roomIdFor(a.room, true)) || "";
+        if (a.id) f.rooms = null;
+      }
       let photo: string | undefined;
       if (a.imageUrl) {
         const u = String(a.imageUrl).trim();
