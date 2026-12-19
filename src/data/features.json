@@ -2602,6 +2602,10 @@
   "changelog": [
     {
       "date": "2026-12-19",
+      "summary": "Photos: clicking a photo in a form opens it full size again instead of removing it."
+    },
+    {
+      "date": "2026-12-19",
       "summary": "Buy list: an item can go in several rooms with its own quantity in each; room filter, cards, table, room Furniture and checklist use the split; connector save_product takes rooms."
     },
     {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { imgUrl, reportError, uploadImage } from "./store";
 
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
@@ -35,12 +36,14 @@ export function Lightbox({ ids, start, onClose, toUrl = imgUrl }: { ids: string[
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [ids.length, onClose]);
-  return (
+  // In <body>, so a click on it never reaches a <label> the photos sit in.
+  return createPortal(
     <div className="lightbox" onClick={onClose}>
       <img src={toUrl(ids[i])} alt="" onClick={(e) => { e.stopPropagation(); setI((x) => (x + 1) % ids.length); }} />
       {ids.length > 1 && <div className="lightbox-count">{i + 1} / {ids.length}</div>}
       <button className="icon lightbox-close" aria-label="Close">✕</button>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -120,6 +123,8 @@ export function Images({ ids, onChange, size = 72 }: { ids: string[]; onChange?:
   const canPasteButton = typeof navigator !== "undefined" && !!navigator.clipboard?.read;
   return (
     <div ref={box} className={`thumbs${over ? " drop" : ""}`} onPointerEnter={touch} onPointerDown={touch}
+      // Inside a <label> (a Field), a click on a photo or the hint would otherwise press the first button: a photo's ✕.
+      onClick={(e) => { if (!(e.target as Element).closest("button, input, a")) e.preventDefault(); }}
       onDragOver={onChange ? (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } } : undefined}
       onDragLeave={() => setOver(false)}
       onDrop={onChange ? (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setOver(false); touch(); add(imageFiles(e.dataTransfer.files)); } : undefined}>

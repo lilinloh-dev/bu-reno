@@ -426,6 +426,7 @@ Version 0.1.0 · Last updated 2026-12-19
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-19 — Photos: clicking a photo in a form opens it full size again instead of removing it.
 - 2026-12-19 — Buy list: an item can go in several rooms with its own quantity in each; room filter, cards, table, room Furniture and checklist use the split; connector save_product takes rooms.
 - 2026-12-18 — Checklist: drag an item by ⠿ onto another to nest it (e.g. Sofa material under Sofa), or above / below one to reorder.
 - 2026-12-18 — Tap a room's name, or a checklist item or type, to edit it in place; the Rename buttons are gone.
