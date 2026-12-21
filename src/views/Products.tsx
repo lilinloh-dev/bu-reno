@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
-import { imgUrl, money, remove, reportError, save, uid, useApp } from "../store";
-import type { Expense, Product, ProductStatus } from "../types";
+import { Fragment, useMemo, useState } from "react";
+import { api, imgUrl, load, money, remove, reportError, save, uid, useApp } from "../store";
+import type { Expense, Product, ProductPlace, ProductStatus, ProductType } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal } from "../ui";
 
 export const PRODUCT_STATUS: Record<ProductStatus, string> = {
@@ -15,6 +15,14 @@ const SPEND_CATEGORY: Record<string, string> = { Furniture: "Furniture", Applian
 const isBought = (p: Product) => p.status === "ordered" || p.status === "delivered";
 const isChosen = (p: Product) => p.status === "decided" || isBought(p);
 const qty = (p: Product) => Math.max(1, p.qty || 1);
+/** Where the item goes and how many in each room ("" = whole home). */
+export const places = (p: Product): ProductPlace[] => (p.rooms?.length ? p.rooms : [{ roomId: p.roomId || "", qty: qty(p) }]);
+export const inRoom = (p: Product, roomId: string) => places(p).some((x) => (x.roomId || "home") === roomId);
+/** "Living / Dining × 1 · Bedroom × 1", or just the room name when it's in one room. */
+const placeText = (p: Product, roomName: (id?: string) => string) => {
+  const ps = places(p);
+  return ps.length > 1 ? ps.map((x) => `${roomName(x.roomId || undefined)} × ${x.qty}`).join(" · ") : roomName(p.roomId);
+};
 /** Best guess at what an item costs in total: the actual price, else the top of the range. */
 export const cost = (p: Product) => (p.price ?? p.priceHigh ?? p.priceLow ?? 0) * qty(p);
 const specLines = (s?: string) => (s || "").split("\n").map((l) => l.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
@@ -42,7 +50,7 @@ const numOrUndef = (s: string, label: string) => {
   return n;
 };
 
-function ProductForm({ product, onClose }: { product: Product; onClose: () => void }) {
+export function ProductForm({ product, onClose }: { product: Product; onClose: () => void }) {
   const { products, rooms, expenses, user } = useApp();
   const isNew = !products.some((x) => x.id === product.id);
   const [d, setD] = useState<Product>({ ...product, images: product.images || [] });
@@ -50,19 +58,24 @@ function ProductForm({ product, onClose }: { product: Product; onClose: () => vo
     priceLow: product.priceLow != null ? String(product.priceLow) : "",
     priceHigh: product.priceHigh != null ? String(product.priceHigh) : "",
     price: product.price != null ? String(product.price) : "",
-    qty: product.qty && product.qty > 1 ? String(product.qty) : "",
   });
+  const [where, setWhere] = useState(() => places(product).map((x) => ({ roomId: x.roomId, qty: x.qty > 1 || product.rooms?.length ? String(x.qty) : "" })));
+  const setPlace = (i: number, p: Partial<{ roomId: string; qty: string }>) => setWhere((w) => w.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const placeTotal = where.reduce((s, x) => s + Math.max(1, Math.round(Number(x.qty) || 1)), 0);
   const up = (p: Partial<Product>) => setD((x) => ({ ...x, ...p }));
   const linked = d.expenseId ? expenses.find((e) => e.id === d.expenseId) : undefined;
 
   const build = (): Product | null => {
     if (!d.name.trim()) { reportError("What is it? Add a name"); return null; }
     try {
-      const q = numOrUndef(nums.qty, "Quantity");
+      const ps = where.map((x) => ({ roomId: x.roomId, qty: Math.max(1, Math.round(numOrUndef(x.qty, "Quantity") || 1)) }));
+      if (new Set(ps.map((x) => x.roomId)).size < ps.length) throw new Error("Each room only once: add to its quantity instead");
+      const total = ps.reduce((s, x) => s + x.qty, 0);
       return {
         ...d, name: d.name.trim(), by: d.by || user.name,
         priceLow: numOrUndef(nums.priceLow, "Lowest price"), priceHigh: numOrUndef(nums.priceHigh, "Highest price"),
-        price: numOrUndef(nums.price, "Actual price"), qty: q && q > 1 ? Math.round(q) : undefined,
+        price: numOrUndef(nums.price, "Actual price"),
+        roomId: ps[0].roomId || undefined, qty: total > 1 ? total : undefined, rooms: ps.length > 1 ? ps : undefined,
       };
     } catch (e) {
       reportError((e as Error).message);
@@ -110,11 +123,23 @@ function ProductForm({ product, onClose }: { product: Product; onClose: () => vo
       </div>
       <div className="row">
         <Field label="Status"><select value={d.status} onChange={(e) => up({ status: e.target.value as ProductStatus })}>{Object.entries(PRODUCT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-        <Field label="Room"><select value={d.roomId || ""} onChange={(e) => up({ roomId: e.target.value || undefined })}><option value="">Whole home</option>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
-      </div>
-      <div className="row">
         <Field label="Need it?"><select value={d.necessity || ""} onChange={(e) => up({ necessity: (e.target.value || undefined) as Product["necessity"] })}><option value="">—</option><option value="need">Necessity</option><option value="nice">Optional</option></select></Field>
-        <Field label="Quantity"><input inputMode="numeric" value={nums.qty} onChange={(e) => setNums({ ...nums, qty: e.target.value })} placeholder="1" /></Field>
+      </div>
+      <div className="buy-places" role="group" aria-label="Rooms and quantity">
+      <div className="row buy-place-head"><span>Room</span><span>Quantity</span></div>
+      {where.map((x, i) => (
+        <div className="row buy-place" key={i}>
+          <select aria-label={`Room ${i + 1}`} value={x.roomId} onChange={(e) => setPlace(i, { roomId: e.target.value })}><option value="">Whole home</option>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          <div className="buy-place-qty">
+            <input aria-label={`Quantity in room ${i + 1}`} inputMode="numeric" value={x.qty} onChange={(e) => setPlace(i, { qty: e.target.value })} placeholder="1" />
+            {where.length > 1 && <button type="button" className="ghost" aria-label="Remove this room" onClick={() => setWhere((w) => w.filter((_, j) => j !== i))}>×</button>}
+          </div>
+        </div>
+      ))}
+      <p className="muted buy-place-foot">
+        <button type="button" className="link" onClick={() => setWhere((w) => [...w, { roomId: rooms.find((r) => !w.some((y) => y.roomId === r.id))?.id || "", qty: "1" }])}>+ Another room</button>
+        {where.length > 1 && <> · {placeTotal} in total</>}
+      </p>
       </div>
 
       <h3>Product</h3>
@@ -173,7 +198,7 @@ function matches(p: Product, f: Filters) {
   const q = norm(f.q);
   if (q && ![p.name, p.kind, p.brand, p.model, p.supplier, p.specs, p.size, p.colour, p.warranty, p.notes, p.dislikes].some((x) => norm(x).includes(q))) return false;
   if (f.kind && p.kind !== f.kind) return false;
-  if (f.room && (p.roomId || "home") !== f.room) return false;
+  if (f.room && !inRoom(p, f.room)) return false;
   if (f.necessity && (f.necessity === "unset" ? !!p.necessity : p.necessity !== f.necessity)) return false;
   if (f.supplier && norm(p.supplier) !== norm(f.supplier)) return false;
   if (f.brand && norm(p.brand) !== norm(f.brand)) return false;
@@ -217,9 +242,110 @@ function FilterPanel({ f, set, products, rooms }: { f: Filters; set: (f: Filters
   );
 }
 
+/** Categories that pros and cons are grouped by; a bullet names one as "Cost: Cheap". */
+const TYPE_CATEGORIES = ["Cost", "Space", "Performance", "Upkeep", "Install", "Look", "Other"];
+const splitCat = (b: string) => {
+  const m = b.match(/^\s*([A-Za-z]+)\s*:\s*(.+)$/);
+  const cat = m && TYPE_CATEGORIES.find((c) => c.toLowerCase() === m[1].toLowerCase());
+  return cat ? { cat, text: m![2].trim() } : { cat: "Other", text: b.trim() };
+};
+const pickKey = (type: string, sign: "+" | "-", bullet: string) => `${type}|${sign}|${bullet}`;
+
+/** Card button that opens the types of this item; Gemini can fill them in. */
+function ProductTypes({ p }: { p: Product }) {
+  const { ai } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const types = Array.isArray(p.types) ? p.types : [];
+  if (!types.length && !ai.ready) return null;
+  const generate = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/products/${p.id}/types`, { method: "POST" });
+      await load();
+    } catch (e) {
+      reportError(e instanceof Error ? e.message : "Could not list the types");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const picks = (p.typePicks || []).length;
+  return (
+    <div className="buy-types">
+      {types.length
+        ? <button className="small" onClick={() => setOpen(true)}>⚖ {types.length} types · pros & cons{picks ? ` · ${picks} picked` : ""}</button>
+        : <button className="small" disabled={busy} onClick={generate}>{busy ? "Thinking…" : "✦ Types, pros & cons"}</button>}
+      {open && <TypesModal p={p} busy={busy} onRefresh={ai.ready ? generate : undefined} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/** Types side by side, pros and cons grouped by category. Tap the ones that matter; the rest are struck out. */
+function TypesModal({ p, busy, onRefresh, onClose }: { p: Product; busy: boolean; onRefresh?: () => void; onClose: () => void }) {
+  const types = Array.isArray(p.types) ? p.types : [];
+  const [picked, setPicked] = useState<string[]>(p.typePicks || []);
+  const has = new Set(picked);
+  const toggle = (k: string) => {
+    const next = has.has(k) ? picked.filter((x) => x !== k) : [...picked, k];
+    setPicked(next);
+    save("products", { ...p, typePicks: next });
+  };
+  const cats = TYPE_CATEGORIES.filter((c) => types.some((t) => [...t.pros, ...t.cons].some((b) => splitCat(b).cat === c)));
+  const score = (t: ProductType) => t.pros.filter((b) => has.has(pickKey(t.name, "+", b))).length - t.cons.filter((b) => has.has(pickKey(t.name, "-", b))).length;
+  const best = picked.length ? Math.max(...types.map(score)) : null;
+  const bullet = (t: ProductType, sign: "+" | "-", b: string) => {
+    const k = pickKey(t.name, sign, b);
+    const on = has.has(k);
+    return (
+      <li key={k}>
+        <button type="button" className={`tp-bullet ${sign === "+" ? "pro" : "con"}${on ? " on" : picked.length ? " off" : ""}`} aria-pressed={on} onClick={() => toggle(k)}>
+          {splitCat(b).text}
+        </button>
+      </li>
+    );
+  };
+  return (
+    <Modal title={`${p.name}: types`} onClose={onClose} wide footer={<>
+      {picked.length > 0 && <button onClick={() => { setPicked([]); save("products", { ...p, typePicks: [] }); }}>Clear picks</button>}
+      {onRefresh && <button disabled={busy} onClick={onRefresh}>{busy ? "Thinking…" : "↻ Refresh types"}</button>}
+      <button className="primary" onClick={onClose} style={{ marginLeft: "auto" }}>Done</button>
+    </>}>
+      <p className="muted small">Tap the pros and cons that matter to you; the rest are struck out.</p>
+      <div className="tp-scroll">
+        <div className="tp-grid" style={{ gridTemplateColumns: `5.5rem repeat(${types.length}, minmax(150px, 1fr))` }}>
+          <div className="tp-corner" />
+          {types.map((t) => (
+            <div key={t.name} className={`tp-head${best !== null && score(t) === best && best > 0 ? " best" : ""}`}>
+              {best !== null && score(t) === best && best > 0 && <span className="tp-badge">★ Best match</span>}
+              <b>{t.name}</b>
+            </div>
+          ))}
+          {cats.map((c) => (
+            <Fragment key={c}>
+              <div className="tp-cat">{c}</div>
+              {types.map((t) => (
+                <ul key={t.name} className="tp-cell">
+                  {t.pros.filter((b) => splitCat(b).cat === c).map((b) => bullet(t, "+", b))}
+                  {t.cons.filter((b) => splitCat(b).cat === c).map((b) => bullet(t, "-", b))}
+                </ul>
+              ))}
+            </Fragment>
+          ))}
+          <div className="tp-corner" />
+          {types.map((t) => {
+            const pros = t.pros.filter((b) => has.has(pickKey(t.name, "+", b))).length;
+            const cons = t.cons.filter((b) => has.has(pickKey(t.name, "-", b))).length;
+            return <div key={t.name} className="tp-foot">{picked.length ? <><span className="ok-text">+{pros}</span> · <span className="bad-text">−{cons}</span> that matter</> : null}</div>;
+          })}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 type SortKey = "name" | "brand" | "supplier" | "room" | "cost" | "need" | "status" | "delivery";
 
-function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: () => void }) {
+export function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const specs = specLines(p.specs);
   return (
@@ -242,6 +368,7 @@ function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: (
         </div>
         {p.dislikes && <div className="note worry"><b>Dislikes</b><p className="pre">{p.dislikes}</p></div>}
       </div>
+      <ProductTypes p={p} />
       {p.link && <a className="idea-src" href={href(p.link)} target="_blank" rel="noreferrer">Product page ↗</a>}
       {open !== null && <Lightbox ids={p.images} start={open} onClose={() => setOpen(null)} />}
     </article>
@@ -270,7 +397,7 @@ function ProductTable({ list, roomName, onEdit, sort, onSort }: {
               <td>{[p.brand, p.model].filter(Boolean).join(" ") || "—"}</td>
               <td><span className="clamp">{specLines(p.specs).join(" · ") || "—"}</span></td>
               <td>{p.supplier || "—"}</td>
-              <td className="nowrap">{roomName(p.roomId)}</td>
+              <td className={places(p).length > 1 ? "" : "nowrap"}>{placeText(p, roomName)}</td>
               <td className="num"><PriceText p={p} /></td>
               <td>{p.necessity ? <span className={`pill ${p.necessity}`}>{p.necessity === "need" ? "Necessity" : "Optional"}</span> : "—"}</td>
               <td><span className={`pill buy-${p.status}`}>{PRODUCT_STATUS[p.status]}</span></td>
@@ -298,7 +425,7 @@ const STARTER: Array<[string, string, "need" | "nice", Partial<Product>?]> = [
   ["Dehumidifier", "Appliance", "nice"],
 ];
 
-export default function Products() {
+export default function Products({ embedded }: { embedded?: boolean }) {
   const { products, rooms, user } = useApp();
   const [editing, setEditing] = useState<Product | null>(null);
   const [status, setStatus] = useState<"active" | ProductStatus>("active");
@@ -307,8 +434,9 @@ export default function Products() {
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "status", dir: 1 });
   const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "cost" ? -1 : 1 }));
-  const [view, setView] = useState<"cards" | "table">(() => (localStorage.getItem("buyView") === "table" ? "table" : "cards"));
-  const pickView = (v: "cards" | "table") => { setView(v); localStorage.setItem("buyView", v); };
+  type View = "cards" | "table";
+  const [view, setView] = useState<View>(() => (localStorage.getItem("buyView") === "table" ? "table" : "cards"));
+  const pickView = (v: View) => { setView(v); localStorage.setItem("buyView", v); };
   const roomName = (id?: string) => rooms.find((r) => r.id === id)?.name || "Whole home";
 
   const byDefault = (a: Product, b: Product) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || (a.necessity === "need" ? 0 : 1) - (b.necessity === "need" ? 0 : 1) || a.name.localeCompare(b.name);
@@ -350,7 +478,7 @@ export default function Products() {
 
   return (
     <section>
-      <h1>Furniture & appliances</h1>
+      {!embedded && <h1>Furniture & appliances</h1>}
       <p className="lede">Everything we're buying for the home: photos, brand and model, specs, where to buy it and what it costs.</p>
 
       <div className="tiles">
@@ -367,7 +495,7 @@ export default function Products() {
           </button>
         ))}
       </div>
-      <div className="bar">
+      <div className="bar buy-bar">
         <button type="button" className={active ? "on-filter" : ""} aria-expanded={showFilters} aria-controls="buy-filters" onClick={() => setShowFilters(!showFilters)}>
           Filters{active ? ` (${active})` : ""} {showFilters ? "▴" : "▾"}
         </button>
@@ -392,9 +520,42 @@ export default function Products() {
         </Empty>
       ) : view === "table"
         ? <ProductTable list={list} roomName={roomName} onEdit={setEditing} sort={sort} onSort={onSort} />
-        : <div className="buy-grid">{list.map((p) => <ProductCard key={p.id} p={p} room={p.roomId ? roomName(p.roomId) : undefined} onEdit={() => setEditing(p)} />)}</div>}
+        : <div className="buy-grid">{list.map((p) => <ProductCard key={p.id} p={p} room={placeText(p, roomName)} onEdit={() => setEditing(p)} />)}</div>}
 
       {editing && <ProductForm product={editing} onClose={() => setEditing(null)} />}
     </section>
+  );
+}
+
+/** One room's furniture and appliances, in the Rooms tab: what's confirmed, and what's still being considered. */
+export function RoomFurniture({ room }: { room: { id: string; name: string } }) {
+  const { products, rooms } = useApp();
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  // Items with no room (or a room since deleted) belong to the Whole home room, if there is one.
+  const isWhole = /whole/i.test(room.name);
+  const placed = (p: Product) => places(p).filter((x) => x.roomId && rooms.some((r) => r.id === x.roomId));
+  const mine = products.filter((p) => (placed(p).length ? placed(p).some((x) => x.roomId === room.id) : isWhole));
+  // An item split across rooms counts here only for the ones in this room.
+  const here = (p: Product) => (p.rooms?.length ? p.rooms.find((x) => x.roomId === room.id)?.qty ?? qty(p) : qty(p));
+  const roomName = (id?: string) => rooms.find((r) => r.id === id)?.name || "Whole home";
+  const confirmed = mine.filter(isChosen).sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.name.localeCompare(b.name));
+  const considering = mine.filter((p) => p.status === "considering").sort((a, b) => (a.necessity === "need" ? 0 : 1) - (b.necessity === "need" ? 0 : 1) || a.name.localeCompare(b.name));
+  const total = confirmed.reduce((s, p) => s + (cost(p) / qty(p)) * here(p), 0);
+  const shown = showAll ? [...confirmed, ...considering] : confirmed;
+  return (
+    <div data-tour="room-furniture">
+      <div className="bar tour-head">
+        <h2 className="section">Furniture</h2>
+        <span className="muted ck-sum">{confirmed.length} confirmed{total ? ` · ${money(total)}` : ""}</span>
+        <span className="grow" />
+        {considering.length > 0 && <button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? "Confirmed only" : `Show ${considering.length} still considering`}</button>}
+        <button onClick={() => setEditing({ ...blankProduct(), roomId: isWhole ? undefined : room.id })}>+ Item</button>
+      </div>
+      {shown.length === 0
+        ? <p className="muted">{considering.length ? `Nothing confirmed yet. ${considering.length} item${considering.length === 1 ? "" : "s"} still being considered.` : "Nothing on the list for this room yet. Add an item, or tick a type in the checklist and tap + Furniture."}</p>
+        : <div className="buy-grid">{shown.map((p) => <ProductCard key={p.id} p={p} room={p.rooms?.length ? placeText(p, roomName) : room.name} onEdit={() => setEditing(p)} />)}</div>}
+      {editing && <ProductForm product={editing} onClose={() => setEditing(null)} />}
+    </div>
   );
 }

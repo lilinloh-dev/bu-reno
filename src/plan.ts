@@ -51,8 +51,17 @@ export const PLAN_ROOMS: Record<string, PlanRoom> = {
 /** Parts of the flat that aren't in the tour, drawn for context. */
 export const PLAN_OTHER: { label: string; poly: Pt[]; w: number; d: number; dashed?: boolean }[] = [
   { label: "Shelter", poly: rect(0, 6645, 2600, 8495), w: 2600, d: 1850 },
-  { label: "A/C ledge", poly: rect(10900, 6895, 14480, 7750), w: 3580, d: 850 },
+  { label: "A/C ledge", poly: rect(10900, 6895, 13540, 7750), w: 2640, d: 850 },
 ];
+
+/**
+ * HDB's floor plan drawing (public/plan), placed in plan millimetres so the rooms above sit on it:
+ * its dimension ticks put x = 0 at pixel 141 and 14815 at 1053.75, y = 0 at pixel 128 and 9595 at 719.
+ */
+export const PLAN_IMAGE = (() => {
+  const px = { w: 1204, h: 796 }, sx = (1053.75 - 141) / 14815, sy = (719 - 128) / 9595;
+  return { src: "/plan/hdb-floor-plan.png", x: -141 / sx, y: -128 / sy, w: px.w / sx, h: px.h / sy };
+})();
 
 /** "2.97 × 3.65 m". */
 export const m = (mm: number) => (Math.round(mm / 10) / 100).toFixed(2);

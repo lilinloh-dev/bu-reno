@@ -3,10 +3,11 @@ import { api, load, setErrorHandler, unsortedInbox, useApp } from "./store";
 import Home from "./views/Home";
 import Rooms from "./views/Rooms";
 import Todos from "./views/Todos";
+import LiveDemo from "./views/LiveDemo";
 import Spend from "./views/Spend";
 import Inbox, { addLink } from "./views/Inbox";
 import Designers from "./views/Designers";
-import Products from "./views/Products";
+import { PublicBoard } from "./views/MoodBoard";
 
 type Config = { googleClientId: string; devLogin: boolean; configured: boolean };
 declare global {
@@ -18,7 +19,6 @@ const TABS = [
   { id: "rooms", label: "Rooms", icon: "▦" },
   { id: "todos", label: "To-do", icon: "✓" },
   { id: "designers", label: "IDs", icon: "✎" },
-  { id: "buy", label: "Buy list", icon: "◧" },
   { id: "spend", label: "Spend", icon: "$" },
   { id: "inbox", label: "Inbox", icon: "↓" },
 ];
@@ -66,7 +66,12 @@ function SignIn({ onDone }: { onDone: () => void }) {
 function Shell() {
   const app = useApp();
   const { user } = app;
-  const [tab, setTab] = useState(() => (location.hash.slice(1) && TABS.some((t) => t.id === location.hash.slice(1)) ? location.hash.slice(1) : "home"));
+  const [tab, setTab] = useState(() => {
+    const h = location.hash.slice(1);
+    // The Buy list is now the Furniture view in Rooms: old #buy links land there.
+    if (h === "buy") { localStorage.setItem("reno.roomsView", "furniture"); history.replaceState(null, "", "#rooms"); return "rooms"; }
+    return h && TABS.some((t) => t.id === h) ? h : "home";
+  });
   const go = useCallback((t: string) => { setTab(t); history.replaceState(null, "", `#${t}`); window.scrollTo(0, 0); }, []);
   const fresh = unsortedInbox(app).length;
 
@@ -106,15 +111,22 @@ function Shell() {
         {tab === "rooms" && <Rooms />}
         {tab === "todos" && <Todos />}
         {tab === "designers" && <Designers />}
-        {tab === "buy" && <Products />}
         {tab === "spend" && <Spend />}
         {tab === "inbox" && <Inbox />}
       </main>
+      <LiveDemo tab={tab} go={go} />
     </div>
   );
 }
 
+/** The mood board shared with IDs (/board/<token>) needs no sign-in. */
+const boardToken = location.pathname.match(/^\/board\/([A-Za-z0-9_-]+)\/?$/)?.[1];
+
 export default function App() {
+  return boardToken ? <PublicBoard token={boardToken} /> : <Private />;
+}
+
+function Private() {
   const [status, setStatus] = useState<"loading" | "in" | "out" | "error">("loading");
   const [toast, setToast] = useState("");
   const boot = useCallback(() => {
