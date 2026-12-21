@@ -3,6 +3,8 @@ export type User = { email: string; name: string; picture?: string };
 export type Home = {
   name?: string; address?: string; type?: string; area?: string; style?: string; notes?: string;
   budget?: number; floorPlanImageId?: string;
+  /** Budget set aside for each spending bucket (renovation, fittings, appliances, furniture), in S$. */
+  allocations?: Partial<Record<"renovation" | "fittings" | "appliances" | "furniture", number>>;
   facts?: { k: string; v: string }[];
   links?: { label: string; url: string }[];
   /** Plans and documents: an image, or a PDF (`pdf`) with a JPEG of its first page (`previewId`). */

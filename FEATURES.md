@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-12
+Version 0.1.0 · Last updated 2026-12-21
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -20,7 +20,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 13 | 13 | 0 |
-| Frontend — UI & Interactions | 39 | 39 | 0 |
+| Frontend — UI & Interactions | 40 | 40 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **155** | **154** | **1** |
+| **Total** | **156** | **155** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -75,6 +75,8 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Budget and category breakdown** (`live`, user) — Set a total budget; tiles for committed, paid, still owed and left/over budget; per-category paid vs owed bars that filter the list.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
+- **Budget buckets and starter list** (`live`, user) — Spending grouped into renovation, fittings, appliances and furniture with suggested splits (60/8/20/12%) of the total budget, per-bucket budgets you can set, over-budget warnings, and a one-click starter list of common items to price.
+  Files: `src/views/Spend.tsx`, `src/styles.css`, `src/types.ts` · Added 2026-12-21
 - **Buy list filters** (`live`, user) — Filter panel for cards and table: text search (name, brand, model, supplier, specs, size, colour, warranty, notes, dislikes), necessity, type, room, total cost range (a price range matches if it overlaps), price set/estimate/none, brand, supplier, added to Spending, delivery date set. Shows how many match, with Clear filters.
   Files: `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-12
 - **Buy list items** (`live`, user) — Photos, type, room, brand, model, specs (one per line), size, colour, supplier and link, price range seen, actual price and quantity, delivery date, warranty, dislikes and notes; status considering → decided → ordered → delivered / dropped; need or nice-to-have.
@@ -383,6 +385,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-21 — Spending: budget buckets (renovation, fittings, appliances, furniture) with suggested splits and own budgets, a starter list of items to price, and a getting-started guide when empty.
 - 2026-12-12 — To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start.
 - 2026-12-12 — Buy list: filter by necessity, cost, brand, supplier and more; sortable table columns.
 - 2026-12-12 — Added the Feature Log (Settings), FEATURES.md and its generator.

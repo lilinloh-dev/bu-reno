@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-12",
+  "lastUpdated": "2026-12-21",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -260,6 +260,21 @@
         "src/views/Spend.tsx"
       ],
       "addedOn": "2026-11-16"
+    },
+    {
+      "id": "spend-buckets",
+      "name": "Budget buckets and starter list",
+      "category": "Frontend — UI & Interactions",
+      "description": "Spending grouped into renovation, fittings, appliances and furniture with suggested splits (60/8/20/12%) of the total budget, per-bucket budgets you can set, over-budget warnings, and a one-click starter list of common items to price.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Spend.tsx",
+        "src/styles.css",
+        "src/types.ts"
+      ],
+      "addedOn": "2026-12-21"
     },
     {
       "id": "buy-filters",
@@ -2261,6 +2276,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-21",
+      "summary": "Spending: budget buckets (renovation, fittings, appliances, furniture) with suggested splits and own budgets, a starter list of items to price, and a getting-started guide when empty."
+    },
     {
       "date": "2026-12-12",
       "summary": "To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start."

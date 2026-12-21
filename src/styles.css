@@ -197,6 +197,21 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .sw.paid, .cat-bar .paid { background: var(--accent); } .sw.owed, .cat-bar .owed { background: #d9c2ab; }
 .cat-row { display: grid; grid-template-columns: minmax(90px, 150px) 1fr auto; gap: .7rem; align-items: center; width: 100%; border: 0; background: none; padding: .3rem .3rem; min-height: 0; font-weight: 400; text-align: left; border-radius: 8px; }
 .cat-row.on, .cat-row:hover { background: var(--accent-soft); }
+.cat-bar .over { background: var(--red); }
+.bad-text, .bucket .cat-amt small.bad-text { color: var(--red); }
+.buckets { margin-bottom: .8rem; }
+.bucket { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: .5rem; border-radius: 8px; padding: .1rem 0; }
+.bucket.on, .bucket:hover { background: var(--accent-soft); }
+.bucket-main { width: 100%; display: grid; grid-template-columns: minmax(110px, 170px) 1fr auto; gap: .7rem; align-items: center; border: 0; background: none; padding: .35rem .3rem; min-height: 0; font-weight: 400; text-align: left; }
+.bucket .cat-bar { background: var(--bg); border-radius: 3px; }
+.bucket-name, .bucket .cat-amt { display: flex; flex-direction: column; min-width: 0; }
+.bucket-name small, .bucket .cat-amt small { font-size: .75rem; color: var(--muted); }
+.bucket .cat-amt { text-align: right; }
+.bucket .link { white-space: nowrap; }
+.bucket-note { grid-column: 1 / -1; padding: 0 .3rem .3rem; font-size: .75rem; }
+@media (max-width: 560px) { .bucket-main { grid-template-columns: 1fr auto; } .bucket-main .cat-bar { grid-column: 1 / -1; grid-row: 2; } }
+.empty .steps { text-align: left; max-width: 52ch; margin: .8rem auto 0; padding-left: 1.2rem; }
+.empty .steps li { margin-bottom: .4rem; }
 .cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
 .cat-bar { display: flex; height: 12px; gap: 2px; }
 .cat-bar i { display: block; height: 100%; border-radius: 3px; }
