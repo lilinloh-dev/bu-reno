@@ -1,11 +1,50 @@
-import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, imgUrl, load, remove, reportError, save, uid, useApp } from "../store";
 import type { Idea, IdeaStatus, Render, Room, Worry } from "../types";
-import { confirmDelete, Empty, Field, Images, Lightbox, Modal, when } from "../ui";
+import { confirmDelete, EditableText, Empty, Field, Images, Lightbox, Modal, when } from "../ui";
 import { hasTour, needsMirror, TOUR_SOURCE, tourViews } from "../tour";
 import Tour from "./Tour";
+import FloorPlan from "./FloorPlan";
+import { usePlanOverlay } from "./PlanOverlays";
+import MoodBoard from "./MoodBoard";
+import Checklist, { announceIdeaDrag, DropTray, IDEA_DRAG, ideaLinks, linkIdea } from "./Checklist";
+import Products, { RoomFurniture } from "./Products";
+import { area, metres, PLAN_ROOMS } from "../plan";
+import { hasModel } from "../model3d";
+
+const Room3D = lazy(() => import("./Room3D"));
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
+
+/** Link an idea to a checklist item or type without dragging (phones): links show with × to remove. */
+function ChecklistLinks({ idea, roomId, empty }: { idea: Idea; roomId: string; empty?: boolean }) {
+  const { checklist } = useApp();
+  const links = ideaLinks(checklist, idea.id);
+  const items = checklist.filter((c) => c.roomId === roomId && c.state !== "no").sort((a, b) => a.order - b.order);
+  if (!items.length && !links.length) return empty ? <p className="muted">This room has no checklist items yet. Add some in the Checklist section first.</p> : null;
+  const add = (v: string) => {
+    const [itemId, optId] = v.split("|");
+    const item = checklist.find((c) => c.id === itemId);
+    if (item) linkIdea(item, optId || undefined, idea.id);
+  };
+  return (
+    <Field label="Checklist" hint="Or drag the idea card onto a type in the room's checklist">
+      {links.length > 0 && <div className="buy-tags">{links.map((l) => (
+        <span key={l.label} className="pill plat">{l.label} <button type="button" className="ck-idea-x" aria-label={`Unlink from ${l.label}`} onClick={() => linkIdea(l.item, l.option?.id, idea.id, false)}>×</button></span>
+      ))}</div>}
+      {items.length > 0 && <select value="" onChange={(e) => e.target.value && add(e.target.value)} aria-label="Link to a checklist item">
+        <option value="">Link to…</option>
+        {items.map((c) => (
+          <optgroup key={c.id} label={c.title}>
+            <option value={c.id}>{c.title} (any type)</option>
+            {c.options.filter((o) => o.state !== "no").map((o) => <option key={o.id} value={`${c.id}|${o.id}`}>{o.name}</option>)}
+          </optgroup>
+        ))}
+      </select>}
+    </Field>
+  );
+}
 
 export function IdeaForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   const { rooms, ideas, user } = useApp();
@@ -44,7 +83,9 @@ export function IdeaForm({ idea, onClose }: { idea: Idea; onClose: () => void })
       <Field label="Worries"><textarea rows={2} value={d.worries || ""} onChange={(e) => up({ worries: e.target.value })} placeholder="What could go wrong, and possible fixes" /></Field>
       <Field label="Still to decide"><textarea rows={2} value={d.pending || ""} onChange={(e) => up({ pending: e.target.value })} /></Field>
       <Field label="Photos"><Images ids={d.images} onChange={(images) => up({ images })} /></Field>
+      {!isNew && <ChecklistLinks idea={d} roomId={d.roomId} />}
       <Field label="Source link"><input type="url" value={d.sourceUrl || ""} onChange={(e) => up({ sourceUrl: e.target.value })} placeholder="TikTok / Instagram / shop link" /></Field>
+      <label className="check"><input type="checkbox" checked={!!d.offBoard} onChange={(e) => up({ offBoard: e.target.checked })} />Keep off the mood board we share with IDs</label>
     </Modal>
   );
 }
@@ -52,9 +93,16 @@ export function IdeaForm({ idea, onClose }: { idea: Idea; onClose: () => void })
 export const blankIdea = (roomId: string): Idea => ({ id: uid(), roomId, title: "", status: "considering", images: [], createdAt: Date.now() });
 
 function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
+  const { checklist } = useApp();
   const [open, setOpen] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const links = ideaLinks(checklist, idea.id);
   return (
-    <article className={`card idea ${idea.status}`}>
+    <article className={`card idea ${idea.status}${idea.archived ? " archived" : ""}${dragging ? " dragging" : ""}`} draggable
+      title="Drag onto a type in the checklist to link it"
+      onDragStart={(e) => { e.dataTransfer.setData(IDEA_DRAG, idea.id); e.dataTransfer.setData("text/plain", idea.title); e.dataTransfer.effectAllowed = "link"; setDragging(true); announceIdeaDrag(idea.id); }}
+      onDragEnd={() => { setDragging(false); announceIdeaDrag(null); }}>
       {idea.images.length > 0 && (
         <div className="idea-cover" onClick={() => setOpen(0)}>
           <img src={imgUrl(idea.images[0])} alt="" loading="lazy" />
@@ -64,16 +112,27 @@ function IdeaCard({ idea, onEdit }: { idea: Idea; onEdit: () => void }) {
       <div className="idea-body" onClick={onEdit}>
         <div className="idea-head">
           <h3>{idea.title}</h3>
-          <span className={`pill ${idea.status}`}>{STATUS[idea.status]}</span>
+          {idea.archived ? <span className="pill rejected">Archived</span> : <span className={`pill ${idea.status}`}>{STATUS[idea.status]}</span>}
         </div>
         {idea.details && <p className="pre">{idea.details}</p>}
         {idea.motivation && <div className="note why"><b>Motivation</b><p className="pre">{idea.motivation}</p></div>}
         {idea.worries && <div className="note worry"><b>Worries</b><p className="pre">{idea.worries}</p></div>}
         {idea.pending && <div className="note pending"><b>Still to decide</b><p className="pre">{idea.pending}</p></div>}
         {!idea.details && !idea.motivation && !idea.worries && !idea.pending && <p className="muted">Nothing filled in yet. Tap to add details.</p>}
+        {links.length > 0 && <div className="buy-tags idea-links">{links.map((l) => <span key={l.label} className="pill plat" title="Linked in the checklist">☑ {l.label}</span>)}</div>}
       </div>
-      {idea.sourceUrl && <a className="idea-src" href={idea.sourceUrl} target="_blank" rel="noreferrer">Open source ↗</a>}
+      <div className="idea-foot">
+        {idea.sourceUrl && <a href={idea.sourceUrl} target="_blank" rel="noreferrer">Open source ↗</a>}
+        <button className="link" title="Link to a type in the room's checklist" onClick={() => setLinking(true)}>☑ Link</button>
+        <button className="link" title={idea.archived ? "Show it with the room's ideas again" : "Hide it from the room's ideas without deleting it"} onClick={() => save("ideas", { ...idea, archived: !idea.archived })}>{idea.archived ? "Unarchive" : "Archive"}</button>
+        <button className="link danger" onClick={() => confirmDelete(`"${idea.title || "this idea"}"`) && remove("ideas", idea.id)}>Remove</button>
+      </div>
       {open !== null && <Lightbox ids={idea.images} start={open} onClose={() => setOpen(null)} />}
+      {linking && createPortal(
+        <Modal title={`Link “${idea.title}” to the checklist`} onClose={() => setLinking(false)} footer={<><span className="grow" /><button className="primary" onClick={() => setLinking(false)}>Done</button></>}>
+          <ChecklistLinks idea={idea} roomId={idea.roomId} empty />
+        </Modal>, document.body,
+      )}
     </article>
   );
 }
@@ -146,7 +205,7 @@ function WorriesSection({ room, onEdit }: { room: Room; onEdit: (w: Worry) => vo
   const parts = [...byPart.keys()].sort((a, b) => (a === "Whole room" ? -1 : b === "Whole room" ? 1 : a.localeCompare(b)));
   return (
     <>
-      <div className="bar tour-head">
+      <div className="bar tour-head" data-tour="worries">
         <h2 className="section">Worries</h2>
         <span className="grow" />
         {sortedCount > 0 && <button className="link" onClick={() => setShowSorted(!showSorted)}>{showSorted ? "Hide" : "Show"} {sortedCount} sorted</button>}
@@ -181,7 +240,7 @@ function WorriesSection({ room, onEdit }: { room: Room; onEdit: (w: Worry) => vo
 function RenderDialog({ room, tour, onClose }: { room: Room; tour?: boolean; onClose: () => void }) {
   const { ideas, home, ai } = useApp();
   const roomIdeas = ideas.filter((i) => i.roomId === room.id);
-  const [picked, setPicked] = useState<string[]>(roomIdeas.filter((i) => i.status !== "rejected").map((i) => i.id));
+  const [picked, setPicked] = useState<string[]>(roomIdeas.filter((i) => i.status !== "rejected" && !i.archived).map((i) => i.id));
   const [note, setNote] = useState("");
   const [aspect, setAspect] = useState("16:9");
   const [busy, setBusy] = useState(false);
@@ -293,7 +352,7 @@ function TourSection({ roomId, onWalk, onRender }: { roomId: string; onWalk: () 
   if (!views.length) return null;
   return (
     <>
-      <div className="bar tour-head">
+      <div className="bar tour-head" data-tour="tour360">
         <h2 className="section">Virtual tour</h2>
         <span className="grow" />
         <button onClick={onRender}>✦ Render 360°</button>
@@ -314,15 +373,22 @@ function TourSection({ roomId, onWalk, onRender }: { roomId: string; onWalk: () 
 }
 
 export default function Rooms() {
-  const { rooms, ideas, renders, worries } = useApp();
+  const { rooms, ideas, renders, worries, checklist } = useApp();
   const sorted = useMemo(() => [...rooms].sort((a, b) => a.order - b.order), [rooms]);
   const [roomId, setRoomId] = useState(() => localStorage.getItem("reno.room") || "");
   const room = sorted.find((r) => r.id === roomId) || sorted[0];
   const [editing, setEditing] = useState<Idea | null>(null);
   const [editingWorry, setEditingWorry] = useState<Worry | null>(null);
   const [rendering, setRendering] = useState<"flat" | "tour" | null>(null);
+  const planOverlay = usePlanOverlay();
   const [touring, setTouring] = useState<{ room: string; render?: string } | null>(null);
   const [filter, setFilter] = useState<"all" | IdeaStatus>("all");
+  const [showArchived, setShowArchived] = useState(false);
+  type View = "plan" | "board" | "furniture";
+  const [view, setView] = useState<View>(() => { const v = localStorage.getItem("reno.roomsView"); return v === "board" || v === "furniture" ? v : "plan"; });
+  const pickView = (v: View) => { setView(v); localStorage.setItem("reno.roomsView", v); };
+  const detail = useRef<HTMLDivElement>(null);
+  const [viewing3d, setViewing3d] = useState<string | null>(null);
 
   useEffect(() => { if (room) localStorage.setItem("reno.room", room.id); }, [room?.id]);
 
@@ -342,42 +408,105 @@ export default function Rooms() {
     setRoomId(r.id);
   };
 
+  /** Tap a room on the plan: open its ideas (adding the room if it isn't in the list yet). */
+  const pickOnPlan = (id: string) => {
+    if (!rooms.some((r) => r.id === id)) save("rooms", { id, name: PLAN_ROOMS[id].label, order: Math.max(0, ...rooms.map((x) => x.order)) + 1 });
+    setRoomId(id);
+    requestAnimationFrame(() => {
+      const top = detail.current?.getBoundingClientRect().top ?? 0;
+      if (top > window.innerHeight * 0.6) detail.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+  const nameOf = (id: string) => rooms.find((r) => r.id === id)?.name;
+  const ideaTitles = (id: string) => ideas.filter((i) => i.roomId === id && i.status !== "rejected" && !i.archived).map((i) => `• ${i.title}`);
+  const offPlan = sorted.filter((r) => !PLAN_ROOMS[r.id]);
+
+  const views = (
+    <div className="seg rooms-view" role="tablist" aria-label="View">
+      <button role="tab" aria-selected={view === "plan"} className={view === "plan" ? "on" : ""} onClick={() => pickView("plan")}>Plan & ideas</button>
+      <button role="tab" aria-selected={view === "board"} className={view === "board" ? "on" : ""} onClick={() => pickView("board")}>Mood board</button>
+      <button role="tab" aria-selected={view === "furniture"} className={view === "furniture" ? "on" : ""} onClick={() => pickView("furniture")}>Furniture</button>
+    </div>
+  );
+  if (view === "furniture") return (
+    <section>
+      <div className="bar tight rooms-top"><h1>Furniture & appliances</h1><span className="grow" />{views}</div>
+      <Products embedded />
+    </section>
+  );
+  if (view === "board" && ideas.length) return (
+    <section>
+      <div className="bar tight rooms-top"><h1>Rooms & ideas</h1><span className="grow" />{views}</div>
+      <MoodBoard onEdit={setEditing} />
+      {editing && <IdeaForm idea={editing} onClose={() => setEditing(null)} />}
+    </section>
+  );
+
   if (!room) return <section><h1>Rooms & ideas</h1><Empty>No rooms yet.<br /><button className="primary" onClick={addRoom}>Add your first room</button></Empty></section>;
 
-  const roomIdeas = ideas.filter((i) => i.roomId === room.id && (filter === "all" || i.status === filter)).sort((a, b) => a.createdAt - b.createdAt);
+  const plan = PLAN_ROOMS[room.id];
+  const archivedCount = ideas.filter((i) => i.roomId === room.id && i.archived).length;
+  const roomIdeas = ideas.filter((i) => i.roomId === room.id && !!i.archived === showArchived && (filter === "all" || i.status === filter)).sort((a, b) => a.createdAt - b.createdAt);
   const roomRenders = renders.filter((r) => r.roomId === room.id).sort((a, b) => b.createdAt - a.createdAt);
-  const renameRoom = () => { const name = window.prompt("Rename room", room.name)?.trim(); if (name) save("rooms", { ...room, name }); };
   const deleteRoom = () => {
     if (ideas.some((i) => i.roomId === room.id)) return reportError("Move or delete this room's ideas first");
     if (worries.some((w) => w.roomId === room.id)) return reportError("Move or delete this room's worries first");
-    if (confirmDelete(`the room "${room.name}"`)) remove("rooms", room.id);
+    const checks = checklist.filter((c) => c.roomId === room.id);
+    if (confirmDelete(`the room "${room.name}"${checks.length ? ` and its ${checks.length} checklist items` : ""}`)) { checks.forEach((c) => remove("checklist", c.id)); remove("rooms", room.id); }
   };
 
   return (
     <section>
-      <h1>Rooms & ideas</h1>
-      <div className="chips" role="tablist">
-        {sorted.map((r) => {
-          const n = ideas.filter((i) => i.roomId === r.id).length;
+      <div className="bar tight rooms-top"><h1>Rooms & ideas</h1><span className="grow" />{views}</div>
+      <div className="plan-board" data-tour="plan">
+        <FloorPlan
+          selected={room.id}
+          onPick={pickOnPlan}
+          photo
+          name={nameOf}
+          badge={(id) => ideas.filter((i) => i.roomId === id && i.status !== "rejected" && !i.archived).length}
+          tip={(id) => { const t = ideaTitles(id); return `${nameOf(id) || PLAN_ROOMS[id].label}\n${t.length ? t.join("\n") : "No ideas yet"}`; }}
+          overlay={planOverlay.overlay}
+        />
+        {planOverlay.foot}
+        <p className="muted plan-board-hint">{planOverlay.toggles} Tap a room to see its ideas. The number is how many ideas it has. <button className="link" onClick={() => setViewing3d("flat")}>🧊 Whole flat in 3D</button></p>
+      </div>
+      <div className="chips" role="tablist" aria-label="Other rooms">
+        {offPlan.length > 0 && <span className="muted chips-label">Not on the plan:</span>}
+        {offPlan.map((r) => {
+          const n = ideas.filter((i) => i.roomId === r.id && !i.archived).length;
           return <button key={r.id} role="tab" aria-selected={r.id === room.id} className={`chip${r.id === room.id ? " on" : ""}`} onClick={() => setRoomId(r.id)}>{r.name}{n > 0 && <span>{n}</span>}</button>;
         })}
         <button className="chip dashed" onClick={addRoom}>+ Room</button>
       </div>
 
+      <div ref={detail} className="room-detail" />
       <div className="bar">
-        <h2>{room.name}</h2>
-        <button className="link" onClick={renameRoom}>Rename</button>
+        <EditableText as="h2" value={room.name} label="Room name" onSave={(name) => save("rooms", { ...room, name })} />
+        {plan && <span className="muted room-size">{plan.approx ? "≈ " : ""}{metres(plan.w, plan.d)} · about {area(plan.poly)} m²</span>}
         <button className="link danger" onClick={deleteRoom}>Delete</button>
         <span className="grow" />
+        {hasModel(room.id) && <button onClick={() => setViewing3d(room.id)}>🧊 3D view</button>}
+        <button data-tour="render" onClick={() => setRendering("flat")}>✦ Render room</button>
+      </div>
+
+      <Checklist room={room} onOpenIdea={setEditing} />
+      <DropTray room={room} />
+
+      <RoomFurniture room={room} />
+
+      <div className="bar tour-head">
+        <h2 className="section">Ideas</h2>
+        <span className="grow" />
+        {(archivedCount > 0 || showArchived) && <button className="link" aria-pressed={showArchived} onClick={() => setShowArchived(!showArchived)}>{showArchived ? "Back to current ideas" : `Show ${archivedCount} archived`}</button>}
         <select className="compact" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter ideas">
           <option value="all">All ideas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <button onClick={() => setRendering("flat")}>✦ Render room</button>
         <button className="primary" onClick={() => setEditing(blankIdea(room.id))}>+ Idea</button>
       </div>
 
-      {roomIdeas.length === 0 ? <Empty>No ideas here yet.</Empty> : (
-        <div className="grid">{roomIdeas.map((i) => <IdeaCard key={i.id} idea={i} onEdit={() => setEditing(i)} />)}</div>
+      {roomIdeas.length === 0 ? <Empty>{showArchived ? "No archived ideas in this room." : archivedCount ? "No current ideas here. The rest are archived." : "No ideas here yet."}</Empty> : (
+        <div className="grid" data-tour="ideas">{roomIdeas.map((i) => <IdeaCard key={i.id} idea={i} onEdit={() => setEditing(i)} />)}</div>
       )}
 
       <WorriesSection room={room} onEdit={setEditingWorry} />
@@ -392,6 +521,11 @@ export default function Rooms() {
       {editingWorry && <WorryForm worry={editingWorry} onClose={() => setEditingWorry(null)} />}
       {editing && <IdeaForm idea={editing} onClose={() => setEditing(null)} />}
       {rendering && <RenderDialog room={room} tour={rendering === "tour"} onClose={() => setRendering(null)} />}
+      {viewing3d && (
+        <Suspense fallback={<div className="tour"><div className="tour-wait"><span className="spinner big" /></div></div>}>
+          <Room3D roomId={viewing3d} onClose={() => setViewing3d(null)} />
+        </Suspense>
+      )}
       {touring && <Tour startRoom={touring.room} startRender={touring.render} onClose={() => setTouring(null)} />}
     </section>
   );

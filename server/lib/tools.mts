@@ -1,11 +1,13 @@
+import { cleanPalette } from "../../src/board.ts";
 import * as db from "./store.mts";
 import { addToInbox, storeRemoteImage } from "./inbox.mts";
 import { createRender, RenderError } from "./render.mts";
+import { UPLOAD_TARGETS, uploadLink, type UploadTarget } from "./upload.mts";
 
 /** The Claude connector's tools: the same data and rules as the web app. */
 
 type Args = Record<string, unknown>;
-type Who = { name: string; email: string };
+type Who = { name: string; email: string; origin?: string };
 type Schema = Record<string, unknown>;
 export type Tool = { name: string; title: string; description: string; inputSchema: Schema; annotations?: Record<string, boolean>; run: (a: Args, who: Who) => Promise<unknown> };
 
@@ -36,7 +38,8 @@ const ID_CRITERIA: Record<string, string> = {
 const WORRY_STATUS = ["open", "sorted"] as const;
 const PRODUCT_STATUS = ["considering", "decided", "ordered", "delivered", "dropped"] as const;
 const PRODUCT_KINDS = ["Furniture", "Appliance", "Lighting", "Electronics", "Soft furnishing", "Decor", "Other"] as const;
-const FINDABLE = ["ideas", "worries", "todos", "expenses", "designers", "contacts", "inbox", "rooms", "products"] as const;
+const FINDABLE = ["ideas", "worries", "todos", "expenses", "designers", "contacts", "inbox", "rooms", "products", "checklist"] as const;
+const CHECK_STATE = ["open", "yes", "no"] as const;
 
 class UserError extends Error {}
 export const isUserError = (e: unknown): e is Error => e instanceof UserError;
@@ -74,12 +77,21 @@ async function roomNames() {
 }
 
 /** What Claude sees of an item: room names instead of ids, photo counts instead of image ids. */
-function present(col: string, item: db.Item, rooms: Map<string, string>) {
-  const { updatedAt, images, quoteImages, ...rest } = item as Args & { id: string };
+function present(col: string, item: db.Item, rooms: Map<string, string>, transcripts = false) {
+  const { updatedAt, images, quoteImages, photos, floorPlan, ...rest } = item as Args & { id: string };
   const out: Args = { ...rest };
+  if (col === "designers") {
+    const notes = (item.wisprNotes as Args[] | undefined) || [];
+    out.floorPlanPhotos = Array.isArray(floorPlan) ? floorPlan.length : 0;
+    out.checklist = { wisprSummary: notes.some((n) => String(n.summary || "").trim()), wisprTranscript: notes.some((n) => String(n.transcript || "").trim()), floorPlan: Array.isArray(floorPlan) && floorPlan.length > 0 };
+  }
+  // Transcripts are long: a word count unless asked for in full.
+  if (Array.isArray(out.wisprNotes) && !transcripts) out.wisprNotes = (out.wisprNotes as Args[]).map(({ transcript, ...n }) => (transcript ? { ...n, transcriptWords: String(transcript).split(/\s+/).length } : n));
+  if (Array.isArray(photos)) out.meetingPhotos = photos.length;
   if (Array.isArray(images)) out.photos = images.length;
   if (Array.isArray(quoteImages)) out.quotePhotos = quoteImages.length;
   if (typeof item.roomId === "string") { out.room = rooms.get(item.roomId) || "(deleted room)"; delete out.roomId; }
+  if (Array.isArray(item.rooms)) out.rooms = (item.rooms as Args[]).map((x) => ({ room: x.roomId ? rooms.get(String(x.roomId)) || "(deleted room)" : "Whole home", qty: x.qty }));
   if ((col === "expenses" || col === "products") && !item.roomId) out.room = "Whole home";
   if (typeof item.createdAt === "number") out.createdAt = new Date(item.createdAt).toISOString().slice(0, 10);
   return out;
@@ -88,11 +100,12 @@ function present(col: string, item: db.Item, rooms: Map<string, string>) {
 const ideaFields = {
   title: str("Short name of the idea, e.g. Hidden switches"),
   room: str("Room name, as listed by get_overview"),
-  details: str("What it is: size, material, model, where it goes"),
-  motivation: str("Why we want it"),
-  worries: str("What could go wrong, and possible fixes"),
-  pending: str("Things still to decide"),
+  details: str("What it is, as up to 3 short \"- \" bullets (size, material, model, cost). No sources or background"),
+  motivation: str("Why we want it, in one short line"),
+  worries: str("What could go wrong and the fix, up to 3 short \"- \" bullets"),
+  pending: str("Still to decide, up to 3 short \"- \" bullets"),
   status: oneOf(IDEA_STATUS, "considering (default), decided, or rejected (shown as Dropped)"),
+  archived: bool("Archived: hidden from the room's ideas but kept. false brings it back"),
   sourceUrl: str("Link the idea came from"),
 };
 const worryFields = {
@@ -145,12 +158,39 @@ const designerFields = {
   hdbLicensed: bool("HDB-licensed renovator"),
   experience: str("Years, portfolio, similar projects"),
   rating: { type: "integer", minimum: 0, maximum: 5, description: "Our rating, 1–5 (0 clears it)" },
+  confidence: { type: "integer", minimum: 0, maximum: 10, description: "How sure we are we'd go with this ID, out of 10 (0 clears it)" },
+  offer: str("A promo or deal they offered, e.g. GST waived if we commit by end Jan; $500 booking fee offset against the contract"),
+  offerBy: date("Date we must commit by to get the offer"),
   scores: obj(Object.fromEntries(Object.entries(ID_CRITERIA).map(([k, label]) => [k, { type: "integer", minimum: 0, maximum: 5, description: `${label}: 1–5 (0 clears it)` }]))),
   scoreNotes: str("Scorecard notes: what stood out in the meeting"),
   pros: str("Pros"), cons: str("Cons / red flags"), notes: str("Notes"),
   nextStep: str("Next step, e.g. Chase revised quote"),
   followUp: date("Follow up by"),
-  log: obj({ date: date("When (defaults to today)"), kind: oneOf(LOG_KINDS, "Type of contact"), note: str("What was discussed, promised or sent") }, ["note"]),
+  nextAppt: { type: "string", description: "Our next appointment with them: YYYY-MM-DD, or YYYY-MM-DDTHH:mm with the time (Singapore time). Empty string clears it", pattern: "^(\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?)?$" },
+  nextApptWhat: str("What the next appointment is for, e.g. Showroom visit, layout review"),
+  log: obj({ date: date("When (defaults to today)"), kind: oneOf(LOG_KINDS, "Type of contact"), note: str("What was discussed, promised or sent. Full meeting notes are fine: \"### Heading\" lines and \"- \" bullets are shown formatted") }, ["note"]),
+  plan: {
+    type: "array",
+    description: "This ID's own timeline for our reno (shown as a Gantt chart on their card, separate from our to-dos): every step, in order. Replaces their whole timeline, so send all the steps; [] clears it.",
+    items: obj({
+      title: str("The step, short, e.g. Carpentry install"),
+      phase: str("Phase it belongs to, e.g. Design & quote, Contract, Keys & defects, Permits, Renovation works, Handover"),
+      start: date("Start date"),
+      due: date("End date (same as start, or left out, for a one-day milestone)"),
+      notes: str("Details, one per line"),
+      done: bool("Done"),
+    }, ["title"]),
+  },
+  wisprNote: obj({
+    id: str("Id of an existing Wispr note of theirs to change (leave out to add one)"),
+    date: date("When the meeting or call was (defaults to today)"),
+    title: str("Short title, e.g. First meeting at showroom"),
+    link: str("The Wispr Flow shared note link, e.g. https://notes.wisprflow.ai/shared/…"),
+    summary: str("Wispr's summary of the meeting, as given (not shortened). \"### Heading\" lines and \"- \" bullets are shown formatted"),
+    transcript: str("The full transcript, as given (not shortened)"),
+  }),
+  inboxPost: str("Id of an inbox post (find, collection inbox) whose photos to add to their meeting photos & sketches"),
+  floorPlanPost: str("Id of an inbox post (find, collection inbox) whose photos are the floor plan we went through with them (e.g. marked up on the iPad), for their Floor plan discussed"),
 };
 
 const productFields = {
@@ -162,10 +202,19 @@ const productFields = {
   brand: str("Brand"), model: str("Model name or number"),
   supplier: str("Shop or supplier, e.g. Courts, Gain City, IKEA"), link: str("Product page link"),
   priceLow: num("Lowest price seen, S$ each"), priceHigh: num("Highest price seen, S$ each"), price: num("Actual price we pay, S$ each"),
-  qty: { type: "integer", minimum: 1, description: "How many (default 1)" },
+  qty: { type: "integer", minimum: 1, description: "How many (default 1), when it goes in one room" },
+  rooms: {
+    type: "array", description: "When it goes in more than one room: each room and how many there, e.g. 1 in Living, 1 in Bedroom. Replaces room and qty",
+    items: obj({ room: str('Room name, or "Whole home"'), qty: { type: "integer", minimum: 1, description: "How many in this room" } }, ["room"]),
+  },
   specs: str("Specs and features, one per line. Send the full list; it replaces what's there"),
   size: str("Dimensions, e.g. 220 × 95 × 85 cm"), colour: str("Colour / finish"), warranty: str("Warranty"),
   deliveryOn: date("Delivery date"), dislikes: str("What we don't like about it"), notes: str("Notes"),
+  types: {
+    type: "array",
+    description: "Types of this item to choose between, each with pros and cons (max 3 bullets each, a few words, each starting with a category: Cost, Space, Performance, Upkeep, Install, Look or Other, e.g. \"Cost: Cheap\"). Send the full list; it replaces what's there",
+    items: obj({ name: str("Type, e.g. Pedestal basin"), pros: { type: "array", items: { type: "string" }, maxItems: 3 }, cons: { type: "array", items: { type: "string" }, maxItems: 3 } }, ["name", "pros", "cons"]),
+  },
   imageUrl: str("Optional: link to a public JPEG, PNG, WebP or GIF photo of it, to add to its photos"),
 };
 
@@ -193,10 +242,15 @@ export const TOOLS: Tool[] = [
         money: { budget: home.budget || null, committed, paid, owed: committed - paid, leftInBudget: home.budget ? Number(home.budget) - committed : null },
         rooms: [...s.rooms].sort((a, b) => Number(a.order) - Number(b.order)).map((r) => ({
           id: r.id, name: r.name,
-          ideas: s.ideas.filter((i) => i.roomId === r.id).length,
+          ideas: s.ideas.filter((i) => i.roomId === r.id && !i.archived).length,
+          archivedIdeas: s.ideas.filter((i) => i.roomId === r.id && i.archived).length,
           decided: s.ideas.filter((i) => i.roomId === r.id && i.status === "decided").length,
           openWorries: s.worries.filter((w) => w.roomId === r.id && w.status !== "sorted").length,
           parts: [...new Set(s.worries.filter((w) => w.roomId === r.id).map((w) => String(w.part)))],
+          checklist: (() => {
+            const c = s.checklist.filter((x) => x.roomId === r.id);
+            return { items: c.length, ticked: c.filter((x) => x.state === "yes").length, struckOut: c.filter((x) => x.state === "no").length };
+          })(),
         })),
         todos: {
           open: open.length, done: s.todos.length - open.length,
@@ -208,6 +262,9 @@ export const TOOLS: Tool[] = [
           total: s.designers.length,
           byStatus: Object.fromEntries(ID_STATUS.map((st) => [st, s.designers.filter((d) => d.status === st).length])),
           followUpsDue: active.filter((d) => d.followUp && String(d.followUp) <= t).map((d) => ({ id: d.id, firm: d.firm, followUp: d.followUp, nextStep: d.nextStep })),
+          offers: active.filter((d) => d.offer).map((d) => ({ id: d.id, firm: d.firm, offer: d.offer, commitBy: d.offerBy })),
+          howSure: active.filter((d) => Number(d.confidence) > 0).map((d) => ({ id: d.id, firm: d.firm, outOf10: d.confidence })),
+          nextAppointments: active.filter((d) => d.nextAppt && String(d.nextAppt).slice(0, 10) >= t).sort((a, b) => String(a.nextAppt).localeCompare(String(b.nextAppt))).map((d) => ({ id: d.id, firm: d.firm, when: d.nextAppt, what: d.nextApptWhat })),
           quotes: s.designers.filter((d) => d.quote && d.status !== "dropped").map((d) => ({ id: d.id, firm: d.firm, quote: d.quote })).sort((a, b) => Number(a.quote) - Number(b.quote)),
         },
         buyList: (() => {
@@ -227,13 +284,14 @@ export const TOOLS: Tool[] = [
   {
     name: "find",
     title: "Find items",
-    description: "List or search ideas, worries (per part of a room), to-dos, spending (expenses), interior designers (designers), contacts, inbox posts, rooms or the furniture & appliance buy list (products). Returns ids to use with the save_* and delete tools.",
+    description: "List or search ideas, worries (per part of a room), to-dos, spending (expenses), interior designers (designers), contacts, inbox posts, rooms, the furniture & appliance buy list (products) or room checklists (checklist: decisions like Fan with their types). Returns ids to use with the save_* and delete tools.",
     inputSchema: obj({
       collection: oneOf(FINDABLE, "What to look in"),
       query: str("Words to match anywhere in the item (optional)"),
       room: str("Only this room (ideas, worries, expenses and products)"),
       status: str("Only this status. ideas: considering/decided/rejected. worries: open/sorted. todos: open/done. expenses: paid/unpaid. designers: contacted/meeting/quoted/shortlisted/engaged/dropped. inbox: new/converted/archived. products: considering/decided/ordered/delivered/dropped"),
       limit: { type: "integer", minimum: 1, maximum: 200, description: "Most items to return (default 50)" },
+      transcripts: bool("designers: include the full Wispr transcripts (otherwise only their word counts)"),
     }, ["collection"]),
     annotations: { readOnlyHint: true },
     async run(a) {
@@ -241,17 +299,17 @@ export const TOOLS: Tool[] = [
       need((FINDABLE as readonly string[]).includes(col), `collection must be one of ${FINDABLE.join(", ")}`);
       let items = await db.getCollection(col);
       const rooms = await roomNames();
-      if (a.room) { const rid = await roomIdFor(a.room, col === "expenses" || col === "products"); items = items.filter((i) => (i.roomId || undefined) === rid); }
+      if (a.room) { const rid = await roomIdFor(a.room, col === "expenses" || col === "products"); items = items.filter((i) => (i.roomId || undefined) === rid || (Array.isArray(i.rooms) && (i.rooms as Args[]).some((x) => (x.roomId || undefined) === rid))); }
       const st = String(a.status || "").toLowerCase();
       if (st) items = items.filter((i) =>
         col === "todos" ? (st === "done") === !!i.done
         : col === "expenses" ? (st === "paid") === (Number(i.paid) >= Number(i.amount) && Number(i.amount) > 0)
         : String(i.status) === st);
       const q = String(a.query || "").toLowerCase().trim();
-      if (q) items = items.filter((i) => JSON.stringify(present(col, i, rooms)).toLowerCase().includes(q));
+      if (q) items = items.filter((i) => JSON.stringify(present(col, i, rooms, true)).toLowerCase().includes(q));
       items.sort((x, y) => col === "todos" || col === "rooms" ? Number(x.order) - Number(y.order) : Number(y.createdAt || 0) - Number(x.createdAt || 0));
       const limit = Math.min(Number(a.limit) || 50, 200);
-      return { total: items.length, showing: Math.min(limit, items.length), items: items.slice(0, limit).map((i) => present(col, i, rooms)) };
+      return { total: items.length, showing: Math.min(limit, items.length), items: items.slice(0, limit).map((i) => present(col, i, rooms, !!a.transcripts)) };
     },
   },
   {
@@ -263,10 +321,12 @@ export const TOOLS: Tool[] = [
       style: str("Overall style"), notes: str("Notes"), budget: num("Total budget in S$"),
       facts: { type: "array", description: "Key facts: sizes, key dates, specs", items: obj({ k: str("Label"), v: str("Value") }, ["k", "v"]) },
       links: { type: "array", items: obj({ label: str("Label"), url: str("URL") }, ["url"]) },
+      palette: { type: "array", description: "The look's colours and materials for the mood board (replaces the whole list), e.g. Royal Oak #a87b4f for floors", items: obj({ name: str("Colour or material name"), hex: str("Colour as #rrggbb"), use: str("Where it's used, a few words") }, ["name", "hex"]) },
     }),
     annotations: { idempotentHint: true },
     async run(a) {
       const patch = pick(a, ["name", "address", "type", "area", "style", "notes", "budget", "facts", "links"]);
+      if (a.palette !== undefined) patch.palette = cleanPalette(a.palette);
       need(Object.keys(patch).length, "Nothing to change");
       const { docs, floorPlanImageId, ...home } = (await db.patchHome(patch)) as Args;
       return home;
@@ -284,12 +344,71 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "save_checklist_item",
+    title: "Add or update a room checklist item",
+    description: "A room's checklist holds decisions like Fan or Bed frame, each ticked (yes: we'll have one), struck out (no: we won't) or open, with the types to choose between as options (e.g. Ceiling fan, Standing fan), each also yes / no / open. Give the id, or the room and title to find an existing item (one is added if none matches). Option names are matched case-insensitively; ticking or striking a name that isn't there adds it.",
+    inputSchema: obj(withId({
+      room: str("Room name, as listed by get_overview"),
+      title: str("The decision, e.g. Fan, Bed frame, Curtains"),
+      state: oneOf(CHECK_STATE, "yes (ticked: we'll have it), no (struck out: we won't) or open (undecided)"),
+      notes: str("Short notes, replaces what's there"),
+      under: str("Title of another checklist item in the same room to nest this one under (e.g. Sofa material under Sofa); \"\" moves it back to the top level"),
+      addOptions: { type: "array", items: { type: "string" }, description: "Types to add as undecided options" },
+      tick: { type: "array", items: { type: "string" }, description: "Options we want (also ticks the item)" },
+      strikeOut: { type: "array", items: { type: "string" }, description: "Options we've ruled out" },
+      removeOptions: { type: "array", items: { type: "string" }, description: "Options to delete" },
+    }, "checklist item")),
+    async run(a, who) {
+      const roomId = a.room !== undefined ? await roomIdFor(a.room) : undefined;
+      const title = String(a.title || "").trim();
+      let id = a.id as string | undefined;
+      if (!id && roomId && title) id = (await db.getCollection("checklist")).find((c) => c.roomId === roomId && String(c.title).toLowerCase() === title.toLowerCase())?.id;
+      const existing = id ? await db.getItem("checklist", id) : null;
+      need(!id || existing, "No checklist item with that id. Use find with collection checklist.");
+      type Opt = { id: string; name: string; state: string };
+      let options = ((existing?.options as Opt[]) || []).slice();
+      const list = (k: string) => (Array.isArray(a[k]) ? (a[k] as unknown[]).map((x) => String(x).trim()).filter(Boolean) : []);
+      const setOpt = (name: string, state?: string) => {
+        const i = options.findIndex((o) => o.name.toLowerCase() === name.toLowerCase());
+        if (i < 0) options.push({ id: db.newId(), name, state: state || "open" });
+        else if (state) options[i] = { ...options[i], state };
+      };
+      list("addOptions").forEach((n) => setOpt(n));
+      list("tick").forEach((n) => setOpt(n, "yes"));
+      list("strikeOut").forEach((n) => setOpt(n, "no"));
+      const drop = new Set(list("removeOptions").map((n) => n.toLowerCase()));
+      options = options.filter((o) => !drop.has(o.name.toLowerCase()));
+      const f: Args = { ...pick(a, ["state", "notes"]), options };
+      if (title) f.title = title;
+      if (roomId) f.roomId = roomId;
+      if (list("tick").length && !a.state) f.state = "yes";
+      const all = await db.getCollection("checklist");
+      if (a.under !== undefined) {
+        const under = String(a.under).trim();
+        if (!under) f.parentId = "";
+        else {
+          const rid = roomId || existing?.roomId;
+          const parent = all.find((c) => c.roomId === rid && String(c.title).toLowerCase() === under.toLowerCase());
+          need(parent, `No checklist item called "${under}" in that room`);
+          need(parent!.id !== id, "An item can't go under itself");
+          f.parentId = parent!.id;
+        }
+      }
+      const saved = await upsert("checklist", id, f, () => {
+        need(title, "What's the decision? (title)");
+        need(roomId, "Say which room (room)");
+        return { state: "open", by: who.name, order: Math.max(0, ...all.filter((c) => c.roomId === roomId).map((c) => Number(c.order) || 0)) + 1 };
+      });
+      return present("checklist", saved, await roomNames());
+    },
+  },
+  {
     name: "save_idea",
     title: "Add or update an idea",
     description: "Add a renovation idea to a room, or update one (with its id). Only the fields you send change.",
     inputSchema: obj(withId(ideaFields, "idea")),
     async run(a, who) {
-      const f = pick(a, ["title", "details", "motivation", "worries", "pending", "status", "sourceUrl"]);
+      const f = pick(a, ["title", "details", "motivation", "worries", "pending", "status", "sourceUrl", "archived"]);
       if (a.room !== undefined) f.roomId = await roomIdFor(a.room);
       const saved = await upsert("ideas", a.id, f, () => {
         need(f.title, "Give the idea a name (title)");
@@ -356,12 +475,51 @@ export const TOOLS: Tool[] = [
   {
     name: "save_designer",
     title: "Log an interior designer (ID)",
-    description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, scorecard (each criterion 1–5, after meeting them), pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…). Only the fields you send change. Use find with collection designers to check they aren't logged already.",
+    description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, scorecard (each criterion 1–5, after meeting them), pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…), plan for their proposed timeline (shown as a Gantt chart of steps), wisprNote to add or change a Wispr Flow note of a meeting (its link, summary and full transcript, saved as given), nextAppt for our next appointment, floorPlanPost to attach the floor plan we went through with them, and inboxPost to attach other photos shared to the inbox. Each ID's checklist (Wispr summary, Wispr transcript, floor plan) shows what's still missing. Only the fields you send change. Use find with collection designers to check they aren't logged already.",
     inputSchema: obj(withId(designerFields, "ID")),
     async run(a, who) {
-      const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "pros", "cons", "notes", "scoreNotes", "nextStep", "followUp"]);
+      const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "confidence", "offer", "offerBy", "pros", "cons", "notes", "scoreNotes", "nextStep", "followUp", "nextAppt", "nextApptWhat"]);
+      if (f.nextAppt === "") f.nextAppt = null;
+      // Numbers can arrive as text from some clients; 0 clears how sure we are.
+      if (f.confidence !== undefined) f.confidence = Number(f.confidence) > 0 ? Math.min(10, Math.round(Number(f.confidence))) : null;
       // Only the criteria sent change (saves merge); 0 clears one.
       if (a.scores && typeof a.scores === "object") f.scores = Object.fromEntries(Object.entries(a.scores as Args).filter(([k]) => k in ID_CRITERIA).map(([k, v]) => [k, Number(v) > 0 ? Number(v) : null]));
+      if (typeof a.plan === "string") { try { a.plan = JSON.parse(a.plan); } catch { need(false, "plan must be a list of steps"); } }
+      if (Array.isArray(a.plan)) f.plan = (a.plan as Args[]).filter((p) => String(p.title || "").trim()).map((p) => ({
+        id: db.newId(), title: String(p.title).trim(), group: String(p.phase || "Timeline").trim(),
+        start: p.start || p.due || undefined, due: p.due || p.start || undefined, notes: p.notes ? String(p.notes).trim() : undefined, done: !!p.done,
+      }));
+      if (a.inboxPost) {
+        need(db.validId(a.inboxPost), "That inbox id doesn't look right");
+        const post = await db.getItem("inbox", a.inboxPost as string);
+        need(post, "No inbox post with that id. Use find with collection inbox.");
+        const imgs = (post!.images as string[] | undefined) || [];
+        need(imgs.length, "That inbox post has no photos");
+        const prior = a.id && db.validId(a.id) ? ((await db.getItem("designers", a.id as string))?.photos as string[] | undefined) || [] : [];
+        f.photos = [...prior, ...imgs.filter((i) => !prior.includes(i))];
+      }
+      if (a.floorPlanPost) {
+        need(db.validId(a.floorPlanPost), "That inbox id doesn't look right");
+        const post = await db.getItem("inbox", a.floorPlanPost as string);
+        need(post, "No inbox post with that id. Use find with collection inbox.");
+        const imgs = (post!.images as string[] | undefined) || [];
+        need(imgs.length, "That inbox post has no photos");
+        const prior = a.id && db.validId(a.id) ? ((await db.getItem("designers", a.id as string))?.floorPlan as string[] | undefined) || [] : [];
+        f.floorPlan = [...prior, ...imgs.filter((i) => !prior.includes(i))];
+      }
+      if (a.wisprNote && typeof a.wisprNote === "object") {
+        const w = a.wisprNote as Args;
+        const text = (k: string) => (w[k] === undefined ? undefined : String(w[k]).trim());
+        const prior = a.id && db.validId(a.id) ? ((await db.getItem("designers", a.id as string))?.wisprNotes as Args[] | undefined) || [] : [];
+        const patch = Object.fromEntries(Object.entries({ date: w.date, title: text("title"), link: text("link"), summary: text("summary"), transcript: text("transcript") }).filter(([, v]) => v !== undefined));
+        if (w.id) {
+          need(prior.some((n) => n.id === w.id), "No Wispr note with that id on this ID");
+          f.wisprNotes = prior.map((n) => (n.id === w.id ? { ...n, ...patch } : n));
+        } else {
+          need(patch.link || patch.summary || patch.transcript, "The Wispr note needs a link, summary or transcript");
+          f.wisprNotes = [...prior, { id: db.newId(), date: today(), title: "Meeting", ...patch, by: who.name }];
+        }
+      }
       const entry = a.log as Args | undefined;
       let log: Args[] | undefined;
       if (entry) {
@@ -382,8 +540,33 @@ export const TOOLS: Tool[] = [
     description: "Add an item to the buy list (furniture, appliances, lighting… we're buying), or update one (with its id from find, collection products): brand, model, specs, supplier, price range seen, actual price, status, room. Only the fields you send change. Before adding, use find with collection products to avoid duplicates.",
     inputSchema: obj(withId(productFields, "item")),
     async run(a, who) {
-      const f = pick(a, ["name", "kind", "status", "necessity", "brand", "model", "supplier", "link", "priceLow", "priceHigh", "price", "qty", "specs", "size", "colour", "warranty", "deliveryOn", "dislikes", "notes"]);
-      if (a.room !== undefined) f.roomId = (await roomIdFor(a.room, true)) || "";
+      const f = pick(a, ["name", "kind", "status", "necessity", "brand", "model", "supplier", "link", "priceLow", "priceHigh", "price", "qty", "specs", "size", "colour", "warranty", "deliveryOn", "dislikes", "notes", "types"]);
+      // Some clients send the list as JSON text; store it as a real list.
+      if (typeof f.types === "string") {
+        try { f.types = JSON.parse(f.types as string); } catch { need(false, "types must be a list of { name, pros, cons }"); }
+      }
+      if (f.types !== undefined) {
+        need(Array.isArray(f.types), "types must be a list of { name, pros, cons }");
+        const list = (l: unknown) => (Array.isArray(l) ? l.map((x) => String(x).trim()).filter(Boolean).slice(0, 3) : []);
+        f.types = (f.types as Args[]).filter((t) => t && String(t.name || "").trim()).map((t) => ({ name: String(t.name).trim(), pros: list(t.pros), cons: list(t.cons) }));
+      }
+      if (Array.isArray(a.rooms) && a.rooms.length) {
+        const ps: { roomId: string; qty: number }[] = [];
+        for (const x of a.rooms as Args[]) {
+          const roomId = (await roomIdFor(x.room, true)) || "";
+          const n = Math.max(1, Math.round(Number(x.qty) || 1));
+          const same = ps.find((y) => y.roomId === roomId);
+          if (same) same.qty += n; else ps.push({ roomId, qty: n });
+        }
+        const total = ps.reduce((t, x) => t + x.qty, 0);
+        f.roomId = ps[0].roomId;
+        f.qty = total;
+        f.rooms = ps.length > 1 ? ps : a.id ? null : undefined;
+      } else if (a.room !== undefined || a.qty !== undefined) {
+        // A single room or quantity replaces any split across rooms.
+        if (a.room !== undefined) f.roomId = (await roomIdFor(a.room, true)) || "";
+        if (a.id) f.rooms = null;
+      }
       let photo: string | undefined;
       if (a.imageUrl) {
         const u = String(a.imageUrl).trim();
@@ -423,6 +606,23 @@ export const TOOLS: Tool[] = [
         return { ...item, photos: Array.isArray(images) ? images.length : 0 };
       } catch (e) {
         throw new UserError(e instanceof Error ? e.message : "Couldn't save that link");
+      }
+    },
+  },
+  {
+    name: "upload_link",
+    title: "Get a link to upload pictures",
+    description: "Pictures pasted into the chat can't be passed to tools, so this makes a link (valid 1 hour) that adds pictures straight to one place: designer-floor-plan (the floor plan we went through with an ID, ticks its checklist), designer-photos (an ID's meeting photos & sketches), designer-quote (an ID's quotation), idea-photos, product-photos (id from find), or inbox (no id). Give the person the link: they open it and pick or paste the picture(s). If you can read the picture file yourself, POST its bytes to the link with its Content-Type (JPEG, PNG, WebP or GIF, up to 5.5 MB; one picture per request).",
+    inputSchema: obj({
+      to: oneOf(Object.keys(UPLOAD_TARGETS), "Where the pictures go"),
+      id: str("Id of the ID, idea or product (from find). Not needed for inbox"),
+    }, ["to"]),
+    async run(a, who) {
+      need(who.origin, "Upload links aren't available here");
+      try {
+        return { ...(await uploadLink(who.origin!, a.to as UploadTarget, a.id ? String(a.id) : undefined, who.name)), tell: "Open the link and pick or paste the picture(s); it shows a tick for each one added." };
+      } catch (e) {
+        need(false, e instanceof Error ? e.message : "Couldn't make an upload link");
       }
     },
   },
@@ -509,7 +709,7 @@ export const TOOLS: Tool[] = [
   {
     name: "delete_item",
     title: "Delete an item",
-    description: "Permanently delete an idea, worry, to-do, expense, interior designer, contact, inbox post, buy-list item (products) or room. Confirm with the person first. A room can only be deleted once it has no ideas or worries.",
+    description: "Permanently delete an idea, worry, to-do, expense, interior designer, contact, inbox post, buy-list item (products), room checklist item (checklist) or room. Confirm with the person first. A room can only be deleted once it has no ideas or worries.",
     inputSchema: obj({ collection: oneOf(FINDABLE, "What kind of item"), id: str("The item's id, from find") }, ["collection", "id"]),
     annotations: { destructiveHint: true },
     async run(a) {
@@ -519,6 +719,7 @@ export const TOOLS: Tool[] = [
       need(item, "Nothing with that id");
       if (col === "rooms") need(!(await db.getCollection("ideas")).some((i) => i.roomId === a.id), "Move or delete this room's ideas first");
       if (col === "rooms") need(!(await db.getCollection("worries")).some((i) => i.roomId === a.id), "Move or delete this room's worries first");
+      if (col === "rooms") for (const c of (await db.getCollection("checklist")).filter((c) => c.roomId === a.id)) await db.remove("checklist", c.id);
       await db.remove(col, a.id as string);
       return { deleted: true, collection: col, id: a.id, was: item!.title || item!.worry || item!.name || item!.item || item!.firm || item!.url };
     },

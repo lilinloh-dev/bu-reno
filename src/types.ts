@@ -3,19 +3,33 @@ export type User = { email: string; name: string; picture?: string };
 export type Home = {
   name?: string; address?: string; type?: string; area?: string; style?: string; notes?: string;
   budget?: number; floorPlanImageId?: string;
-  /** Where north points on the tour's floor plan, degrees clockwise from the top of the plan. */
+  /** Where north points on the floor plan, degrees clockwise from the top of the plan. */
   northDeg?: number;
+  /** Budget set aside for each spending bucket (renovation, fittings, appliances, furniture), in S$. */
+  allocations?: Partial<Record<"renovation" | "fittings" | "appliances" | "furniture", number>>;
+  /** The colours and materials of the look, shown on the mood board. */
+  palette?: Swatch[];
   facts?: { k: string; v: string }[];
   links?: { label: string; url: string }[];
   /** Plans and documents: an image, or a PDF (`pdf`) with a JPEG of its first page (`previewId`). */
   docs?: { imageId: string; title: string; pdf?: boolean; previewId?: string }[];
+  /** Where furniture stands in the 3D view, by piece ("m:<room>:<piece>" for the model's rough furniture, "p:<product id>" for Buy list items). null = back to the default. */
+  layout3d?: Record<string, Place3D | null>;
 };
 
+/** A piece of furniture's spot in the 3D view: its centre on the plan (mm), turned `rot` degrees (0, 90, 180, 270). */
+export type Place3D = { room: string; x: number; y: number; rot: number; hidden?: boolean };
+
+export type Swatch = { name: string; hex: string; use?: string };
 export type Room = { id: string; name: string; order: number };
 export type IdeaStatus = "considering" | "decided" | "rejected";
 export type Idea = {
   id: string; roomId: string; title: string; details?: string; motivation?: string; worries?: string; pending?: string;
   status: IdeaStatus; images: string[]; sourceUrl?: string; by?: string; createdAt: number;
+  /** Kept off the mood board shared with interior designers. */
+  offBoard?: boolean;
+  /** Archived: hidden from the room's ideas, the plan and the mood board, but kept. */
+  archived?: boolean;
 };
 export type WorryStatus = "open" | "sorted";
 /** A worry about one part of a room (bed, floor, wardrobe…), with the answer or fixes found, e.g. from a Claude chat. */
@@ -42,6 +56,8 @@ export type Contact = { id: string; name: string; role?: string; phone?: string;
 
 export type DesignerStatus = "contacted" | "meeting" | "quoted" | "shortlisted" | "engaged" | "dropped";
 export type DesignerLog = { id: string; date: string; kind: string; note: string; by?: string };
+/** A meeting or call recorded with Wispr Flow: the shared note's link, its summary and the full transcript. */
+export type WisprNote = { id: string; date: string; title: string; link?: string; summary?: string; transcript?: string; by?: string };
 /** What we score each ID on after meeting them, 1–5 each. Same keys as the connector (server/lib/tools.mts). */
 export const ID_CRITERIA = [
   { key: "listening", label: "Listens to what we want", hint: "Or pushes their own style?" },
@@ -71,26 +87,58 @@ export type Designer = {
   timeline?: string; paymentTerms?: string; warranty?: string;
   caseTrust?: boolean; hdbLicensed?: boolean; experience?: string;
   rating?: number; pros?: string; cons?: string; notes?: string;
+  /** How sure we are we'd go with them, 0–10. */
+  confidence?: number;
+  /** A promo or deal (e.g. GST waived) and the date we must commit by to get it. */
+  offer?: string; offerBy?: string;
   scores?: Scores; scoreNotes?: string;
   nextStep?: string; followUp?: string;
+  /** Meeting photos and sketches, e.g. samples or a sketch. */
+  photos?: string[];
+  /** The floor plan we went through with them (usually marked up). */
+  floorPlan?: string[];
+  /** Our next appointment with them (YYYY-MM-DD or YYYY-MM-DDTHH:mm) and what it's for. */
+  nextAppt?: string; nextApptWhat?: string;
+  /** Their proposed timeline for our reno, shown as its own Gantt chart. */
+  plan?: PlanStep[];
+  /** Wispr Flow notes from meetings and calls with them. */
+  wisprNotes?: WisprNote[];
   log: DesignerLog[]; by?: string; createdAt: number;
 };
+/** One step of an ID's timeline; group is its phase. */
+export type PlanStep = { id: string; title: string; group: string; start?: string; due?: string; notes?: string; done: boolean; assignee?: string };
 
+export type ProductPlace = { roomId: string; qty: number };
 export type ProductStatus = "considering" | "decided" | "ordered" | "delivered" | "dropped";
+/** Pros and cons may start with a category, e.g. "Cost: Cheap" (see TYPE_CATEGORIES). */
+export type ProductType = { name: string; pros: string[]; cons: string[] };
 /** A piece of furniture, an appliance or anything else we're buying for the home. */
 export type Product = {
   id: string; name: string; kind: string; roomId?: string; status: ProductStatus; necessity?: "need" | "nice";
   brand?: string; model?: string; supplier?: string; link?: string;
   /** Price range seen while shopping around, and the price we actually pay (each, in S$). */
   priceLow?: number; priceHigh?: number; price?: number; qty?: number;
-  specs?: string; size?: string; colour?: string; warranty?: string; deliveryOn?: string;
+  /** Set only when the item goes in more than one room: how many in each ("" = whole home).
+   *  roomId is then the first room and qty the total, so older readers still work. */
+  rooms?: ProductPlace[];
+    specs?: string; size?: string; /** Width × depth × height (mm) for the 3D view, when `size` doesn't say. */ dims?: { w: number; d: number; h: number }; colour?: string; warranty?: string; deliveryOn?: string;
   dislikes?: string; notes?: string; images: string[];
+  /** Types of this item to choose between (e.g. pedestal vs vanity basin), each with short pros and cons. */
+  types?: ProductType[];
+  /** Pros and cons that matter to us, as "type|+|text" or "type|-|text"; the rest are struck out. */
+  typePicks?: string[];
   /** The Spend record made from this item, if any. */
   expenseId?: string; by?: string; createdAt: number;
 };
 
-export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[]; products: Product[] };
+export type CheckState = "open" | "yes" | "no";
+/** One type to choose between under a checklist item, e.g. Ceiling fan under Fan. */
+export type CheckOption = { id: string; name: string; state: CheckState; /** Ideas dragged onto this type. */ ideaIds?: string[] };
+/** A decision point in a room's checklist (e.g. Fan): ticked means we'll have one and pick between its options; struck out means we won't. */
+export type CheckItem = { id: string; roomId: string; title: string; state: CheckState; options: CheckOption[]; /** Ideas about the item as a whole. */ ideaIds?: string[]; /** Nested under another item (e.g. Sofa material under Sofa); "" or missing at the top. */ parentId?: string; notes?: string; order: number; by?: string; createdAt: number };
+
+export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[]; products: Product[]; checklist: CheckItem[] };
 export type CollectionName = keyof Collections;
 export type AppState = Collections & { user: User; home: Home; ai: { ready: boolean; imageModel: string } };
 
-export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries", "products"];
+export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries", "products", "checklist"];

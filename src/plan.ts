@@ -51,8 +51,17 @@ export const PLAN_ROOMS: Record<string, PlanRoom> = {
 /** Parts of the flat that aren't in the tour, drawn for context. */
 export const PLAN_OTHER: { label: string; poly: Pt[]; w: number; d: number; dashed?: boolean }[] = [
   { label: "Shelter", poly: rect(0, 6645, 2600, 8495), w: 2600, d: 1850 },
-  { label: "A/C ledge", poly: rect(10900, 6895, 14480, 7750), w: 3580, d: 850 },
+  { label: "A/C ledge", poly: rect(10900, 6895, 13540, 7750), w: 2640, d: 850 },
 ];
+
+/**
+ * HDB's floor plan drawing (public/plan), placed in plan millimetres so the rooms above sit on it:
+ * its dimension ticks put x = 0 at pixel 141 and 14815 at 1053.75, y = 0 at pixel 128 and 9595 at 719.
+ */
+export const PLAN_IMAGE = (() => {
+  const px = { w: 1204, h: 796 }, sx = (1053.75 - 141) / 14815, sy = (719 - 128) / 9595;
+  return { src: "/plan/hdb-floor-plan.png", x: -141 / sx, y: -128 / sy, w: px.w / sx, h: px.h / sy };
+})();
 
 /** "2.97 × 3.65 m". */
 export const m = (mm: number) => (Math.round(mm / 10) / 100).toFixed(2);
@@ -64,17 +73,15 @@ export function area(poly: Pt[]) {
   return (Math.abs(a) / 2 / 1e6).toFixed(1);
 }
 
-/**
- * Outside walls with windows, roughly where HDB's plan shows them (approximate). Used for the sun and
- * wind overlay; which way they face depends on where north is.
- */
+/** Windows on the outside walls, traced from HDB's plan drawing. Used for the sun and wind overlay. */
 export const PLAN_WINDOWS: { roomId: string; a: Pt; b: Pt }[] = [
-  { roomId: "r_living_dining", a: [400, 1530], b: [5355, 1530] },
-  { roomId: "r_living_dining", a: [0, 2000], b: [0, 6200] },
-  { roomId: "r_bedroom_2", a: [6155, 0], b: [8200, 0] },
-  { roomId: "r_bedroom_3", a: [9000, 0], b: [11165, 0] },
-  { roomId: "r_master_bedroom", a: [11965, 0], b: [14415, 0] },
-  { roomId: "r_master_bedroom", a: [14815, 800], b: [14815, 3600] },
-  { roomId: "r_kitchen", a: [4805, 9595], b: [8200, 9595] },
-  { roomId: "r_service_yard", a: [8800, 9595], b: [9800, 9595] },
+  { roomId: "r_living_dining", a: [230, 1530], b: [4450, 1530] },
+  { roomId: "r_bedroom_2", a: [6400, 0], b: [8540, 0] },
+  { roomId: "r_bedroom_3", a: [9510, 0], b: [11510, 0] },
+  { roomId: "r_master_bedroom", a: [12480, 0], b: [14510, 0] },
+  { roomId: "r_master_bedroom", a: [14815, 850], b: [14815, 3850] },
+  { roomId: "r_common_bathroom", a: [8910, 6895], b: [10860, 6895] },
+  { roomId: "r_master_bathroom", a: [11020, 6895], b: [13240, 6895] },
+  { roomId: "r_kitchen", a: [4700, 9595], b: [8550, 9595] },
+  { roomId: "r_service_yard", a: [8650, 9595], b: [9150, 9595] },
 ];
