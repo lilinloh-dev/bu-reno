@@ -116,7 +116,7 @@ Version 0.1.0 · Last updated 2026-12-21
   Files: `src/views/Checklist.tsx`, `src/views/Rooms.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-18
 - **Feature Log** (`live`, user) — This list: every feature of the app grouped by category, with search, status and layer filters, technical details and a changelog. Mirrored in FEATURES.md.
   Files: `src/views/FeatureLog.tsx`, `src/data/features.json`, `src/features.ts` · Added 2026-12-12
-- **Feng shui, sun and wind on the floor plan** (`live`, user) — ☯ and ☀️ switches on the floor plan (Rooms tab and the 360° tour). ☯ lays the 8-sector bagua from the flat's centre: element colours, life-area icons, ✓/! badges on kitchen, toilets, master bedroom and main door. ☀️ shows the NE (Dec–Mar) and SW (Jun–Sep) monsoons and colours each window by morning, hot afternoon or little sun. A north arrow and 🧭 slider set north, saved on the home. Tap any icon on the plan, legend chip or 🧭 for a card saying what it means. _Windows traced from HDB's plan drawing; north is set by hand. Tinted slices let taps through to the rooms._
+- **Feng shui, sun and wind on the floor plan** (`live`, user) — ☯ and ☀️ switches on the floor plan (Rooms tab and the 360° tour). ☯ lays the 8-sector bagua from the flat's centre: element colours, life-area icons, ✓/! badges on kitchen, toilets, master bedroom and main door. ☀️ shows the NE (Dec–Mar) and SW (Jun–Sep) monsoons and colours each window by morning, hot afternoon or little sun. A north arrow and 🧭 slider set north, saved on the home (the Claude connector's update_home can set it too). Tap any icon on the plan, legend chip or 🧭 for a card saying what it means. _Windows traced from HDB's plan drawing; north is set by hand. Tinted slices let taps through to the rooms._
   Files: `src/fengshui.ts`, `src/views/PlanOverlays.tsx`, `src/views/FloorPlan.tsx`, `src/plan.ts` · Added 2026-12-21
 - **Floor plan room picker** (`live`, user) — Rooms tab opens on HDB's own floor plan drawing with each room as a see-through box on top (placed from the plan's dimension ticks). Badges show each room's idea count; hover lists the ideas; tap a room to open its ideas (adds the room if it's missing).
   Files: `public/plan`, `src/plan.ts`, `src/views/FloorPlan.tsx`, `src/views/Rooms.tsx` · Added 2026-12-13
@@ -284,7 +284,7 @@ Version 0.1.0 · Last updated 2026-12-21
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: save_worry** (`live`, user) — Add or update a worry about part of a room. Inputs: id?, room, part, worry, answer, status, idea, sourceUrl.
   Files: `server/lib/tools.mts` · Added 2026-12-10
-- **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used).
+- **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used), and where north is on the floor plan (northDeg).
   Files: `server/lib/tools.mts`, `src/board.ts` · Added 2026-12-04
 - **Upload links for pictures from Claude** (`live`, user) — Pictures pasted into a Claude chat can't reach the connector, so its upload_link tool returns a signed link, valid for an hour, that adds pictures straight to one place: an ID's floor plan (ticking its checklist), meeting photos or quotation, an idea's or buy-list item's photos, or the inbox. Opening the link shows a small page to choose, drag or paste pictures; large screenshots and HEIC photos are converted to JPEG in the browser. Claude can also POST a picture file it can read to the same link.
   Files: `server/lib/upload.mts`, `server/api.mts`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-13
@@ -430,6 +430,7 @@ Version 0.1.0 · Last updated 2026-12-21
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-21 — Claude connector: update_home can set where north is on the floor plan.
 - 2026-12-21 — Floor plan: tap any feng shui, sun or wind icon (or legend chip) to see what it means.
 - 2026-12-21 — Floor plan: ☯ feng shui bagua and ☀️ sun & wind overlays with an adjustable north arrow.
 - 2026-12-21 — Spending: budget buckets (renovation, fittings, appliances, furniture) with suggested splits and own budgets, a starter list of items to price, and a getting-started guide when empty.

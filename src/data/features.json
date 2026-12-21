@@ -559,7 +559,7 @@
       "id": "plan-feng-shui",
       "name": "Feng shui, sun and wind on the floor plan",
       "category": "Frontend — UI & Interactions",
-      "description": "☯ and ☀️ switches on the floor plan (Rooms tab and the 360° tour). ☯ lays the 8-sector bagua from the flat's centre: element colours, life-area icons, ✓/! badges on kitchen, toilets, master bedroom and main door. ☀️ shows the NE (Dec–Mar) and SW (Jun–Sep) monsoons and colours each window by morning, hot afternoon or little sun. A north arrow and 🧭 slider set north, saved on the home. Tap any icon on the plan, legend chip or 🧭 for a card saying what it means.",
+      "description": "☯ and ☀️ switches on the floor plan (Rooms tab and the 360° tour). ☯ lays the 8-sector bagua from the flat's centre: element colours, life-area icons, ✓/! badges on kitchen, toilets, master bedroom and main door. ☀️ shows the NE (Dec–Mar) and SW (Jun–Sep) monsoons and colours each window by morning, hot afternoon or little sun. A north arrow and 🧭 slider set north, saved on the home (the Claude connector's update_home can set it too). Tap any icon on the plan, legend chip or 🧭 for a card saying what it means.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -1707,7 +1707,7 @@
       "id": "mcp-update-home",
       "name": "Tool: update_home",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used).",
+      "description": "Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used), and where north is on the floor plan (northDeg).",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -2632,6 +2632,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-21",
+      "summary": "Claude connector: update_home can set where north is on the floor plan."
+    },
     {
       "date": "2026-12-21",
       "summary": "Floor plan: tap any feng shui, sun or wind icon (or legend chip) to see what it means."

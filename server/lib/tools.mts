@@ -319,6 +319,7 @@ export const TOOLS: Tool[] = [
     inputSchema: obj({
       name: str("Name for the home"), address: str("Address"), type: str("Flat type, e.g. 4-room BTO"), area: str("Floor area"),
       style: str("Overall style"), notes: str("Notes"), budget: num("Total budget in S$"),
+      northDeg: num("Where north points on the floor plan, degrees clockwise from the top of the plan (0 = up, 90 = right)"),
       facts: { type: "array", description: "Key facts: sizes, key dates, specs", items: obj({ k: str("Label"), v: str("Value") }, ["k", "v"]) },
       links: { type: "array", items: obj({ label: str("Label"), url: str("URL") }, ["url"]) },
       palette: { type: "array", description: "The look's colours and materials for the mood board (replaces the whole list), e.g. Royal Oak #a87b4f for floors", items: obj({ name: str("Colour or material name"), hex: str("Colour as #rrggbb"), use: str("Where it's used, a few words") }, ["name", "hex"]) },
@@ -327,6 +328,7 @@ export const TOOLS: Tool[] = [
     async run(a) {
       const patch = pick(a, ["name", "address", "type", "area", "style", "notes", "budget", "facts", "links"]);
       if (a.palette !== undefined) patch.palette = cleanPalette(a.palette);
+      if (a.northDeg !== undefined) patch.northDeg = ((Math.round(Number(a.northDeg)) % 360) + 360) % 360;
       need(Object.keys(patch).length, "Nothing to change");
       const { docs, floorPlanImageId, ...home } = (await db.patchHome(patch)) as Args;
       return home;
