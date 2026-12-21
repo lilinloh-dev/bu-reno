@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-12",
+  "lastUpdated": "2026-12-21",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -422,6 +422,22 @@
         "src/features.ts"
       ],
       "addedOn": "2026-12-12"
+    },
+    {
+      "id": "plan-feng-shui",
+      "name": "Feng shui, sun and wind on the floor plan",
+      "category": "Frontend — UI & Interactions",
+      "description": "☯ toggle lays the 8-sector bagua over the tour's floor plan from the flat's centre (element colours, life-area icons, ✓/! badges on kitchen, toilets, master bedroom and main door); ☀️ toggle shows a north arrow, NE (Dec–Mar) and SW (Jun–Sep) monsoon arrows, and colours each window wall by morning, hot afternoon or little sun. A 🧭 slider sets north, saved on the home.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/fengshui.ts",
+        "src/views/Tour.tsx",
+        "src/plan.ts"
+      ],
+      "addedOn": "2026-12-21",
+      "notes": "Window positions are estimated from the HDB plan; north must be set by hand. Hover an icon for its meaning."
     },
     {
       "id": "tour-floor-plan",
@@ -2261,6 +2277,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-21",
+      "summary": "Floor plan: ☯ feng shui bagua and ☀️ sun & wind overlays with an adjustable north arrow."
+    },
     {
       "date": "2026-12-12",
       "summary": "To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start."

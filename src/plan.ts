@@ -63,3 +63,18 @@ export function area(poly: Pt[]) {
   poly.forEach(([x, y], i) => { const [x2, y2] = poly[(i + 1) % poly.length]; a += x * y2 - x2 * y; });
   return (Math.abs(a) / 2 / 1e6).toFixed(1);
 }
+
+/**
+ * Outside walls with windows, roughly where HDB's plan shows them (approximate). Used for the sun and
+ * wind overlay; which way they face depends on where north is.
+ */
+export const PLAN_WINDOWS: { roomId: string; a: Pt; b: Pt }[] = [
+  { roomId: "r_living_dining", a: [400, 1530], b: [5355, 1530] },
+  { roomId: "r_living_dining", a: [0, 2000], b: [0, 6200] },
+  { roomId: "r_bedroom_2", a: [6155, 0], b: [8200, 0] },
+  { roomId: "r_bedroom_3", a: [9000, 0], b: [11165, 0] },
+  { roomId: "r_master_bedroom", a: [11965, 0], b: [14415, 0] },
+  { roomId: "r_master_bedroom", a: [14815, 800], b: [14815, 3600] },
+  { roomId: "r_kitchen", a: [4805, 9595], b: [8200, 9595] },
+  { roomId: "r_service_yard", a: [8800, 9595], b: [9800, 9595] },
+];

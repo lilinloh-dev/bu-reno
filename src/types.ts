@@ -3,6 +3,8 @@ export type User = { email: string; name: string; picture?: string };
 export type Home = {
   name?: string; address?: string; type?: string; area?: string; style?: string; notes?: string;
   budget?: number; floorPlanImageId?: string;
+  /** Where north points on the tour's floor plan, degrees clockwise from the top of the plan. */
+  northDeg?: number;
   facts?: { k: string; v: string }[];
   links?: { label: string; url: string }[];
   /** Plans and documents: an image, or a PDF (`pdf`) with a JPEG of its first page (`previewId`). */

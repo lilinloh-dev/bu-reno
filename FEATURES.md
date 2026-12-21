@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-12
+Version 0.1.0 · Last updated 2026-12-21
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -20,7 +20,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 13 | 13 | 0 |
-| Frontend — UI & Interactions | 39 | 39 | 0 |
+| Frontend — UI & Interactions | 40 | 40 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -36,7 +36,7 @@ Version 0.1.0 · Last updated 2026-12-12
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **155** | **154** | **1** |
+| **Total** | **156** | **155** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
@@ -99,6 +99,8 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `src/views/Designers.tsx` · Added 2026-12-08
 - **Feature Log** (`live`, user) — This list: every feature of the app grouped by category, with search, status and layer filters, technical details and a changelog. Mirrored in FEATURES.md.
   Files: `src/views/FeatureLog.tsx`, `src/data/features.json`, `src/features.ts` · Added 2026-12-12
+- **Feng shui, sun and wind on the floor plan** (`live`, user) — ☯ toggle lays the 8-sector bagua over the tour's floor plan from the flat's centre (element colours, life-area icons, ✓/! badges on kitchen, toilets, master bedroom and main door); ☀️ toggle shows a north arrow, NE (Dec–Mar) and SW (Jun–Sep) monsoon arrows, and colours each window wall by morning, hot afternoon or little sun. A 🧭 slider sets north, saved on the home. _Window positions are estimated from the HDB plan; north must be set by hand. Hover an icon for its meaning._
+  Files: `src/fengshui.ts`, `src/views/Tour.tsx`, `src/plan.ts` · Added 2026-12-21
 - **Floor plan with dimensions** (`live`, user) — SVG floor plan in the tour with each room's width × depth and area; the current room is highlighted and tapping a room walks there. _Sizes marked ≈ are scaled off HDB's drawing rather than labelled._
   Files: `src/views/Tour.tsx`, `src/plan.ts` · Added 2026-12-10
 - **HDB show-flat views per room** (`live`, user) — Four flat views (front, right, back, left) of the room as handed over, from HDB's virtual tour, opening in the lightbox.
@@ -383,6 +385,7 @@ Version 0.1.0 · Last updated 2026-12-12
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-21 — Floor plan: ☯ feng shui bagua and ☀️ sun & wind overlays with an adjustable north arrow.
 - 2026-12-12 — To-dos: short titles with + for details, start dates and a Timeline view; connector save_todo takes start.
 - 2026-12-12 — Buy list: filter by necessity, cost, brand, supplier and more; sortable table columns.
 - 2026-12-12 — Added the Feature Log (Settings), FEATURES.md and its generator.

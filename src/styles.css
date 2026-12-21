@@ -384,6 +384,43 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .plan-other text { font-size: 260px; fill: #9a8e83; }
 .plan-overall line { stroke: #9a8e83; stroke-width: 30; }
 .plan-overall text { font-size: 280px; fill: #7b7067; }
+.plan-room.quiet polygon { fill: #faf6f0; }
+.plan-room.quiet.on polygon { fill: #e9d8c6; stroke: #8a5a3b; stroke-width: 110; }
+.plan-room.quiet.on text { fill: #5a3a25; }
+.fs-toggle { color: #2a211a; min-height: 0; padding: .1rem .35rem; border-radius: 8px; opacity: .55; }
+.fs-toggle.on { opacity: 1; background: #f1e6d8; box-shadow: inset 0 0 0 1.5px #8a5a3b; }
+.fs-wedge { opacity: .2; }
+.fs-ray { stroke: #6b5d51; stroke-width: 28; stroke-dasharray: 120 90; opacity: .6; }
+.fs-spot circle { fill: rgba(255, 255, 255, .9); stroke-width: 70; }
+.tour-plan text.fs-icon { font-size: 420px; }
+.tour-plan text.fs-el { font-size: 270px; }
+.fs-centre circle { fill: rgba(201, 162, 58, .25); stroke: #c9a23a; stroke-width: 50; stroke-dasharray: 90 70; }
+.tour-plan .fs-centre text { font-size: 620px; fill: #5c5148; }
+.fs-flag circle { fill: #fff; stroke: #9a8e83; stroke-width: 50; }
+.fs-flag.ok circle { stroke: #3f9d4b; stroke-width: 90; }
+.fs-flag.bad circle { stroke: #e0533d; stroke-width: 90; }
+.tour-plan .fs-flag text { font-size: 380px; }
+.tour-plan .fs-flag text.fs-mark { font-size: 300px; font-weight: 800; fill: #3f9d4b; }
+.tour-plan .fs-flag.bad text.fs-mark { fill: #e0533d; }
+.fs g, .clim g, .fs polygon { pointer-events: auto; }
+.clim-wind line { stroke: #4a8fc7; stroke-width: 150; stroke-linecap: round; stroke-dasharray: 300 160; }
+.tour-plan .clim-wind text { font-size: 330px; fill: #2f6e9f; font-weight: 650; }
+.tour-plan .clim-sun text { font-size: 620px; }
+.tour-plan .clim-sun text.clim-t { font-size: 280px; font-weight: 700; }
+.tour-plan .clim-sun.am text.clim-t { fill: #c98e0f; }
+.tour-plan .clim-sun.pm text.clim-t { fill: #e2572f; }
+.clim-win line { stroke-width: 230; stroke-linecap: round; }
+.tour-plan .clim-win text { font-size: 360px; }
+.north circle { fill: #fff; stroke: #5c5148; stroke-width: 40; }
+.north path { fill: #c0392b; }
+.tour-plan .north text { font-size: 380px; font-weight: 800; fill: #c0392b; }
+.fs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; margin-top: .35rem; }
+.fs-north { display: flex; align-items: center; gap: .35rem; flex: 1 1 160px; font-size: .85rem; }
+.fs-north input { flex: 1; min-width: 80px; }
+.fs-north.unset span { animation: fs-pulse 1.4s ease-in-out infinite; }
+@keyframes fs-pulse { 50% { transform: scale(1.3); } }
+.fs-legend { display: flex; gap: .2rem; }
+.fs-legend span { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; font-size: .8rem; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); }
 .tour-plan-note { margin: .4rem 0 0; font-size: .75rem; color: #7b7067; line-height: 1.35; }
 @media (max-width: 600px) { .tour-plan { bottom: 4.8rem; width: calc(100vw - 1.6rem); max-height: 45%; } }
 
