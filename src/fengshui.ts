@@ -150,3 +150,59 @@ export function windows(north: number): WindowMark[] {
 export const SUN_ICON: Record<Sun, string> = { am: "🌅", pm: "🌇", shade: "⛅" };
 export const SUN_COLOR: Record<Sun, string> = { am: "#f2b632", pm: "#e2572f", shade: "#7fb2d9" };
 export const dirName = (bearing: number) => SECTORS[((Math.round(bearing / 45) % 8) + 8) % 8].dir;
+
+/** What a tapped icon on the plan means, shown in a card under it. */
+export type Explain = { icon: string; title: string; text: string };
+
+/** What suits each element's part of the flat. */
+export const ELEMENT_TIP: Record<Element, string> = {
+  water: "Suits blue and black, mirrors, glass, a small fountain or fish tank, wavy shapes.",
+  wood: "Suits plants, green, wooden furniture and tall, upright shapes.",
+  fire: "Suits good lighting, red, orange and pink, candles, triangles.",
+  earth: "Suits beige, yellow and terracotta, ceramics, stone, square shapes.",
+  metal: "Suits white, grey, gold and silver, metal decor, round shapes.",
+};
+
+const DIR_NAME: Record<string, string> = { N: "north", NE: "north-east", E: "east", SE: "south-east", S: "south", SW: "south-west", W: "west", NW: "north-west" };
+
+export const explainSector = (i: number): Explain => {
+  const s = SECTORS[i], e = ELEMENTS[s.el];
+  return {
+    icon: `${s.icon}${e.icon}`,
+    title: `${s.area} · ${DIR_NAME[s.dir]} · ${e.name}`,
+    text: `Feng shui splits the flat into 8 slices from its centre, one per compass direction. The ${DIR_NAME[s.dir]} slice stands for ${s.area.toLowerCase()} (${s.icon}) and its element is ${e.name.toLowerCase()} (${e.icon}), which is also the slice's colour. ${ELEMENT_TIP[s.el]} Keep it tidy and well lit.`,
+  };
+};
+
+export const explainElement = (k: Element): Explain => ({
+  icon: ELEMENTS[k].icon,
+  title: `${ELEMENTS[k].name} element`,
+  text: `Slices tinted this colour belong to ${ELEMENTS[k].name.toLowerCase()}. ${ELEMENT_TIP[k]}`,
+});
+
+export const EXPLAIN = {
+  centre: { icon: "☯", title: "Centre of the flat", text: "The heart of the home (earth, health). Feng shui likes it open, bright and uncluttered: no toilet, store or heavy cabinet here." },
+  north: { icon: "🧭", title: "North arrow", text: "Shows where north is on the plan. Stand in the flat with your phone's compass app and slide 🧭 below until the arrow matches. Everything else (slices, sun, wind) turns with it." },
+  flagKey: "A green ✓ is a good spot, a red ! is something to watch, no mark just shows where it falls.",
+  fengShui: { icon: "☯", title: "Feng shui", text: "The flat split into 8 compass slices from its centre. Each slice has a part of life (💼 career, 💰 wealth, ❤️ love…) and an element (💧🌳🔥⛰️⚙️). Badges on rooms flag good and bad spots. Tap any icon on the plan to see what it means." },
+  climate: { icon: "☀️", title: "Sun & wind", text: "Which windows get morning or hot afternoon sun, and which side the monsoon winds blow from. Tap any icon on the plan to see what it means." },
+  am: { icon: "🌅", title: "Morning sun (east)", text: "The sun rises in the east all year in Singapore. Windows marked 🌅 get gentle morning sun: nice for bedrooms and the kitchen." },
+  pm: { icon: "🌇", title: "Afternoon sun (west)", text: "The sun sets in the west. Windows marked 🌇 get the hot afternoon sun: rooms heat up, so think blackout curtains, blinds or UV film." },
+  shade: { icon: "⛅", title: "Little direct sun", text: "Windows facing north or south get little direct sun: cooler and evenly lit all day." },
+  breeze: { icon: "🌬️", title: "Catches the breeze", text: "Windows marked 🌬️ face one of the monsoon winds, so they let the breeze in when it's blowing." },
+} satisfies Record<string, Explain | string>;
+
+export const explainWind = (w: (typeof WINDS)[number]): Explain => ({
+  icon: "🌬️",
+  title: `${w.name} · ${w.months}`,
+  text: `From ${w.months} the wind blows in from the ${DIR_NAME[dirName(w.from)]}. Windows on this side catch the breeze; open them for cross-ventilation.`,
+});
+
+export const explainWindow = (label: string, w: WindowMark): Explain => {
+  const sun = w.sun === "am" ? EXPLAIN.am : w.sun === "pm" ? EXPLAIN.pm : EXPLAIN.shade;
+  return {
+    icon: `${SUN_ICON[w.sun]}${w.breeze ? "🌬️" : ""}`,
+    title: `${label ? `${label} window` : "Window"} · faces ${DIR_NAME[dirName(w.facing)]}`,
+    text: `${sun.text}${w.breeze ? ` ${EXPLAIN.breeze.text}` : ""}`,
+  };
+};

@@ -116,7 +116,7 @@ Version 0.1.0 · Last updated 2026-12-21
   Files: `src/views/Checklist.tsx`, `src/views/Rooms.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-18
 - **Feature Log** (`live`, user) — This list: every feature of the app grouped by category, with search, status and layer filters, technical details and a changelog. Mirrored in FEATURES.md.
   Files: `src/views/FeatureLog.tsx`, `src/data/features.json`, `src/features.ts` · Added 2026-12-12
-- **Feng shui, sun and wind on the floor plan** (`live`, user) — ☯ and ☀️ switches on the floor plan (Rooms tab and the 360° tour). ☯ lays the 8-sector bagua from the flat's centre: element colours, life-area icons, ✓/! badges on kitchen, toilets, master bedroom and main door. ☀️ shows the NE (Dec–Mar) and SW (Jun–Sep) monsoons and colours each window by morning, hot afternoon or little sun. A north arrow and 🧭 slider set north, saved on the home. _Windows traced from HDB's plan drawing; north is set by hand. Hover an icon for its meaning._
+- **Feng shui, sun and wind on the floor plan** (`live`, user) — ☯ and ☀️ switches on the floor plan (Rooms tab and the 360° tour). ☯ lays the 8-sector bagua from the flat's centre: element colours, life-area icons, ✓/! badges on kitchen, toilets, master bedroom and main door. ☀️ shows the NE (Dec–Mar) and SW (Jun–Sep) monsoons and colours each window by morning, hot afternoon or little sun. A north arrow and 🧭 slider set north, saved on the home. Tap any icon on the plan, legend chip or 🧭 for a card saying what it means. _Windows traced from HDB's plan drawing; north is set by hand. Tinted slices let taps through to the rooms._
   Files: `src/fengshui.ts`, `src/views/PlanOverlays.tsx`, `src/views/FloorPlan.tsx`, `src/plan.ts` · Added 2026-12-21
 - **Floor plan room picker** (`live`, user) — Rooms tab opens on HDB's own floor plan drawing with each room as a see-through box on top (placed from the plan's dimension ticks). Badges show each room's idea count; hover lists the ideas; tap a room to open its ideas (adds the room if it's missing).
   Files: `public/plan`, `src/plan.ts`, `src/views/FloorPlan.tsx`, `src/views/Rooms.tsx` · Added 2026-12-13
@@ -430,6 +430,7 @@ Version 0.1.0 · Last updated 2026-12-21
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-21 — Floor plan: tap any feng shui, sun or wind icon (or legend chip) to see what it means.
 - 2026-12-21 — Floor plan: ☯ feng shui bagua and ☀️ sun & wind overlays with an adjustable north arrow.
 - 2026-12-21 — Spending: budget buckets (renovation, fittings, appliances, furniture) with suggested splits and own budgets, a starter list of items to price, and a getting-started guide when empty.
 - 2026-12-19 — Photos: clicking a photo in a form opens it full size again instead of removing it.

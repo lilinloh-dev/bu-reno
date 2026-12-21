@@ -559,7 +559,7 @@
       "id": "plan-feng-shui",
       "name": "Feng shui, sun and wind on the floor plan",
       "category": "Frontend — UI & Interactions",
-      "description": "☯ and ☀️ switches on the floor plan (Rooms tab and the 360° tour). ☯ lays the 8-sector bagua from the flat's centre: element colours, life-area icons, ✓/! badges on kitchen, toilets, master bedroom and main door. ☀️ shows the NE (Dec–Mar) and SW (Jun–Sep) monsoons and colours each window by morning, hot afternoon or little sun. A north arrow and 🧭 slider set north, saved on the home.",
+      "description": "☯ and ☀️ switches on the floor plan (Rooms tab and the 360° tour). ☯ lays the 8-sector bagua from the flat's centre: element colours, life-area icons, ✓/! badges on kitchen, toilets, master bedroom and main door. ☀️ shows the NE (Dec–Mar) and SW (Jun–Sep) monsoons and colours each window by morning, hot afternoon or little sun. A north arrow and 🧭 slider set north, saved on the home. Tap any icon on the plan, legend chip or 🧭 for a card saying what it means.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -570,7 +570,7 @@
         "src/plan.ts"
       ],
       "addedOn": "2026-12-21",
-      "notes": "Windows traced from HDB's plan drawing; north is set by hand. Hover an icon for its meaning."
+      "notes": "Windows traced from HDB's plan drawing; north is set by hand. Tinted slices let taps through to the rooms."
     },
     {
       "id": "rooms-floor-plan",
@@ -2632,6 +2632,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-21",
+      "summary": "Floor plan: tap any feng shui, sun or wind icon (or legend chip) to see what it means."
+    },
     {
       "date": "2026-12-21",
       "summary": "Floor plan: ☯ feng shui bagua and ☀️ sun & wind overlays with an adjustable north arrow."

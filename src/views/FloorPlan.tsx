@@ -55,9 +55,9 @@ export default function FloorPlan({ selected, onPick, name, badge, tip, sizes = 
           </g>
         );
       })}
-      {fs && <BaguaLayer north={overlay!.north} />}
-      {clim && <ClimateLayer north={overlay!.north} />}
-      {extra && <NorthArrow north={overlay!.north} x={-padX + 750} y={-padY + 900} />}
+      {fs && <BaguaLayer north={overlay!.north} tell={overlay!.tell} />}
+      {clim && <ClimateLayer north={overlay!.north} tell={overlay!.tell} />}
+      {extra && <NorthArrow north={overlay!.north} x={-padX + 750} y={-padY + 900} tell={overlay!.tell} />}
       {/* Counts go on top of every room (the L-shaped living room's corner would sit under Bedroom 2), and let taps through. */}
       <g className="plan-badges">
         {Object.entries(PLAN_ROOMS).map(([id, r]) => {
