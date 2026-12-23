@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { pdfPages } from "./pdf";
+import { pdfPages, pdfPreview } from "./pdf";
+import type { Doc } from "./types";
 import { imgUrl, reportError, uploadImage } from "./store";
 
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
@@ -102,7 +103,7 @@ export function usePastePictures(add: (files: File[]) => void, enabled = true) {
   return { box, touch, pasteButton, canPasteButton: typeof navigator !== "undefined" && !!navigator.clipboard?.read };
 }
 
-const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+export const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 export const PHOTO_ACCEPT = "image/*,application/pdf,.pdf";
 export const imageFiles = (list: Iterable<File> | ArrayLike<File>) => Array.from(list).filter((f) => f.type.startsWith("image/") || isPdf(f));
 
@@ -111,6 +112,13 @@ export async function uploadPictures(files: File[]): Promise<string[]> {
   const ids: string[] = [];
   for (const f of files) for (const pic of isPdf(f) ? await pdfPages(f) : [f]) ids.push(await uploadImage(pic));
   return ids;
+}
+
+/** Uploads a PDF as it is, with a picture of its first page. */
+export async function uploadPdf(f: File): Promise<Doc> {
+  const pdf = new Blob([f], { type: "application/pdf" });
+  const preview = await pdfPreview(pdf).catch(() => null);
+  return { imageId: await uploadImage(pdf), title: f.name.replace(/\.[^.]+$/, ""), pdf: true, previewId: preview ? await uploadImage(preview) : undefined };
 }
 
 export function Images({ ids, onChange, size = 72 }: { ids: string[]; onChange?: (ids: string[]) => void; size?: number }) {

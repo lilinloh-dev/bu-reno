@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
-import { pdfPreview } from "../pdf";
 import { api, imgUrl, load, money, remove, reportError, save, saveHome, uid, unsortedInbox, uploadImage, useApp } from "../store";
 import { COLLECTION_NAMES, type Contact, type Home as HomeT } from "../types";
-import { confirmDelete, Field, Lightbox, Modal } from "../ui";
+import { confirmDelete, Field, Lightbox, Modal, isPdf, uploadPdf } from "../ui";
 import FeatureLog from "./FeatureLog";
 
 function HomeForm({ onClose }: { onClose: () => void }) {
@@ -96,7 +95,7 @@ function Backup() {
       app.renders.forEach((r) => r.imageId && ids.add(r.imageId));
       app.designers.forEach((d) => [...(d.quoteImages || []), ...(d.photos || []), ...(d.floorPlan || [])].forEach((x) => ids.add(x)));
       app.products.forEach((p) => (p.images || []).forEach((x) => ids.add(x)));
-      (app.home.docs || []).forEach((d) => { ids.add(d.imageId); if (d.previewId) ids.add(d.previewId); });
+      [...(app.home.docs || []), ...app.designers.flatMap((d) => d.wisprPdfs || [])].forEach((d) => { ids.add(d.imageId); if (d.previewId) ids.add(d.previewId); });
       const images: Record<string, { type: string; data: string }> = {};
       let n = 0;
       for (const id of ids) {
@@ -187,14 +186,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
     try {
       const added: NonNullable<typeof home.docs> = [];
       for (const f of Array.from(files)) {
-        const title = f.name.replace(/\.[^.]+$/, "");
-        if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
-          const pdf = new Blob([f], { type: "application/pdf" });
-          const preview = await pdfPreview(pdf).catch(() => null);
-          added.push({ imageId: await uploadImage(pdf), title, pdf: true, previewId: preview ? await uploadImage(preview) : undefined });
-        } else {
-          added.push({ imageId: await uploadImage(f), title });
-        }
+        added.push(isPdf(f) ? await uploadPdf(f) : { imageId: await uploadImage(f), title: f.name.replace(/\.[^.]+$/, "") });
       }
       saveHome({ docs: [...docs, ...added] });
     } catch (e) {

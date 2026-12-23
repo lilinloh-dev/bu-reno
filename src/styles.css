@@ -371,6 +371,15 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .col-menu .link { grid-column: 1 / -1; justify-self: start; }
 .id-table td { vertical-align: top; max-width: 220px; }
 .id-table td.firm { min-width: 170px; }
+.wispr-pdfs { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; width: 110px; border-radius: 8px; }
+.wispr-pdfs.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.wispr-pdf { position: relative; width: 100%; }
+.wispr-pdf a { display: block; color: inherit; text-decoration: none; }
+.wispr-pdf img, .wispr-pdf-blank { display: grid; place-items: center; width: 100%; height: 72px; object-fit: cover; object-position: top; background: #fff; color: #b3261e; font-weight: 800; border: 1px solid var(--line); border-radius: 8px; }
+.wispr-pdf small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: normal; font-size: .75rem; line-height: 1.25; margin-top: .15rem; }
+.wispr-pdfs .wispr-pdf-add { width: 100%; min-height: 32px; padding: .2rem .4rem; font-size: .78rem; border: 1.5px dashed var(--line); background: none; color: var(--muted); }
+.id-rows .wispr-pdfs, .modal .wispr-pdfs { width: 100%; flex-flow: row wrap; }
+.id-rows .wispr-pdf, .id-rows .wispr-pdf-add, .modal .wispr-pdf, .modal .wispr-pdf-add { width: 110px; }
 .compare.id-table tbody tr, .compare.id-table tbody tr:hover { cursor: default; background: none; }
 .id-table td.can-edit { cursor: text; }
 .id-table td.opens { cursor: pointer; }

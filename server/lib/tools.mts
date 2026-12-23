@@ -1,4 +1,5 @@
 import { cleanPalette } from "../../src/board.ts";
+import { wisprPdfHas, type Doc } from "../../src/types.ts";
 import * as db from "./store.mts";
 import { addToInbox, storeRemoteImage } from "./inbox.mts";
 import { createRender, RenderError } from "./render.mts";
@@ -90,12 +91,14 @@ async function roomNames() {
 
 /** What Claude sees of an item: room names instead of ids, photo counts instead of image ids. */
 function present(col: string, item: db.Item, rooms: Map<string, string>, transcripts = false) {
-  const { updatedAt, images, quoteImages, photos, floorPlan, ...rest } = item as Args & { id: string };
+  const { updatedAt, images, quoteImages, photos, floorPlan, wisprPdfs, ...rest } = item as Args & { id: string };
   const out: Args = { ...rest };
   if (col === "designers") {
     const notes = (item.wisprNotes as Args[] | undefined) || [];
+    const pdfs = (wisprPdfs as Doc[] | undefined) || [];
+    if (pdfs.length) out.wisprPdfs = pdfs.map((p) => p.title);
     out.floorPlanPhotos = Array.isArray(floorPlan) ? floorPlan.length : 0;
-    out.checklist = { wisprSummary: notes.some((n) => String(n.summary || "").trim()), wisprTranscript: notes.some((n) => String(n.transcript || "").trim()), floorPlan: Array.isArray(floorPlan) && floorPlan.length > 0 };
+    out.checklist = { wisprSummary: notes.some((n) => String(n.summary || "").trim()) || pdfs.some((p) => wisprPdfHas("summary", p.title)), wisprTranscript: notes.some((n) => String(n.transcript || "").trim()) || pdfs.some((p) => wisprPdfHas("transcript", p.title)), floorPlan: Array.isArray(floorPlan) && floorPlan.length > 0 };
   }
   // Transcripts are long: a word count unless asked for in full.
   if (Array.isArray(out.wisprNotes) && !transcripts) out.wisprNotes = (out.wisprNotes as Args[]).map(({ transcript, ...n }) => (transcript ? { ...n, transcriptWords: String(transcript).split(/\s+/).length } : n));

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { imgUrl, money, remove, reportError, save, uid, useApp } from "../store";
-import { ID_CRITERIA, ID_REQUIREMENTS, scoreSummary } from "../types";
-import type { Designer, DesignerLog, DesignerStatus, Requirements, Scores, WisprNote } from "../types";
-import { confirmDelete, Empty, Field, imageFiles, Images, Lightbox, Modal, PHOTO_ACCEPT, uploadPictures, usePastePictures } from "../ui";
+import { ID_CRITERIA, ID_REQUIREMENTS, scoreSummary, wisprPdfHas } from "../types";
+import type { Designer, Doc, DesignerLog, DesignerStatus, Requirements, Scores, WisprNote } from "../types";
+import { confirmDelete, Empty, Field, imageFiles, Images, isPdf, Lightbox, Modal, PHOTO_ACCEPT, uploadPdf, uploadPictures, usePastePictures } from "../ui";
 import IdTimeline, { planSpan } from "./IdTimeline";
 
 export const ID_STATUS: Record<DesignerStatus, string> = {
@@ -290,7 +290,8 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
       <Field label="Meeting photos & sketches" hint="e.g. photos of samples, sketches"><Images ids={d.photos || []} onChange={(photos) => up({ photos })} /></Field>
 
       <h3>Wispr notes</h3>
-      <p className="muted small">Meetings and calls recorded with Wispr Flow: the link, summary and transcript.</p>
+      <p className="muted small">Meetings and calls recorded with Wispr Flow: the link, summary and transcript, pasted in or as PDFs.</p>
+      <WisprPdfs docs={d.wisprPdfs} onChange={(wisprPdfs) => up({ wisprPdfs })} firm={d.firm} />
       <WisprEditor notes={d.wisprNotes || []} onChange={(wisprNotes) => up({ wisprNotes })} by={user.name} />
 
       <h3>Contact log</h3>
@@ -304,9 +305,10 @@ const dash = <span className="muted">—</span>;
 /** What we want on file for every ID we've met, worked out from what's saved. */
 const checklist = (d: Designer) => {
   const notes = d.wisprNotes || [];
+  const pdfs = d.wisprPdfs || [];
   return [
-    { key: "summary", label: "Wispr summary", done: notes.some((n) => n.summary?.trim()) },
-    { key: "transcript", label: "Wispr transcript", done: notes.some((n) => n.transcript?.trim()) },
+    { key: "summary", label: "Wispr summary", done: notes.some((n) => n.summary?.trim()) || pdfs.some((p) => wisprPdfHas("summary", p.title)) },
+    { key: "transcript", label: "Wispr transcript", done: notes.some((n) => n.transcript?.trim()) || pdfs.some((p) => wisprPdfHas("transcript", p.title)) },
     { key: "plan", label: "Layout", done: !!d.floorPlan?.length },
   ];
 };
@@ -427,6 +429,54 @@ function Layout({ d, small }: { d: Designer; small?: boolean }) {
   );
 }
 
+/** PDFs of their Wispr summary and transcript: tap one to open it, or attach or drop more here. */
+function WisprPdfs({ docs, onChange, firm }: { docs?: Doc[]; onChange: (d: Doc[]) => void; firm: string }) {
+  const list = docs || [];
+  const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  // Always the latest list and onChange, so an edit made during the upload isn't undone.
+  const latest = useRef({ list, onChange });
+  latest.current = { list, onChange };
+  const add = async (files: File[]) => {
+    if (!files.length || busy) return;
+    const pdfs = files.filter(isPdf);
+    if (pdfs.length < files.length) reportError("Only PDFs can go here");
+    if (!pdfs.length) return;
+    setBusy(true);
+    const added: Doc[] = [];
+    try {
+      for (const f of pdfs) added.push(await uploadPdf(f));
+    } catch (e) {
+      reportError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      // If one fails, the ones before it are still kept.
+      if (added.length) latest.current.onChange([...added, ...latest.current.list]);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={`wispr-pdfs${over ? " drop" : ""}`} onClick={(e) => e.stopPropagation()}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); add(Array.from(e.dataTransfer.files)); }}>
+      {list.map((p) => (
+        <div key={p.imageId} className="wispr-pdf">
+          <a href={imgUrl(p.imageId)} target="_blank" rel="noreferrer" title={`Open ${p.title}`}>
+            {p.previewId ? <img src={imgUrl(p.previewId)} alt="" loading="lazy" /> : <span className="wispr-pdf-blank">PDF</span>}
+            <small>{p.title}</small>
+          </a>
+          <button type="button" className="thumb-x" title="Remove this PDF" aria-label={`Remove ${p.title}`} onClick={() => { if (confirmDelete(`"${p.title}" for ${firm || "this ID"}`)) onChange(list.filter((x) => x.imageId !== p.imageId)); }}>✕</button>
+        </div>
+      ))}
+      <button type="button" className="wispr-pdf-add" disabled={busy} onClick={() => input.current?.click()} aria-label={`Attach a Wispr PDF for ${firm || "this ID"}`}>{busy ? "Uploading…" : list.length ? "+ Add" : "+ PDF"}</button>
+      <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => { add(Array.from(e.target.files || [])); e.target.value = ""; }} />
+    </div>
+  );
+}
+/** Saves straight away; only the PDFs are sent. */
+const saveWisprPdfs = (d: Designer) => (wisprPdfs: Doc[]) => { save("designers", { id: d.id, wisprPdfs } as Designer); };
+
 /** Every card shows the same rows in the same order (subgrid), so fields line up across cards. */
 function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; onPlan: () => void }) {
   const last = lastLog(d);
@@ -452,7 +502,7 @@ function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; 
         <dt>Next appt</dt><dd><NextAppt d={d} /></dd>
         <dt>Checklist</dt><dd><Checklist d={d} compact /></dd>
         <dt>Their plan</dt><dd><button className="link" onClick={(e) => { e.stopPropagation(); onPlan(); }}>{d.plan?.length ? `${planSpan(d.plan)} · ${d.plan.length} steps` : "Add their timeline"}</button></dd>
-        <dt>Wispr</dt><dd><WisprBadge d={d} onOpen={onEdit} /></dd>
+        <dt>Wispr</dt><dd>{!!d.wisprNotes?.length && <WisprBadge d={d} onOpen={onEdit} />}<WisprPdfs docs={d.wisprPdfs} onChange={saveWisprPdfs(d)} firm={d.firm} /></dd>
         <dt>Photos</dt><dd>{d.photos?.length ? <span onClick={(e) => e.stopPropagation()}><Images ids={d.photos} size={40} /></span> : dash}</dd>
       </dl>
       {d.offer ? <div onClick={onEdit}><Offer d={d} /></div> : <div />}
@@ -546,7 +596,7 @@ function EditCell({ d, edit, onDone }: { d: Designer; edit: CellEditor; onDone: 
   );
 }
 
-/** Columns the table can show; the firm and its layout always come first. Ones without `edit` are worked out from the form, so they open it. */
+/** Columns the table can show; the firm, its layout and Wispr PDFs always come first. Ones without `edit` are worked out from the form, so they open it. */
 const COLUMNS: { key: string; label: string; edit?: CellEditor; cell: (d: Designer, ctx: { t: string; onPlan: (id: string) => void; onEdit: (d: Designer) => void }) => JSX.Element | string; cls?: (d: Designer, t: string) => string }[] = [
   { key: "status", edit: ({ v, up }) => <select value={v.status} onChange={(e) => up({ status: e.target.value as DesignerStatus }, true)} aria-label="Status">{Object.entries(ID_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>, label: "Status", cell: (d) => <span className={`pill id-${d.status}`}>{ID_STATUS[d.status]}</span> },
   { key: "designer", edit: text("designer"), label: "Ask for", cell: (d) => <span className="clamp">{d.designer || "—"}</span> },
@@ -608,13 +658,14 @@ function DesignerTable({ list, cols, onEdit, onPlan }: { list: Designer[]; cols:
   };
   return (
     <div className="card compare id-table">
-      <table style={{ minWidth: Math.max(600, 290 + shown.length * 110) }}>
-        <thead><tr><th>Firm</th><th>Layout</th>{shown.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+      <table style={{ minWidth: Math.max(600, 410 + shown.length * 110) }}>
+        <thead><tr><th>Firm</th><th>Layout</th><th>Wispr PDF</th>{shown.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
         <tbody>
           {list.map((d) => (
             <tr key={d.id}>
               {editable(d, "firm", "Firm", text("firm"), "firm", <><b>{d.firm}</b><button className="link" onClick={(e) => { e.stopPropagation(); onEdit(d); }}>Open ›</button></>)}
               <td><Layout d={d} small /></td>
+              <td><WisprPdfs docs={d.wisprPdfs} onChange={saveWisprPdfs(d)} firm={d.firm} /></td>
               {shown.map((c) => {
                 const view = c.cell(d, { t, onPlan, onEdit });
                 return c.edit ? editable(d, c.key, c.label, c.edit, c.cls?.(d, t) || "", view)

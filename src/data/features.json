@@ -1079,6 +1079,25 @@
       "addedOn": "2026-12-13"
     },
     {
+      "id": "ids-wispr-pdfs",
+      "name": "Wispr summary and transcript PDFs per ID",
+      "category": "Frontend — UI & Interactions",
+      "description": "Attach PDFs of a Wispr summary or transcript to an ID from the table's Wispr PDF column, their card or their form (button or drag and drop). The PDF is kept as it is, with its first page as the thumbnail; tap to open it, ✕ to remove. They tick the Wispr summary / transcript checklist going by the file name (a name with neither word ticks both), and are included in backups. The connector's find lists their names, not their contents.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Designers.tsx",
+        "src/ui.tsx",
+        "src/pdf.ts",
+        "src/types.ts",
+        "src/views/Home.tsx",
+        "src/styles.css",
+        "server/lib/tools.mts"
+      ],
+      "addedOn": "2026-12-23"
+    },
+    {
       "id": "worries",
       "name": "Worries per part of a room",
       "category": "Frontend — UI & Interactions",
@@ -2672,6 +2691,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-23",
+      "summary": "IDs: attach PDFs of the Wispr summary and transcript from the table, card or form."
+    },
     {
       "date": "2026-12-23",
       "summary": "IDs: a requirements checklist of nine things we need, ticked per ID, with a count on cards and in the table."

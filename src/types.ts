@@ -1,5 +1,7 @@
 export type User = { email: string; name: string; picture?: string };
 
+export type Doc = { imageId: string; title: string; pdf?: boolean; previewId?: string };
+
 export type Home = {
   name?: string; address?: string; type?: string; area?: string; style?: string; notes?: string;
   budget?: number; floorPlanImageId?: string;
@@ -12,7 +14,7 @@ export type Home = {
   facts?: { k: string; v: string }[];
   links?: { label: string; url: string }[];
   /** Plans and documents: an image, or a PDF (`pdf`) with a JPEG of its first page (`previewId`). */
-  docs?: { imageId: string; title: string; pdf?: boolean; previewId?: string }[];
+  docs?: Doc[];
   /** Where furniture stands in the 3D view, by piece ("m:<room>:<piece>" for the model's rough furniture, "p:<product id>" for Buy list items). null = back to the default. */
   layout3d?: Record<string, Place3D | null>;
 };
@@ -56,6 +58,11 @@ export type Contact = { id: string; name: string; role?: string; phone?: string;
 
 export type DesignerStatus = "contacted" | "meeting" | "quoted" | "shortlisted" | "engaged" | "dropped";
 export type DesignerLog = { id: string; date: string; kind: string; note: string; by?: string };
+/** Whether a Wispr PDF holds the summary or the transcript, going by its name. One that names neither counts as both. */
+export const wisprPdfHas = (part: "summary" | "transcript", title: string) => {
+  const named = /summary|transcript/i.test(title);
+  return !named || title.toLowerCase().includes(part);
+};
 /** A meeting or call recorded with Wispr Flow: the shared note's link, its summary and the full transcript. */
 export type WisprNote = { id: string; date: string; title: string; link?: string; summary?: string; transcript?: string; by?: string };
 /** What we score each ID on after meeting them, 1–5 each. Same keys as the connector (server/lib/tools.mts). */
@@ -119,6 +126,8 @@ export type Designer = {
   plan?: PlanStep[];
   /** Wispr Flow notes from meetings and calls with them. */
   wisprNotes?: WisprNote[];
+  /** PDFs of Wispr summaries and transcripts, newest first. */
+  wisprPdfs?: Doc[];
   log: DesignerLog[]; by?: string; createdAt: number;
 };
 /** One step of an ID's timeline; group is its phase. */

@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-23
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 17 | 17 | 0 |
-| Frontend — UI & Interactions | 56 | 56 | 0 |
+| Frontend — UI & Interactions | 57 | 57 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -37,7 +37,7 @@ Version 0.1.0 · Last updated 2026-12-23
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **180** | **179** | **1** |
+| **Total** | **181** | **180** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -186,6 +186,8 @@ Version 0.1.0 · Last updated 2026-12-23
   Files: `src/views/Inbox.tsx`, `src/views/Rooms.tsx` · Added 2026-11-16
 - **Wispr Flow notes per ID** (`live`, user) — Each ID has a 'Wispr notes' section for meetings and calls recorded with Wispr Flow: date, title, the shared-note link, the summary (headings and bullets kept) and the full transcript (folded, with a word count). Notes can be edited or removed; cards show how many there are with a link to the latest. The connector's save_designer takes a wisprNote (saved in full, not shortened), and find returns transcript word counts unless asked for full transcripts.
   Files: `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-13
+- **Wispr summary and transcript PDFs per ID** (`live`, user) — Attach PDFs of a Wispr summary or transcript to an ID from the table's Wispr PDF column, their card or their form (button or drag and drop). The PDF is kept as it is, with its first page as the thumbnail; tap to open it, ✕ to remove. They tick the Wispr summary / transcript checklist going by the file name (a name with neither word ticks both), and are included in backups. The connector's find lists their names, not their contents.
+  Files: `src/views/Designers.tsx`, `src/ui.tsx`, `src/pdf.ts`, `src/types.ts`, `src/views/Home.tsx`, `src/styles.css`, `server/lib/tools.mts` · Added 2026-12-23
 - **Worries per part of a room** (`live`, user) — Worries grouped by part of the room (Bed, Floor…), each with the answer and fixes, open/sorted status, optional linked idea and source link; part names suggested from common parts and the room's own.
   Files: `src/views/Rooms.tsx` · Added 2026-12-10
 
@@ -434,6 +436,7 @@ Version 0.1.0 · Last updated 2026-12-23
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-23 — IDs: attach PDFs of the Wispr summary and transcript from the table, card or form.
 - 2026-12-23 — IDs: a requirements checklist of nine things we need, ticked per ID, with a count on cards and in the table.
 - 2026-12-23 — 3D view: the Samsung 12/8 kg washer dryer (WD12BB944DGBSP) modelled from its photos at its real size, in the service yard's left corner; tap its door to open it.
 - 2026-12-23 — 3D view: the master bedroom's rough bed is now the Woosa adjustable king (no storage) with its curved headboard and quilted Mysa mattress.
