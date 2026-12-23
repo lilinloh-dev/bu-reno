@@ -441,6 +441,8 @@ function disposeTree(root: THREE.Object3D) {
   });
 }
 
+const hasDoors = (p: Piece) => p.parts.some((b) => b.door);
+
 type Ruler = { a: THREE.Vector3; b: THREE.Vector3 };
 const RULER = "#ffd23f", SNAPPED = "#ff5a1f";
 
@@ -503,12 +505,23 @@ function spreadUv(geo: THREE.BufferGeometry, b: Part, p: Piece) {
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (cx + pos.getX(i) * 1000) / p.w + 0.5, (cz + pos.getY(i) * 1000) / p.h);
 }
 
+/** Furniture doors by "piece key/door id": which are open, and how far each is turned right now (0–1). */
+type Doors = { open: Set<string>; at: Map<string, number> };
+/** Turns a door (a group standing on its hinge) to how far it's open. */
+const turnDoor = (g: THREE.Object3D, doors: Doors) => { g.rotation.y = -(((doors.at.get(g.userData.door) ?? 0) * g.userData.swing * Math.PI) / 180); };
+/** The door a part of the scene is on, if any. */
+function doorOf(o: THREE.Object3D | null): string | null {
+  for (; o; o = o.parent) if (o.userData.door) return o.userData.door;
+  return null;
+}
+
 /** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
-function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { labels: boolean; showLabels: boolean; selected: string | null }) {
+function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { labels: boolean; showLabels: boolean; selected: string | null; doors: Doors }) {
   for (const c of [...into.children]) { disposeTree(c); into.remove(c); }
   for (const p of pieces) {
     const g = new THREE.Group();
     g.userData.key = p.key;
+    const hung = new Map<string, THREE.Group>();
     for (const b of p.parts) {
       const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.85, metalness: b.metal ?? 0 });
       if (b.skin) {
@@ -520,13 +533,25 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
         // A lighter touch on finishes that glow by themselves (dark ones), which the orange would drown.
         mat.emissive.set("#ff8a3d"); mat.emissiveMap = null; mat.emissiveIntensity = b.glow ? 0.05 : 0.18;
       }
+      if (b.opacity) { mat.transparent = true; mat.opacity = b.opacity; mat.depthWrite = false; }
       const geo = partGeometry(b);
       if (b.skin === "brushed") spreadUv(geo, b, p);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set((b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000);
       if (b.tilt) mesh.rotation.x = -(b.tilt * Math.PI) / 180;
-      mesh.castShadow = mesh.receiveShadow = true;
-      g.add(mesh);
+      mesh.castShadow = !b.opacity;
+      mesh.receiveShadow = true;
+      if (!b.door) { g.add(mesh); continue; }
+      let door = hung.get(b.door.id);
+      if (!door) {
+        hung.set(b.door.id, (door = new THREE.Group()));
+        door.position.set(b.door.x / 1000, 0, b.door.y / 1000);
+        Object.assign(door.userData, { door: `${p.key}/${b.door.id}`, swing: b.door.swing });
+        turnDoor(door, opts.doors);
+        g.add(door);
+      }
+      mesh.position.sub(door.position);
+      door.add(mesh);
     }
     if (p.key === opts.selected) {
       const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(p.w / 1000 + 0.02, p.h / 1000 + 0.02, p.d / 1000 + 0.02)), new THREE.LineBasicMaterial({ color: "#ff8a3d" }));
@@ -587,6 +612,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const shown = useMemo(() => furniture.placed.filter((p) => flat || walk || p.room === focus), [furniture, flat, walk, focus]);
   const live = useRef({ arrange, measure, snap, shown, home, showFurniture });
   live.current = { arrange, measure, snap, shown, home, showFurniture };
+  const doors = useRef<Doors>({ open: new Set(), at: new Map() });
   const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; zoom: (k: number) => void } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -822,6 +848,45 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     window.addEventListener("pointerup", onMeasureUp);
     window.addEventListener("pointercancel", onMeasureUp);
 
+    // Doors: a tap or click (not a drag) on a furniture door opens or shuts it. Not while arranging or measuring.
+    const doorAt = (e: { clientX: number; clientY: number }) => {
+      if (live.current.arrange || live.current.measure || !live.current.showFurniture || !live.current.shown.some(hasDoors)) return null;
+      aim(e);
+      return doorOf(ray.intersectObject(room.scene, true).find((h) => (h.object as THREE.Mesh).isMesh && seen(h.object))?.object ?? null);
+    };
+    let press: { id: number; x: number; y: number } | null = null;
+    const onDoorDown = (e: PointerEvent) => {
+      // A second finger means pinching, not tapping.
+      press = !press && e.isPrimary && e.button === 0 && e.target === renderer.domElement ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+    };
+    const onDoorUp = (e: PointerEvent) => {
+      const from = press;
+      if (e.pointerId !== from?.id) return;
+      press = null;
+      const door = e.type === "pointerup" && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6 ? doorAt(e) : null;
+      if (!door) return;
+      const { open } = doors.current;
+      if (!open.delete(door)) open.add(door);
+    };
+    const onDoorMove = (e: PointerEvent) => {
+      // Moved: it's a drag, even if it comes back to where it started.
+      if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 6) press = null;
+      if (e.pointerType === "mouse" && !e.buttons) renderer.domElement.style.cursor = e.target === renderer.domElement && doorAt(e) ? "pointer" : "";
+    };
+    el.addEventListener("pointerdown", onDoorDown);
+    el.addEventListener("pointermove", onDoorMove);
+    window.addEventListener("pointerup", onDoorUp);
+    window.addEventListener("pointercancel", onDoorUp);
+    const swingDoors = (dt: number) => room.furniture.traverse((o) => {
+      const id = o.userData.door as string | undefined;
+      if (!id) return;
+      const { open, at } = doors.current, to = open.has(id) ? 1 : 0, now = at.get(id) ?? 0;
+      if (now === to) return;
+      const next = now + (to - now) * (1 - Math.exp(-6 * dt));
+      at.set(id, Math.abs(to - next) < 0.002 ? to : next);
+      turnDoor(o, doors.current);
+    });
+
     // Walking: drag to look around (the view follows your finger), pinch or scroll to zoom, keys to move.
     const zoom = (k: number) => {
       camera.fov = Math.max(WALK_FOV.in, Math.min(WALK_FOV.out, camera.fov * k));
@@ -892,6 +957,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       last = now;
       if (walk) walkOn(dt);
       else controls.update();
+      swingDoors(dt);
       // Doll's house: cut down the walls between the camera and the room, unless you're standing in it.
       const inRoom = room.isInside(camera.position);
       if (!room.flat) {
@@ -919,6 +985,10 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       window.removeEventListener("keydown", onKey);
       el.removeEventListener("pointerdown", onDown, true);
       el.removeEventListener("pointerdown", onLookDown);
+      el.removeEventListener("pointerdown", onDoorDown);
+      el.removeEventListener("pointermove", onDoorMove);
+      window.removeEventListener("pointerup", onDoorUp);
+      window.removeEventListener("pointercancel", onDoorUp);
       el.removeEventListener("wheel", onWalkWheel);
       window.removeEventListener("pointermove", onLookMove);
       window.removeEventListener("pointerup", onLookUp);
@@ -943,7 +1013,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   // The furniture, made again whenever it moves, changes or the selection does.
   useEffect(() => {
     const a = api.current;
-    if (a) addPieces(a.room.furniture, shown, a.room.P, { labels: !flat || walk, showLabels, selected });
+    if (a) addPieces(a.room.furniture, shown, a.room.P, { labels: !flat || walk, showLabels, selected, doors: doors.current });
   }, [shown, selected, showLabels, sceneId]);
 
   // The ruler's measurements, drawn again whenever one is added or taken away.
@@ -1068,7 +1138,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       )}
 
       <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.some(hasDoors) ? " · tap the fridge doors to open them" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}

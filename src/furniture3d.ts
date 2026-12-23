@@ -20,6 +20,10 @@ export type Part = {
   tilt?: number; rough?: number; metal?: number; skin?: Skin;
   /** How much of its own colour shows whatever the light (0–1), so dark finishes don't go flat black in the shade. */
   glow?: number;
+  /** See-through parts (glass shelves, clear drawers): 0–1. */
+  opacity?: number;
+  /** On a door: which one, the hinge it turns on (plan x, y like the part's) and how far it opens (degrees, clockwise from above). */
+  door?: { id: string; x: number; y: number; swing: number };
 };
 export type Piece = {
   key: string; room: string; label: string; w: number; d: number; h: number; parts: Part[];
