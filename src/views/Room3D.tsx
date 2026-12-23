@@ -7,6 +7,8 @@ import { m } from "../plan";
 import { FLAT, NOTES, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
 import { save, saveHome, useApp } from "../store";
 import { clampPlace, footprint, furnitureOf, gaps, type Dims, type Part, type Piece } from "../furniture3d";
+import { inside, leadsOut, roomAt, walkStep } from "../walk3d";
+import FloorPlan from "./FloorPlan";
 import type { Place3D, Product } from "../types";
 
 /**
@@ -14,26 +16,21 @@ import type { Place3D, Product } from "../types";
  * The scene is in metres: plan x → x, plan y → z, height → y. The walls are the flat's outline minus each
  * room's clear floor, cut into blocks on a grid of every measured line, with the doors and windows cut out.
  * In a room, the walls nearest the camera are cut down so you can see in (like a doll's house); standing at
- * eye level shows them all, with the ceiling. The whole flat has low or full-height walls.
+ * eye level shows them all, with the ceiling. The whole flat has low or full-height walls. Walking through
+ * is the whole flat at eye level: drag to look, keys or the on-screen stick to move (src/walk3d.ts).
  */
 
-type ViewName = "overview" | "top" | "eye";
+type ViewName = "overview" | "top" | "eye" | "walk";
 export const WHOLE_FLAT = "flat";
 
 const STUB = 120; // height of a cut-away wall, mm
 const LOW = 1200; // height of the walls in the whole flat's low-wall view, mm
 const MARGIN = 400; // how far past a room's edge its walls reach, mm (thicker than any wall)
+const EYE = 1.6; // eye level, m
+const WALK_START = "r_entrance"; // where a walk of the whole flat begins
 const WALL = "#f3f1ec", FRAME_WINDOW = "#4a4340", FRAME_DOOR = "#8a5a33", THRESHOLD = "#bdb5a9";
 const FONT = "system-ui, -apple-system, Segoe UI, sans-serif";
 
-function inside([x, y]: Pt, poly: Pt[]) {
-  let hit = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
-  }
-  return hit;
-}
 const within = (o: { x0: number; y0: number; x1: number; y1: number }, [x, y]: Pt) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1;
 
 function canvasTexture(wMm: number, hMm: number, draw: (g: CanvasRenderingContext2D, s: number) => void) {
@@ -210,8 +207,8 @@ function openingFrame(o: Opening, at: THREE.Vector3, mats: { window: THREE.Mater
 
 type WallGroup = { full: THREE.Group; stub: THREE.Group; tags: THREE.Group; mid: THREE.Vector3; out: THREE.Vector3 };
 
-function buildScene(focus: string, names: (id: string) => string) {
-  const flat = focus === WHOLE_FLAT;
+function buildScene(focus: string, names: (id: string) => string, walk = false) {
+  const flat = walk || focus === WHOLE_FLAT;
   const room = flat ? null : ROOMS3D[focus];
   const H = FLAT.height / 1000;
   const extent = flat ? FLAT.outer : room!.outline;
@@ -223,7 +220,7 @@ function buildScene(focus: string, names: (id: string) => string) {
   const size = Math.max(4.5, Math.max(maxX - minX, maxY - minY) / 1000);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#2a231d");
+  scene.background = new THREE.Color(walk ? "#cfe0ea" : "#2a231d");
   const labels = new THREE.Group(), furniture = new THREE.Group(), ceiling = new THREE.Group(), dims = new THREE.Group();
   // The ruler's measurements (drawn from React state) and the one being drawn now.
   const rulers = new THREE.Group(), rulerNow = new THREE.Group();
@@ -245,15 +242,15 @@ function buildScene(focus: string, names: (id: string) => string) {
     mesh.rotation.x = -Math.PI / 2;
     mesh.receiveShadow = true;
     scene.add(mesh);
-    if (flat) {
+    if (flat && !walk) {
       const s = roomSize(id), c = P((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2);
       const tag = label(`${names(id)} · ${m(s.w)} × ${m(s.d)}`, 0.24, true, true);
       tag.position.set(c.x, 1.45, c.z);
       labels.add(tag);
     }
   }
-  if (room) {
-    const ceil = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(room.outline)), new THREE.MeshStandardMaterial({ color: "#fbfaf7", emissive: "#e9e4da", emissiveIntensity: 0.55, side: THREE.DoubleSide }));
+  if (room || walk) {
+    const ceil = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(extent)), new THREE.MeshStandardMaterial({ color: "#fbfaf7", emissive: "#e9e4da", emissiveIntensity: 0.55, side: THREE.DoubleSide }));
     ceil.rotation.x = -Math.PI / 2;
     ceil.position.y = H;
     ceiling.add(ceil);
@@ -323,6 +320,11 @@ function buildScene(focus: string, names: (id: string) => string) {
     const g = groups[k], at = P(...c);
     // In the whole flat, frames sit outside the wall groups so they stay when the walls are low (clipped instead).
     (flat ? scene : g.full).add(openingFrame(o, at, frameMats));
+    if (walk && o.kind === "door" && leadsOut(o)) {
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry((o.x1 - o.x0) / 1000, o.top / 1000, 0.05), frameMats.door);
+      leaf.position.set(at.x, o.top / 2000, at.z);
+      scene.add(leaf);
+    }
     if (o.bottom === 0) {
       const sill = new THREE.Mesh(new THREE.BoxGeometry((o.x1 - o.x0) / 1000, 0.004, (o.y1 - o.y0) / 1000), new THREE.MeshStandardMaterial({ color: THRESHOLD, roughness: 0.8 }));
       sill.position.set(at.x, 0.002, at.z);
@@ -347,7 +349,7 @@ function buildScene(focus: string, names: (id: string) => string) {
     const c = P((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
     mesh.position.set(c.x, (z0 + z1) / 2, c.z);
     parent.add(mesh);
-    if (!b.quiet && !flat) {
+    if (!b.quiet && (!flat || walk)) {
       const s = label(`${b.approx ? "≈ " : ""}${b.label}`, 0.12);
       s.position.set(c.x, z1 + 0.35, c.z);
       labels.add(s);
@@ -378,19 +380,19 @@ function buildScene(focus: string, names: (id: string) => string) {
   }
 
   const eyeAt = room?.eye ?? { x: (minX + maxX) / 2, y: (minY + maxY) / 2, look: 0 };
-  const eye = P(eyeAt.x, eyeAt.y).setY(1.6);
+  const eye = P(eyeAt.x, eyeAt.y).setY(EYE);
   const look = (eyeAt.look * Math.PI) / 180;
   const eyeDir = new THREE.Vector3(Math.sin(look), 0, -Math.cos(look));
   const isInside = (v: THREE.Vector3) => !flat && inside([(v.x + cx) * 1000, (v.z + cz) * 1000], poly) && v.y < H;
   /** Whole flat: low walls (cut at LOW, frames clipped to match) or full height. */
   const setLow = (low: boolean) => {
-    if (!flat) return;
+    if (!flat || walk) return;
     groups[0].full.visible = !low;
     groups[0].stub.visible = low;
     for (const mat of Object.values(frameMats)) { mat.clippingPlanes = low ? [lowPlane] : []; mat.needsUpdate = true; }
   };
   const toPlan = (v: THREE.Vector3): Pt => [(v.x + cx) * 1000, (v.z + cz) * 1000];
-  return { scene, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, P, toPlan };
+  return { scene, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
 }
 
 function disposeTree(root: THREE.Object3D) {
@@ -488,6 +490,13 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const [focus, setFocus] = useState(ROOMS3D[roomId] ? roomId : WHOLE_FLAT);
   const flat = focus === WHOLE_FLAT;
   const [view, setView] = useState<ViewName>("overview");
+  const viewNow = flat && view === "eye" ? "overview" : view;
+  /** Walking through the flat: its own scene (every room, with ceilings), the room you're in, and the stick. */
+  const walk = view === "walk";
+  const sceneId = walk ? "walk" : focus;
+  const [here, setHere] = useState(WALK_START);
+  const stick = useRef({ x: 0, y: 0 });
+  const you = useRef<SVGGElement>(null);
   const [low, setLow] = useState(() => localStorage.getItem("reno.3dWalls") !== "full");
   const [showFurniture, setShowFurniture] = useState(() => localStorage.getItem("reno.3dFurniture") !== "off");
   const [showLabels, setShowLabels] = useState(() => localStorage.getItem("reno.3dLabels") !== "off");
@@ -504,19 +513,18 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const [measure, setMeasure] = useState(false);
   const [rulers, setRulers] = useState<Ruler[]>([]);
   const [pending, setPending] = useState(false);
-  const shown = useMemo(() => furniture.placed.filter((p) => flat || p.room === focus), [furniture, flat, focus]);
-  const live = useRef({ arrange, measure, shown, home });
-  live.current = { arrange, measure, shown, home };
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean } | null>(null);
+  const shown = useMemo(() => furniture.placed.filter((p) => flat || walk || p.room === focus), [furniture, flat, walk, focus]);
+  const live = useRef({ arrange, measure, shown, home, showFurniture });
+  live.current = { arrange, measure, shown, home, showFurniture };
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  const viewNow = flat && view === "eye" ? "overview" : view;
 
   useEffect(() => { localStorage.setItem("reno.3dFurniture", showFurniture ? "on" : "off"); if (api.current) api.current.room.furniture.visible = showFurniture; }, [showFurniture]);
   useEffect(() => { localStorage.setItem("reno.3dLabels", showLabels ? "on" : "off"); if (api.current) api.current.room.labels.visible = showLabels; }, [showLabels]);
   useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); setMeasure(false); } else setSelected(null); }, [arrange]);
   useEffect(() => { if (measure) { setArrange(false); setShowInfo(true); } else api.current?.cancelRuler(); }, [measure]);
-  useEffect(() => { setSelected(null); setArrange((a) => a && !flat); setRulers([]); setPending(false); }, [focus]);
+  useEffect(() => { setSelected(null); setArrange((a) => a && !flat && !walk); setRulers([]); setPending(false); }, [sceneId]);
   useEffect(() => { localStorage.setItem("reno.3dWalls", low ? "low" : "full"); api.current?.room.setLow(low); }, [low]);
   useEffect(() => { api.current?.setView(viewNow); }, [viewNow]);
 
@@ -537,7 +545,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     el.appendChild(renderer.domElement);
     renderer.domElement.className = "room3d-canvas";
 
-    const room = buildScene(focus, names);
+    const room = buildScene(focus, names, walk);
     setOpenings(room.roomOpenings);
     room.furniture.visible = showFurniture;
     room.labels.visible = showLabels;
@@ -547,7 +555,41 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
 
+    // Walking: where you stand (plan mm) and look (radians; yaw 0 = up the plan, clockwise), and the keys held down.
+    const me = { x: 0, y: 0, yaw: 0, pitch: 0 }, held = new Set<string>();
+    let inRoomId = "";
+    const enter = (id: string) => { if (id !== inRoomId) setHere((inRoomId = id)); };
+    const goTo = (id: string) => {
+      const { eye } = ROOMS3D[id];
+      Object.assign(me, { x: eye.x, y: eye.y, yaw: (eye.look * Math.PI) / 180, pitch: 0 });
+      enter(id);
+    };
+    const walkOn = (dt: number) => {
+      const on = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0);
+      me.yaw += (on("ArrowRight") - on("ArrowLeft")) * 1.8 * dt;
+      let ahead = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown") - stick.current.y;
+      let side = on("KeyD") - on("KeyA") + stick.current.x;
+      const push = Math.hypot(ahead, side);
+      if (push > 1) { ahead /= push; side /= push; }
+      if (push) {
+        const step = (on("ShiftLeft", "ShiftRight") ? 3 : 1.5) * 1000 * dt, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
+        const to = walkStep([me.x, me.y], (ahead * sin + side * cos) * step, (side * sin - ahead * cos) * step, live.current.showFurniture ? live.current.shown : []);
+        [me.x, me.y] = to;
+        const id = roomAt(to);
+        if (id) enter(id);
+      }
+      camera.position.copy(room.P(me.x, me.y)).setY(EYE);
+      camera.rotation.set(me.pitch, -me.yaw, 0, "YXZ");
+      you.current?.setAttribute("transform", `translate(${me.x} ${me.y}) rotate(${(me.yaw * 180) / Math.PI})`);
+    };
+
     const setView = (v: ViewName) => {
+      controls.enabled = v !== "walk";
+      if (v === "walk") {
+        camera.fov = 70;
+        camera.updateProjectionMatrix();
+        return;
+      }
       // Step back on tall, narrow screens so the whole room fits.
       const fit = Math.max(1, 1.05 / camera.aspect);
       controls.enableZoom = controls.enablePan = v !== "eye";
@@ -572,7 +614,8 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       camera.updateProjectionMatrix();
       controls.update();
     };
-    api.current = { setView, room, cancelRuler: () => false };
+    api.current = { setView, room, cancelRuler: () => false, goTo };
+    if (walk) goTo(flat ? WALK_START : focus);
 
     // Arrange: press on a piece to pick it, drag to slide it across the floor (kept inside its room).
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -696,6 +739,36 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     window.addEventListener("pointerup", onMeasureUp);
     window.addEventListener("pointercancel", onMeasureUp);
 
+    // Walking: drag to look around (the view follows your finger), keys to move.
+    let look: { id: number; x: number; y: number } | null = null;
+    const onLookDown = (e: PointerEvent) => {
+      if (!walk || look || e.target !== renderer.domElement) return;
+      look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const onLookMove = (e: PointerEvent) => {
+      if (!look || e.pointerId !== look.id) return;
+      const k = (camera.fov * Math.PI) / 180 / el.clientHeight;
+      me.yaw -= (e.clientX - look.x) * k;
+      me.pitch = Math.max(-1.4, Math.min(1.4, me.pitch + (e.clientY - look.y) * k));
+      look.x = e.clientX; look.y = e.clientY;
+    };
+    const onLookUp = (e: PointerEvent) => { if (e.pointerId === look?.id) look = null; };
+    const onWalkKey = (e: KeyboardEvent) => {
+      if (!walk || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("input, select, textarea")) return;
+      if (!/^(Key[WASD]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) return;
+      if (e.code.startsWith("Arrow")) e.preventDefault();
+      held.add(e.code);
+    };
+    const onWalkKeyUp = (e: KeyboardEvent) => held.delete(e.code);
+    const letGo = () => held.clear();
+    el.addEventListener("pointerdown", onLookDown);
+    window.addEventListener("pointermove", onLookMove);
+    window.addEventListener("pointerup", onLookUp);
+    window.addEventListener("pointercancel", onLookUp);
+    window.addEventListener("keydown", onWalkKey);
+    window.addEventListener("keyup", onWalkKeyUp);
+    window.addEventListener("blur", letGo);
+
     const resize = () => {
       const w = el.clientWidth, h = el.clientHeight;
       renderer.setSize(w, h);
@@ -706,10 +779,13 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     setView(viewNow);
     window.addEventListener("resize", resize);
 
-    let frame = 0;
+    let frame = 0, last = performance.now();
     const tick = () => {
       frame = requestAnimationFrame(tick);
-      controls.update();
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (walk) walkOn(dt);
+      else controls.update();
       // Doll's house: cut down the walls between the camera and the room, unless you're standing in it.
       const inRoom = room.isInside(camera.position);
       if (!room.flat) {
@@ -718,7 +794,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
           w.full.visible = w.tags.visible = !cut; w.stub.visible = cut;
         }
       }
-      room.ceiling.visible = inRoom;
+      room.ceiling.visible = inRoom || walk;
       room.dims.visible = !inRoom && room.labels.visible;
       renderer.render(room.scene, camera);
     };
@@ -736,6 +812,13 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", onKey);
       el.removeEventListener("pointerdown", onDown, true);
+      el.removeEventListener("pointerdown", onLookDown);
+      window.removeEventListener("pointermove", onLookMove);
+      window.removeEventListener("pointerup", onLookUp);
+      window.removeEventListener("pointercancel", onLookUp);
+      window.removeEventListener("keydown", onWalkKey);
+      window.removeEventListener("keyup", onWalkKeyUp);
+      window.removeEventListener("blur", letGo);
       el.removeEventListener("pointerdown", onMeasureDown);
       el.removeEventListener("pointermove", onMeasureMove);
       el.removeEventListener("pointerleave", onMeasureLeave);
@@ -748,13 +831,13 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       renderer.domElement.remove();
       api.current = null;
     };
-  }, [focus]);
+  }, [sceneId]);
 
   // The furniture, made again whenever it moves, changes or the selection does.
   useEffect(() => {
     const a = api.current;
-    if (a) addPieces(a.room.furniture, shown, a.room.P, { labels: !flat, showLabels, selected });
-  }, [shown, selected, showLabels, focus]);
+    if (a) addPieces(a.room.furniture, shown, a.room.P, { labels: !flat || walk, showLabels, selected });
+  }, [shown, selected, showLabels, sceneId]);
 
   // The ruler's measurements, drawn again whenever one is added or taken away.
   useEffect(() => {
@@ -762,7 +845,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     if (!a) return;
     clearGroup(a.room.rulers);
     for (const r of rulers) drawRuler(a.room.rulers, r.a, r.b);
-  }, [rulers, focus]);
+  }, [rulers, sceneId]);
 
   /** Saves where a piece stands (both of you see it); `null` puts a model piece back where it started. */
   function setPlace(key: string, at: Place3D | null) {
@@ -788,28 +871,43 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     save("products", { ...p, dims });
   }
 
-  const size = flat ? null : roomSize(focus);
+  /** Changes the view; a walk that began in a room ends in the one you walked to. */
+  function pickView(v: ViewName) {
+    if (walk && v !== "walk" && !flat) setFocus(here);
+    setView(v);
+  }
+  function pickRoom(id: string) {
+    if (!walk) return setFocus(id);
+    if (id !== WHOLE_FLAT) return api.current?.goTo(id);
+    setFocus(id);
+    setView("overview");
+  }
+
+  const at = walk ? here : focus;
+  const size = at === WHOLE_FLAT ? null : roomSize(at);
   const room = flat ? null : ROOMS3D[focus];
   const hasFurniture = shown.length > 0 || !flat;
   const sel = shown.find((p) => p.key === selected) ?? null;
   const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
   const ids = Object.keys(ROOMS3D);
-  const title = flat ? "Whole flat" : names(focus);
+  const title = at === WHOLE_FLAT ? "Whole flat" : names(at);
   return (
-    <div className={`tour room3d${measure ? " measuring" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
+    <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
       <div ref={host} className="room3d-host" />
       <header className="tour-bar">
-        <select value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Room">
+        {/* Lets go of the picker once used, so the arrow keys walk instead of changing room. */}
+        <select value={at} onChange={(e) => { pickRoom(e.target.value); e.target.blur(); }} aria-label="Room">
           <option value={WHOLE_FLAT}>Whole flat</option>
           {ids.map((id) => <option key={id} value={id}>{names(id)}</option>)}
         </select>
         {size && <span className="tour-size">{m(size.w)} × {m(size.d)} m clear · {m(FLAT.height)} m high</span>}
         <div className="seg" role="group" aria-label="View">
-          <button className={viewNow === "overview" ? "on" : ""} onClick={() => setView("overview")}>3D</button>
-          <button className={viewNow === "top" ? "on" : ""} onClick={() => setView("top")}>From above</button>
-          {!flat && <button className={viewNow === "eye" ? "on" : ""} onClick={() => setView("eye")}>Stand in it</button>}
+          <button className={viewNow === "overview" ? "on" : ""} onClick={() => pickView("overview")}>3D</button>
+          <button className={viewNow === "top" ? "on" : ""} onClick={() => pickView("top")}>From above</button>
+          {!flat && <button className={viewNow === "eye" ? "on" : ""} onClick={() => pickView("eye")}>Stand in it</button>}
+          <button className={walk ? "on" : ""} onClick={() => pickView("walk")}>Walk through</button>
         </div>
-        {flat && (
+        {flat && !walk && (
           <div className="seg" role="group" aria-label="Walls">
             <button className={low ? "on" : ""} onClick={() => setLow(true)}>Low walls</button>
             <button className={!low ? "on" : ""} onClick={() => setLow(false)}>Full walls</button>
@@ -817,7 +915,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
         )}
         <span className="grow" />
         <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => setMeasure(!measure)} aria-pressed={measure}>📏 Measure</button>
-        {!flat && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => setArrange(!arrange)} aria-pressed={arrange}>✋ Arrange</button>}
+        {!flat && !walk && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => setArrange(!arrange)} aria-pressed={arrange}>✋ Arrange</button>}
         {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
         <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
         <button className={`tour-plan-btn${showInfo ? " on" : ""}`} onClick={() => setShowInfo(!showInfo)} aria-pressed={showInfo}>ⓘ</button>
@@ -827,7 +925,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       {showInfo && (
         <aside className="tour-plan room3d-info" aria-label="About this model">
           <div className="tour-plan-head">
-            <b>{measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
+            <b>{measure ? "Measure" : arrange ? "Arrange furniture" : walk ? "You are here" : flat ? "Rooms" : "How this is built"}</b>
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
@@ -840,6 +938,13 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
               onRemove={(p) => p.product ? setPlace(p.key, null) : place(p, { hidden: true })}
               onPutHere={putHere} onDims={setDims}
             />
+          ) : walk ? (
+            <>
+              <FloorPlan selected={here} onPick={(id) => ROOMS3D[id] && pickRoom(id)} overall={false}>
+                <g ref={you} className="plan-you"><path d="M0 -480 L320 380 L0 200 L-320 380 Z" /></g>
+              </FloorPlan>
+              <p className="tour-plan-note">Tap a room to jump there.</p>
+            </>
           ) : <>
           {size && <p className="tour-plan-size">{size.w.toLocaleString()} × {size.d.toLocaleString()} mm clear <span>(about {size.area} m²)</span></p>}
           <ul>
@@ -856,10 +961,31 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       )}
 
       <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "Drag to look around · W A S D, arrow keys or the stick to walk · Shift to go faster") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>
+      {walk && !error && <Stick to={stick.current} />}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
+    </div>
+  );
+}
+
+/** An on-screen joystick: writes how far it's pushed (-1..1 each way, y down) into `to`. */
+function Stick({ to }: { to: { x: number; y: number } }) {
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const push = (x: number, y: number) => { Object.assign(to, { x, y }); setKnob({ x, y }); };
+  useEffect(() => () => { Object.assign(to, { x: 0, y: 0 }); }, [to]);
+  const aim = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * 2 - 1, y = ((e.clientY - r.top) / r.height) * 2 - 1, far = Math.max(1, Math.hypot(x, y));
+    push(x / far, y / far);
+  };
+  return (
+    <div className="walk-stick" aria-hidden="true"
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); aim(e); }}
+      onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) aim(e); }}
+      onPointerUp={() => push(0, 0)} onPointerCancel={() => push(0, 0)}>
+      <span style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-21
+Version 0.1.0 · Last updated 2026-12-23
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -42,8 +42,8 @@ Version 0.1.0 · Last updated 2026-12-21
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes.
   Files: `src/views/Tour.tsx`, `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
-- **3D view of the flat** (`live`, user) — Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, rough furniture from a room's ideas. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size (sofas are modelled as sofas: base, seat and back cushions per seat, bolster arms on wood side frames or padded arms on legs, coloured from the item's colour and specs; other items are boxes), read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you. 📏 Measure: tap one end then the other (on a wall, the floor or furniture) to see the distance, with how much is across and how much up; Shift keeps it straight, and measurements last until you change room or close the view.
-  Files: `src/views/Room3D.tsx`, `src/model3d.ts`, `src/furniture3d.ts`, `src/views/Rooms.tsx` · Added 2026-12-15
+- **3D view of the flat** (`live`, user) — Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, rough furniture from a room's ideas. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size (sofas are modelled as sofas: base, seat and back cushions per seat, bolster arms on wood side frames or padded arms on legs, coloured from the item's colour and specs; other items are boxes), read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you. 📏 Measure: tap one end then the other (on a wall, the floor or furniture) to see the distance, with how much is across and how much up; Shift keeps it straight, and measurements last until you change room or close the view. Walk through: walk around the whole flat at eye level from the room you were in (or the entrance), through the doors, stopped by walls and furniture; drag to look, W A S D / arrow keys / on-screen stick to move, with a plan showing where you are and which way you face (tap a room to jump there).
+  Files: `src/views/Room3D.tsx`, `src/model3d.ts`, `src/walk3d.ts`, `src/furniture3d.ts`, `src/views/Rooms.tsx` · Added 2026-12-15
 - **App shell with tab navigation** (`live`, user) — Six tabs (Home, Rooms, To-do, IDs, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px. Furniture & appliances live in the Rooms tab.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
 - **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #todos…) via history.replaceState, so reloads and bookmarks land on the same tab. #buy (the old Buy list tab) opens Rooms → Furniture.
@@ -430,6 +430,7 @@ Version 0.1.0 · Last updated 2026-12-21
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-23 — 3D view: Walk through, to walk around the flat at eye level from room to room.
 - 2026-12-21 — Claude connector: update_home can set where north is on the floor plan.
 - 2026-12-21 — Floor plan: tap any feng shui, sun or wind icon (or legend chip) to see what it means.
 - 2026-12-21 — Floor plan: ☯ feng shui bagua and ☀️ sun & wind overlays with an adjustable north arrow.

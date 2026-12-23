@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { m, PLAN_IMAGE, PLAN_OTHER, PLAN_ROOMS, PLAN_SIZE } from "../plan";
 import { BaguaLayer, ClimateLayer, NorthArrow, type PlanOverlay } from "./PlanOverlays";
 
@@ -18,11 +19,12 @@ const badgeAt = (id: string, poly: Pt[]) => (id === "r_living_dining"
  * `name` overrides a room's label, `badge` puts a count in its top-right corner, `tip` is its hover text.
  * `photo` draws HDB's own plan drawing underneath, with the rooms as see-through boxes on top and no labels of ours.
  * `overlay` lays feng shui and/or sun & wind over the plan, with a north arrow (see usePlanOverlay).
+ * `children` are drawn on top, in the plan's units (mm).
  */
-export default function FloorPlan({ selected, onPick, name, badge, tip, sizes = true, overall = true, photo = false, overlay }: {
+export default function FloorPlan({ selected, onPick, name, badge, tip, sizes = true, overall = true, photo = false, overlay, children }: {
   selected?: string; onPick: (id: string) => void;
   name?: (id: string) => string | undefined; badge?: (id: string) => number; tip?: (id: string) => string | undefined;
-  sizes?: boolean; overall?: boolean; photo?: boolean; overlay?: PlanOverlay;
+  sizes?: boolean; overall?: boolean; photo?: boolean; overlay?: PlanOverlay; children?: ReactNode;
 }) {
   const I = PLAN_IMAGE;
   const fs = !!overlay?.fengShui, clim = !!overlay?.climate, extra = fs || clim;
@@ -75,6 +77,7 @@ export default function FloorPlan({ selected, onPick, name, badge, tip, sizes = 
           <text x={PLAN_SIZE.w + 330} y={PLAN_SIZE.h / 2} transform={`rotate(90 ${PLAN_SIZE.w + 330} ${PLAN_SIZE.h / 2})`}>9.60 m</text>
         </g>
       )}
+      {children}
     </svg>
   );
 }
