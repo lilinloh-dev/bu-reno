@@ -359,7 +359,7 @@ function Credentials({ d }: { d: Designer }) {
 const isDue = (d: Designer, t: string) => !!d.followUp && !["engaged", "dropped"].includes(d.status) && d.followUp <= t;
 const lastLog = (d: Designer) => [...(d.log || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
 
-/** Their layout, beside their name: tap to see it full-size, or attach or paste pictures (or PDFs) here. Removing is in the form. */
+/** Their layout, beside their name: tap to see it full-size, or attach or paste pictures (or PDFs) here. ✕ removes the one shown. */
 function Layout({ d, small }: { d: Designer; small?: boolean }) {
   const ids = d.floorPlan || [];
   const [open, setOpen] = useState(false);
@@ -381,6 +381,9 @@ function Layout({ d, small }: { d: Designer; small?: boolean }) {
       setBusy(false);
     }
   };
+  const removeShown = () => {
+    if (confirmDelete(ids.length > 1 ? `the layout shown (1 of ${ids.length}) for ${d.firm}` : `${d.firm}'s layout`)) save("designers", { id: d.id, floorPlan: ids.slice(1) } as Designer);
+  };
   const { box, touch, pasteButton, canPasteButton } = usePastePictures(add);
   return (
     <div ref={box} onPointerEnter={touch} onPointerDown={touch} className={`id-layout${small ? " small" : ""}${over ? " drop" : ""}`} onClick={(e) => e.stopPropagation()}
@@ -393,6 +396,7 @@ function Layout({ d, small }: { d: Designer; small?: boolean }) {
           {ids.length > 1 && <span>1 / {ids.length}</span>}
         </button>
       )}
+      {ids.length > 0 && <button type="button" className="thumb-x" disabled={busy} onClick={removeShown} title="Remove this layout" aria-label={`Remove ${d.firm}'s layout`}>✕</button>}
       <div className={ids.length ? "id-layout-more" : "id-layout-add"}>
         <button type="button" disabled={busy} onClick={() => input.current?.click()} aria-label={`Attach a layout for ${d.firm}`}>
           {busy ? "Uploading…" : ids.length ? "+ Add" : small ? "+ Layout" : "+ Attach layout"}

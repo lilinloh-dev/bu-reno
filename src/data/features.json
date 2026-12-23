@@ -710,7 +710,7 @@
       "id": "ids-layout",
       "name": "Layout beside each ID",
       "category": "Frontend — UI & Interactions",
-      "description": "Each ID's layout shows on its card, in the table and in Compare quotes: tap to open it full-size, or attach pictures or PDFs right there (button, Paste or Ctrl+V / ⌘V while pointing at it, or drag and drop). Removing one is in the ID's form.",
+      "description": "Each ID's layout shows on its card, in the table and in Compare quotes: tap to open it full-size, or attach pictures or PDFs right there (button, Paste or Ctrl+V / ⌘V while pointing at it, or drag and drop). ✕ on the picture removes the one shown (asks first).",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2649,6 +2649,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-23",
+      "summary": "IDs: remove a layout straight from the card or table."
+    },
     {
       "date": "2026-12-23",
       "summary": "IDs: each ID's layout beside its name, with attach and paste on the card and in the tables; photo pickers take PDFs."

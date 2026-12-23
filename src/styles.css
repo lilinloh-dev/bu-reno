@@ -337,7 +337,9 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .id-layout.small { width: 96px; }
 .id-layout.small .id-layout-add, .id-layout.small .id-layout-more { position: static; flex-direction: column; height: auto; min-height: 0; gap: .25rem; }
 .id-layout.small .id-layout-more { margin-top: .25rem; }
-.id-layout.small button:not(.id-layout-pic) { min-height: 32px; padding: .2rem .4rem; font-size: .78rem; }
+.id-layout > .thumb-x { top: .4rem; right: .4rem; width: 28px; height: 28px; }
+.id-layout.small > .thumb-x { top: 3px; right: 3px; width: 22px; height: 22px; }
+.id-layout.small button:not(.id-layout-pic, .thumb-x) { min-height: 32px; padding: .2rem .4rem; font-size: .78rem; }
 .id-badges { display: inline-flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
 .id-last { font-size: .84rem; margin: 0; color: var(--ink); }
 .id-last b { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: .1rem; }

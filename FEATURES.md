@@ -136,7 +136,7 @@ Version 0.1.0 · Last updated 2026-12-23
   Files: `src/views/Inbox.tsx` · Added 2026-11-16
 - **Interior designer records** (`live`, user) — Firm, designer, contacts, source, channel, status, meeting, site visit, quote with quotation photos, scope, timeline, payment terms, warranty, CaseTrust / HDB licence, experience, rating, pros/cons, next step and follow-up date.
   Files: `src/views/Designers.tsx`, `src/types.ts` · Added 2026-12-04
-- **Layout beside each ID** (`live`, user) — Each ID's layout shows on its card, in the table and in Compare quotes: tap to open it full-size, or attach pictures or PDFs right there (button, Paste or Ctrl+V / ⌘V while pointing at it, or drag and drop). Removing one is in the ID's form.
+- **Layout beside each ID** (`live`, user) — Each ID's layout shows on its card, in the table and in Compare quotes: tap to open it full-size, or attach pictures or PDFs right there (button, Paste or Ctrl+V / ⌘V while pointing at it, or drag and drop). ✕ on the picture removes the one shown (asks first).
   Files: `src/views/Designers.tsx`, `src/ui.tsx`, `src/pdf.ts`, `src/styles.css` · Added 2026-12-23
 - **Live demo (guided tour)** (`live`, user) — Settings → Live demo plays a 25-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.
   Files: `src/views/LiveDemo.tsx`, `src/views/Home.tsx`, `src/App.tsx`, `src/styles.css` · Added 2026-12-12
@@ -432,6 +432,7 @@ Version 0.1.0 · Last updated 2026-12-23
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-23 — IDs: remove a layout straight from the card or table.
 - 2026-12-23 — IDs: each ID's layout beside its name, with attach and paste on the card and in the tables; photo pickers take PDFs.
 - 2026-12-23 — 3D view: Walk through, to walk around the flat at eye level from room to room.
 - 2026-12-21 — Claude connector: update_home can set where north is on the floor plan.
