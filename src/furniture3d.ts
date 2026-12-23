@@ -1,6 +1,7 @@
 import { ROOMS3D, roomSize } from "./model3d";
 import { woosaBedParts } from "./bed3d";
 import { RS90F, rs90fParts } from "./fridge3d";
+import { WD12BB, wd12bbParts } from "./washer3d";
 import type { Home, Place3D, Product } from "./types";
 
 /**
@@ -11,14 +12,19 @@ import type { Home, Place3D, Product } from "./types";
 export type Dims = { w: number; d: number; h: number };
 /** A picture drawn onto a part (src/skins3d.ts). "brushed" runs on across all the piece's parts that have it;
  *  "weave" and "quilt" are cloth, repeated at their real size and tinted with the part's colour. */
-export type Skin = "brushed" | "screen" | "controls" | "samsung" | "weave" | "quilt" | "mysa";
+export type Skin = "brushed" | "screen" | "controls" | "samsung" | "weave" | "quilt" | "mysa" | "washer" | "gloss" | "knob" | "drum";
 /** One box of a piece, relative to the piece's centre (mm), unturned. */
 export type Part = {
   x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; color: string;
   /** box (default); round = a box with soft edges of radius r; cylX / cylY = a cylinder lying along plan x / y;
    *  panel = a flat sheet at y0, facing +y; panelX = one at x0, facing -x; headboard = an upright slab across plan y
    *  with rounded top corners and a dip in the middle, edges softened by r; piping = the cord round that slab's edges. */
-  shape?: "box" | "round" | "cylX" | "cylY" | "panel" | "panelX" | "headboard" | "piping"; r?: number;
+  shape?: "box" | "round" | "cylX" | "cylY" | "panel" | "panelX" | "headboard" | "piping" | "prismX" | "prismY" | "lathe" | "tube"; r?: number;
+  /** prismY = a flat shape of [x, z] points from y0 to y1 (prismX: [y, z], from x0 to x1), less its `hole`;
+   *  lathe = [radius, y] points turned round the part's middle along plan y. All in the piece's own mm. */
+  outline?: [number, number][]; hole?: [number, number][];
+  /** tube = a pipe of radius r through these [x, y, z] points. */
+  path?: [number, number, number][];
   /** Leans the part back by this many degrees (about plan x, top towards -y). */
   tilt?: number; rough?: number; metal?: number; skin?: Skin;
   /** How much of its own colour shows whatever the light (0–1), so dark finishes don't go flat black in the shade. */
@@ -72,6 +78,9 @@ const MODELLED: { match: RegExp; dims: Dims; parts: (dims: Dims) => Part[]; star
   // Against the kitchen's left wall by the dining opening, where the tour photos show a power point: 5 cm behind
   // it, and 10 cm to the end wall for the right-hand door's hinge.
   { match: /RS90F65D3F/i, dims: RS90F, parts: rs90fParts, start: { room: "r_kitchen", x: 5060, y: 7650, rot: 270 } },
+  // The service yard's far left corner as you walk in, facing the door: under the window with 5 cm behind it
+  // for the hoses, and 2 cm to the end wall.
+  { match: /WD12BB944/i, dims: WD12BB, parts: wd12bbParts, start: { room: "r_service_yard", x: 9675, y: 7667, rot: 90 } },
 ];
 const modelled = (p: Product) => MODELLED.find((k) => k.match.test(`${p.name} ${p.model ?? ""}`));
 

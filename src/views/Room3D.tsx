@@ -525,6 +525,23 @@ function partGeometry(b: Part): THREE.BufferGeometry {
     const g = new THREE.CylinderGeometry(r, r, along, 32);
     return b.shape === "cylY" ? g.rotateX(Math.PI / 2) : g.rotateZ(Math.PI / 2);
   }
+  if (b.shape === "prismX" || b.shape === "prismY") {
+    // prismX is drawn with y running backwards, then turned, so its thickness runs along x.
+    const X = b.shape === "prismX", mid = X ? (b.y0 + b.y1) / 2 : (b.x0 + b.x1) / 2, midZ = (b.z0 + b.z1) / 2;
+    const pts = (o: [number, number][]) => o.map(([a, z]) => new THREE.Vector2(((X ? -1 : 1) * (a - mid)) / 1000, (z - midZ) / 1000));
+    const shape = new THREE.Shape(pts(b.outline!)), depth = X ? w : d;
+    if (b.hole) shape.holes.push(new THREE.Path(pts(b.hole)));
+    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
+    return X ? g.rotateY(Math.PI / 2) : g;
+  }
+  if (b.shape === "lathe") {
+    const mid = (b.y0 + b.y1) / 2;
+    return new THREE.LatheGeometry(b.outline!.map(([r, y]) => new THREE.Vector2(r / 1000, (y - mid) / 1000)), 72).rotateX(Math.PI / 2);
+  }
+  if (b.shape === "tube") {
+    const c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2];
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(b.path!.map(([x, y, z]) => new THREE.Vector3((x - c[0]) / 1000, (z - c[2]) / 1000, (y - c[1]) / 1000))), 120, (b.r ?? 10) / 1000, 12);
+  }
   if (b.shape === "panel") return new THREE.PlaneGeometry(w, h);
   if (b.shape === "panelX") return new THREE.PlaneGeometry(d, h).rotateY(-Math.PI / 2);
   if (b.shape === "headboard" || b.shape === "piping") {
@@ -545,7 +562,7 @@ function partGeometry(b: Part): THREE.BufferGeometry {
 }
 
 /** Spreads a skin over a whole piece's front: each corner's place in the picture is its place on the piece. */
-function spreadUv(geo: THREE.BufferGeometry, b: Part, p: Piece) {
+function spreadUv(geo: THREE.BufferGeometry, b: Part, p: Pick<Piece, "w" | "h">) {
   const pos = geo.attributes.position, uv = geo.attributes.uv;
   const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (cx + pos.getX(i) * 1000) / p.w + 0.5, (cz + pos.getY(i) * 1000) / p.h);
@@ -570,9 +587,10 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
     const hung = new Map<string, THREE.Group>();
     for (const b of p.parts) {
       const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.85, metalness: b.metal ?? 0 });
+      if (b.shape === "lathe") mat.side = THREE.DoubleSide;
       if (b.skin) {
         mat.map = skinTexture(b.skin);
-        if (b.skin === "samsung") mat.transparent = true;
+        if (b.skin === "samsung" || b.skin === "knob" || b.skin === "drum") mat.transparent = true;
         if (CLOTH[b.skin]) { mat.bumpMap = mat.map; mat.bumpScale = b.skin === "quilt" ? 3 : 0.4; }
       }
       if (b.glow) { mat.emissive.copy(mat.color); mat.emissiveMap = mat.map; mat.emissiveIntensity = b.glow; }
@@ -583,6 +601,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       if (b.opacity) { mat.transparent = true; mat.opacity = b.opacity; mat.depthWrite = false; }
       const cloth = b.skin && CLOTH[b.skin], geo = cloth ? clothUv(partGeometry(b), cloth) : partGeometry(b);
       if (b.skin === "brushed") spreadUv(geo, b, p);
+      if (b.skin === "gloss") spreadUv(geo, { ...b, x0: 0, x1: 0, z0: 0, z1: b.z1 - b.z0 }, { w: b.x1 - b.x0, h: b.z1 - b.z0 });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set((b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000);
       if (b.tilt) mesh.rotation.x = -(b.tilt * Math.PI) / 180;
@@ -1185,7 +1204,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       )}
 
       <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.some(hasDoors) ? " · tap the fridge doors to open them" : ""}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.some(hasDoors) ? " · tap an appliance's door to open or close it" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}

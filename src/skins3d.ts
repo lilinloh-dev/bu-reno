@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Skin } from "./furniture3d";
 
 /** Pictures drawn onto furniture parts in the 3D view (Part.skin): brushed metal, a fridge's screen, controls and logo,
- *  and a bed's cloth, quilting and label. */
+ *  a bed's cloth, quilting and label, and a washer's control panel, dial and drum. */
 
 function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement("canvas");
@@ -132,12 +132,92 @@ function mysa(g: CanvasRenderingContext2D) {
   g.font = `${H * 0.17}px ${FONT}`; g.fillText("mysa", W * 0.56, H * 0.24);
 }
 
+/** The washer dryer's control strip (592 × 86 mm): the detergent drawer with the logo, then the buttons and display. */
+function washer(g: CanvasRenderingContext2D) {
+  const k = g.canvas.width / 592, W = 592, H = 86;
+  g.scale(k, k);
+  g.fillStyle = "#101012"; g.fillRect(0, 0, W, H);
+  const sheen = g.createLinearGradient(0, 0, 190, 80);
+  sheen.addColorStop(0, "#8b8c8f"); sheen.addColorStop(0.35, "#4b4c4f"); sheen.addColorStop(0.75, "#1c1c1f"); sheen.addColorStop(1, "#121214");
+  g.fillStyle = sheen; g.fillRect(0, 0, 224, H);
+  g.fillStyle = "#000"; g.fillRect(223.5, 0, 1.6, H); g.fillStyle = "#4a4b4f"; g.fillRect(225.1, 0, 0.7, H);
+  g.strokeStyle = "#45464a"; g.lineWidth = 1; g.strokeRect(0.5, 0.5, W - 1, H - 1);
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = "#b9babd"; g.font = `900 9.6px ${FONT}`; g.fillText("SAMSUNG", 108, 44, 54);
+  // Power, and start / pause.
+  g.strokeStyle = "#77787c"; g.fillStyle = "#77787c"; g.lineWidth = 0.9; g.lineCap = "round";
+  g.beginPath(); g.arc(244, 44, 4.6, -Math.PI * 0.3, Math.PI * 1.3); g.moveTo(244, 37.5); g.lineTo(244, 43); g.stroke();
+  g.beginPath(); g.moveTo(342, 39.5); g.lineTo(342, 48.5); g.lineTo(348.5, 44); g.closePath(); g.moveTo(350.5, 39.5); g.lineTo(350.5, 48.5); g.moveTo(353, 39.5); g.lineTo(353, 48.5); g.stroke();
+  // Display.
+  g.fillStyle = "#17181b"; g.fillRect(374, 26, 158, 31);
+  g.fillStyle = "#f4f5f7";
+  for (let i = 0; i < 9; i++) g.fillRect(391 + i * 2.8, 31, i ? 1.4 : 2, 1);
+  g.font = `700 8.5px ${FONT}`; g.fillText("Cotton", 402, 39.5); g.font = `700 4px ${FONT}`; g.fillText("Cotton & linen", 402, 48);
+  // Seven-segment figures.
+  const lit: Record<string, string> = { 4: "bcfg", 0: "abcdef", 2: "abged", 1: "bc" };
+  const digit = (c: string, x: number, y: number) => {
+    const w = 5, h = 6, s: Record<string, number[]> = { a: [0, 0, w, 0], b: [w, 0, w, h], c: [w, h, w, 2 * h], d: [0, 2 * h, w, 2 * h], e: [0, h, 0, 2 * h], f: [0, 0, 0, h], g: [0, h, w, h] };
+    g.beginPath(); for (const q of lit[c]) { const [x0, y0, x1, y1] = s[q]; g.moveTo(x + x0, y + y0); g.lineTo(x + x1, y + y1); } g.stroke();
+  };
+  g.strokeStyle = "#f4f5f7"; g.lineWidth = 1.3;
+  [["4", 436], ["0", 444], ["2", 468], ["1", 484], ["4", 492], ["0", 500], ["0", 508]].forEach(([c, x]) => digit(c as string, x as number, 36));
+  g.lineWidth = 0.8;
+  for (const r of [1.5, 3, 4.5]) { g.beginPath(); g.arc(519, 37, r, -Math.PI * 0.75, -Math.PI * 0.25); g.stroke(); }
+  // Buttons under it: options, temperature, rinse, spin and dry.
+  g.strokeStyle = g.fillStyle = "#c9cacd"; g.lineWidth = 0.9;
+  g.beginPath(); g.arc(402, 65, 1.9, 0, 7); g.stroke();
+  g.beginPath(); g.arc(442, 67.5, 1.7, 0, 7); g.fill(); g.fillRect(441.2, 60.5, 1.6, 7);
+  g.beginPath(); g.moveTo(466, 62); g.lineTo(467.5, 68); g.lineTo(474.5, 68); g.lineTo(476, 62); g.moveTo(467, 64); g.quadraticCurveTo(469, 62.5, 471, 64); g.quadraticCurveTo(473, 65.5, 475, 64); g.stroke();
+  g.beginPath(); g.arc(497, 65, 3.2, 0, 7); g.stroke(); g.beginPath(); g.arc(497, 65, 1.3, 0, 5); g.stroke();
+  g.beginPath(); g.arc(520, 66.5, 2.4, 0, 7); g.moveTo(520, 60); g.lineTo(521.8, 64.5); g.stroke();
+  // Dim ones on the far right.
+  g.fillStyle = "#55565a"; g.font = `700 4px ${FONT}`; g.fillText("AI", 547, 35); g.fillText("Smart", 547, 58); g.fillText("Control", 547, 63);
+}
+
+/** A round glossy black door catching the light at its upper left. */
+function gloss(g: CanvasRenderingContext2D) {
+  const W = g.canvas.width;
+  g.fillStyle = "#0c0c0e"; g.fillRect(0, 0, W, W);
+  const light = g.createRadialGradient(W * 0.16, W * 0.16, 0, W * 0.16, W * 0.16, W * 0.42);
+  light.addColorStop(0, "#77787c"); light.addColorStop(0.45, "#38393d"); light.addColorStop(1, "rgba(12,12,14,0)");
+  g.fillStyle = light; g.fillRect(0, 0, W, W);
+}
+
+/** The dial's spun-metal face. */
+function knob(g: CanvasRenderingContext2D) {
+  const W = g.canvas.width, c = g.createConicGradient(0.4, W / 2, W / 2);
+  for (const [at, v] of [[0, 120], [0.12, 235], [0.24, 130], [0.38, 215], [0.5, 125], [0.62, 245], [0.76, 135], [0.88, 205], [1, 120]]) c.addColorStop(at, `rgb(${v},${v},${v + 3})`);
+  g.fillStyle = c; g.beginPath(); g.arc(W / 2, W / 2, W / 2, 0, 7); g.fill();
+}
+
+/** The back of the drum: steel with three dark hollows between its arms, and the hub. */
+function drum(g: CanvasRenderingContext2D) {
+  const W = g.canvas.width, c = W / 2;
+  const steel = g.createRadialGradient(c, c, 0, c, c, c);
+  steel.addColorStop(0, "#e4e6e9"); steel.addColorStop(0.5, "#b4b7bb"); steel.addColorStop(1, "#80838a");
+  g.fillStyle = steel; g.beginPath(); g.arc(c, c, c, 0, 7); g.fill();
+  for (let k = 0; k < 3; k++) {
+    g.save(); g.translate(c, c); g.rotate((k * 2 * Math.PI) / 3);
+    const dark = g.createLinearGradient(0, -c * 0.15, 0, -c * 0.8);
+    dark.addColorStop(0, "#2e3035"); dark.addColorStop(1, "#777a80");
+    g.fillStyle = dark; g.beginPath(); g.moveTo(0, -c * 0.17);
+    g.bezierCurveTo(c * 0.2, -c * 0.25, c * 0.5, -c * 0.55, c * 0.42, -c * 0.72);
+    g.quadraticCurveTo(0, -c * 0.95, -c * 0.42, -c * 0.72); g.bezierCurveTo(-c * 0.5, -c * 0.55, -c * 0.2, -c * 0.25, 0, -c * 0.17); g.fill();
+    g.fillStyle = "rgba(40,42,46,.75)"; g.rotate(Math.PI / 3);
+    for (let r = 0.3; r < 0.95; r += 0.08) for (const dx of [-0.05, 0, 0.05]) { g.beginPath(); g.arc(dx * c, -r * c, 2.4, 0, 7); g.fill(); }
+    g.restore();
+  }
+  g.fillStyle = "#eef0f2"; g.beginPath(); g.arc(c, c, c * 0.12, 0, 7); g.fill();
+  g.strokeStyle = "#8d9095"; g.lineWidth = 3; g.stroke();
+}
+
 /** Skins that repeat over a part, and how wide one repeat is (metres). */
 export const CLOTH: Partial<Record<Skin, number>> = { weave: 0.4, quilt: 1.2 };
 
 const DRAW: Record<Skin, [number, number, (g: CanvasRenderingContext2D) => void]> = {
   brushed: [1024, 3072, brushed], screen: [792, 456, screen], controls: [364, 168, controls], samsung: [368, 96, samsung],
   weave: [512, 512, weave], quilt: [1024, 1024, quilt], mysa: [512, 330, mysa],
+  washer: [2368, 344, washer], gloss: [256, 256, gloss], knob: [256, 256, knob], drum: [512, 512, drum],
 };
 const made = new Map<Skin, HTMLCanvasElement>();
 
