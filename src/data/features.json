@@ -674,6 +674,22 @@
       "addedOn": "2026-12-13"
     },
     {
+      "id": "id-requirements",
+      "name": "ID requirements checklist",
+      "category": "Frontend — UI & Interactions",
+      "description": "What we need from an ID, ticked per ID in their form or the table's Requirements column: 2D space planning (AutoCAD), project management, detail drawings, 3D modelling, explains the reno flow, project schedule, explains materials, location & facilities, professional & affordable. Cards show how many are met. The connector's save_designer takes requirements.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Designers.tsx",
+        "src/types.ts",
+        "src/styles.css",
+        "server/lib/tools.mts"
+      ],
+      "addedOn": "2026-12-23"
+    },
+    {
       "id": "buy-starter-import",
       "name": "Import starter appliance list",
       "category": "Frontend — UI & Interactions",
@@ -2656,6 +2672,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-23",
+      "summary": "IDs: a requirements checklist of nine things we need, ticked per ID, with a count on cards and in the table."
+    },
     {
       "date": "2026-12-23",
       "summary": "3D view: the Samsung 12/8 kg washer dryer (WD12BB944DGBSP) modelled from its photos at its real size, in the service yard's left corner; tap its door to open it."

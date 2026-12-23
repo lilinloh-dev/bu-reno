@@ -359,6 +359,7 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .seg button { border: 0; border-radius: 0; min-height: 34px; padding: .35rem .8rem; color: var(--muted); background: var(--surface); }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--accent-soft); color: var(--ink); }
+.id-reqs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .1rem .8rem; }
 .id-check { display: flex; flex-direction: column; gap: .1rem; font-size: .85rem; color: var(--muted); }
 .id-check .done { color: var(--green); }
 .id-check.compact { font-size: .78rem; }

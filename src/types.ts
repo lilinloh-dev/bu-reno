@@ -78,6 +78,20 @@ export function scoreSummary(scores?: Scores) {
   return { avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0, count: vals.length, of: ID_CRITERIA.length };
 }
 
+/** What we need from any ID we pick, ticked per ID once they confirm it. Same keys as the connector (server/lib/tools.mts). */
+export const ID_REQUIREMENTS = [
+  { key: "spacePlan", label: "2D space planning (AutoCAD)" },
+  { key: "projectMgmt", label: "Project management" },
+  { key: "detailDrawing", label: "Detail drawings" },
+  { key: "model3d", label: "3D modelling" },
+  { key: "renoFlow", label: "Explains the reno flow" },
+  { key: "schedule", label: "Provides a project schedule" },
+  { key: "materials", label: "Explains materials" },
+  { key: "location", label: "Location & facilities" },
+  { key: "professional", label: "Professional & affordable" },
+] as const;
+export type Requirements = Partial<Record<(typeof ID_REQUIREMENTS)[number]["key"], boolean>>;
+
 /** An interior designer (ID) firm we've contacted, with everything we need to compare them. */
 export type Designer = {
   id: string; firm: string; designer?: string; phone?: string; email?: string; link?: string;
@@ -92,6 +106,8 @@ export type Designer = {
   /** A promo or deal (e.g. GST waived) and the date we must commit by to get it. */
   offer?: string; offerBy?: string;
   scores?: Scores; scoreNotes?: string;
+  /** Which of ID_REQUIREMENTS they meet. */
+  requirements?: Requirements;
   nextStep?: string; followUp?: string;
   /** Meeting photos and sketches, e.g. samples or a sketch. */
   photos?: string[];

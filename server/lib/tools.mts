@@ -35,6 +35,18 @@ const ID_CRITERIA: Record<string, string> = {
   management: "Manages the site personally (visits, updates, defects)",
   rapport: "Easy to work with for months",
 };
+/** What we need from an ID, the same keys as ID_REQUIREMENTS in src/types.ts. */
+const ID_REQUIREMENTS: Record<string, string> = {
+  spacePlan: "2D space planning (AutoCAD)",
+  projectMgmt: "Project management",
+  detailDrawing: "Detail drawings",
+  model3d: "3D modelling",
+  renoFlow: "Explains the reno flow",
+  schedule: "Provides a project schedule",
+  materials: "Explains materials",
+  location: "Location & facilities",
+  professional: "Professional & affordable",
+};
 const WORRY_STATUS = ["open", "sorted"] as const;
 const PRODUCT_STATUS = ["considering", "decided", "ordered", "delivered", "dropped"] as const;
 const PRODUCT_KINDS = ["Furniture", "Appliance", "Lighting", "Electronics", "Soft furnishing", "Decor", "Other"] as const;
@@ -162,6 +174,7 @@ const designerFields = {
   offer: str("A promo or deal they offered, e.g. GST waived if we commit by end Jan; $500 booking fee offset against the contract"),
   offerBy: date("Date we must commit by to get the offer"),
   scores: obj(Object.fromEntries(Object.entries(ID_CRITERIA).map(([k, label]) => [k, { type: "integer", minimum: 0, maximum: 5, description: `${label}: 1–5 (0 clears it)` }]))),
+  requirements: obj(Object.fromEntries(Object.entries(ID_REQUIREMENTS).map(([k, label]) => [k, bool(`${label}: true if they meet it, false unticks it`)]))),
   scoreNotes: str("Scorecard notes: what stood out in the meeting"),
   pros: str("Pros"), cons: str("Cons / red flags"), notes: str("Notes"),
   nextStep: str("Next step, e.g. Chase revised quote"),
@@ -477,7 +490,7 @@ export const TOOLS: Tool[] = [
   {
     name: "save_designer",
     title: "Log an interior designer (ID)",
-    description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, scorecard (each criterion 1–5, after meeting them), pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…), plan for their proposed timeline (shown as a Gantt chart of steps), wisprNote to add or change a Wispr Flow note of a meeting (its link, summary and full transcript, saved as given), nextAppt for our next appointment, floorPlanPost to attach the floor plan we went through with them, and inboxPost to attach other photos shared to the inbox. Each ID's checklist (Wispr summary, Wispr transcript, floor plan) shows what's still missing. Only the fields you send change. Use find with collection designers to check they aren't logged already.",
+    description: "Log an interior designer we've contacted, or update one (with its id): contact details, how and when we reached them, status, meeting, quote, terms, credentials, rating, scorecard (each criterion 1–5, after meeting them), requirements (which of our ID requirements they meet), pros/cons, next step and follow-up date. Pass log to add a dated entry to their contact log (a call, meeting, message, quote…), plan for their proposed timeline (shown as a Gantt chart of steps), wisprNote to add or change a Wispr Flow note of a meeting (its link, summary and full transcript, saved as given), nextAppt for our next appointment, floorPlanPost to attach the floor plan we went through with them, and inboxPost to attach other photos shared to the inbox. Each ID's checklist (Wispr summary, Wispr transcript, floor plan) shows what's still missing. Only the fields you send change. Use find with collection designers to check they aren't logged already.",
     inputSchema: obj(withId(designerFields, "ID")),
     async run(a, who) {
       const f = pick(a, ["firm", "designer", "phone", "email", "link", "source", "contactedOn", "channel", "status", "meetingOn", "siteVisit", "quote", "quoteOn", "scope", "timeline", "paymentTerms", "warranty", "caseTrust", "hdbLicensed", "experience", "rating", "confidence", "offer", "offerBy", "pros", "cons", "notes", "scoreNotes", "nextStep", "followUp", "nextAppt", "nextApptWhat"]);
@@ -486,6 +499,7 @@ export const TOOLS: Tool[] = [
       if (f.confidence !== undefined) f.confidence = Number(f.confidence) > 0 ? Math.min(10, Math.round(Number(f.confidence))) : null;
       // Only the criteria sent change (saves merge); 0 clears one.
       if (a.scores && typeof a.scores === "object") f.scores = Object.fromEntries(Object.entries(a.scores as Args).filter(([k]) => k in ID_CRITERIA).map(([k, v]) => [k, Number(v) > 0 ? Number(v) : null]));
+      if (a.requirements && typeof a.requirements === "object") f.requirements = Object.fromEntries(Object.entries(a.requirements as Args).filter(([k]) => k in ID_REQUIREMENTS).map(([k, v]) => [k, v === true || v === "true"]));
       if (typeof a.plan === "string") { try { a.plan = JSON.parse(a.plan); } catch { need(false, "plan must be a list of steps"); } }
       if (Array.isArray(a.plan)) f.plan = (a.plan as Args[]).filter((p) => String(p.title || "").trim()).map((p) => ({
         id: db.newId(), title: String(p.title).trim(), group: String(p.phase || "Timeline").trim(),

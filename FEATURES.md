@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-23
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 17 | 17 | 0 |
-| Frontend — UI & Interactions | 55 | 55 | 0 |
+| Frontend — UI & Interactions | 56 | 56 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -37,7 +37,7 @@ Version 0.1.0 · Last updated 2026-12-23
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **179** | **178** | **1** |
+| **Total** | **180** | **179** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -130,6 +130,8 @@ Version 0.1.0 · Last updated 2026-12-23
   Files: `src/views/Home.tsx` · Added 2026-11-16
 - **ID checklist, next appointment and table columns** (`live`, user) — Each ID shows a checklist of what's on file (Wispr summary, Wispr transcript, layout), worked out from what's saved, on its card, in its form and as a table column. IDs get a 'Layout' photo field and a next appointment (date, optional time, what for). The table has a Columns picker, remembered on the device, to show any of ~23 fields (status, phone, met on, next appt, quote, payment, rating, score, how sure, offer, pros, cons, checklist, Wispr, last contact, follow-up…). The connector's save_designer takes nextAppt and floorPlanPost, find shows each ID's checklist, and get_overview lists upcoming appointments.
   Files: `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css`, `src/views/Home.tsx`, `server/lib/tools.mts` · Added 2026-12-13
+- **ID requirements checklist** (`live`, user) — What we need from an ID, ticked per ID in their form or the table's Requirements column: 2D space planning (AutoCAD), project management, detail drawings, 3D modelling, explains the reno flow, project schedule, explains materials, location & facilities, professional & affordable. Cards show how many are met. The connector's save_designer takes requirements.
+  Files: `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts` · Added 2026-12-23
 - **Import starter appliance list** (`live`, user) — One click adds the couple's starter appliance list (skipping names already present).
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Inbox notes, screenshots and archive** (`live`, user) — Note what you like, add screenshots of key moments, archive or delete posts; archived posts hidden by default.
@@ -432,6 +434,7 @@ Version 0.1.0 · Last updated 2026-12-23
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-23 — IDs: a requirements checklist of nine things we need, ticked per ID, with a count on cards and in the table.
 - 2026-12-23 — 3D view: the Samsung 12/8 kg washer dryer (WD12BB944DGBSP) modelled from its photos at its real size, in the service yard's left corner; tap its door to open it.
 - 2026-12-23 — 3D view: the master bedroom's rough bed is now the Woosa adjustable king (no storage) with its curved headboard and quilted Mysa mattress.
 - 2026-12-23 — 3D view: fixed the fridge's doors, which swung in through the cabinet; they now open out into the room.

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { imgUrl, money, remove, reportError, save, uid, useApp } from "../store";
-import { ID_CRITERIA, scoreSummary } from "../types";
-import type { Designer, DesignerLog, DesignerStatus, Scores, WisprNote } from "../types";
+import { ID_CRITERIA, ID_REQUIREMENTS, scoreSummary } from "../types";
+import type { Designer, DesignerLog, DesignerStatus, Requirements, Scores, WisprNote } from "../types";
 import { confirmDelete, Empty, Field, imageFiles, Images, Lightbox, Modal, PHOTO_ACCEPT, uploadPictures, usePastePictures } from "../ui";
 import IdTimeline, { planSpan } from "./IdTimeline";
 
@@ -266,6 +266,10 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
       </div>
       <Field label="Notes"><textarea rows={2} value={d.notes || ""} onChange={(e) => up({ notes: e.target.value })} /></Field>
 
+      <h3>ID requirements</h3>
+      <p className="muted small">What we need from whoever we pick. Tick each one they meet.</p>
+      <RequirementTicks value={d.requirements} onChange={(requirements) => up({ requirements })} />
+
       <h3>Scorecard</h3>
       <Scorecard scores={d.scores} onChange={(scores) => up({ scores })} />
       <Field label="Scorecard notes"><textarea rows={2} value={d.scoreNotes || ""} onChange={(e) => up({ scoreNotes: e.target.value })} placeholder="What stood out in the meeting" /></Field>
@@ -315,6 +319,20 @@ function Checklist({ d, compact }: { d: Designer; compact?: boolean }) {
       {items.map((i) => <span key={i.key} className={i.done ? "done" : ""}>{i.done ? "✓" : "○"} {i.label}</span>)}
     </span>
   );
+}
+
+function RequirementTicks({ value, onChange }: { value?: Requirements; onChange: (r: Requirements) => void }) {
+  return (
+    <div className="id-reqs">
+      {ID_REQUIREMENTS.map((r) => <label key={r.key} className="check"><input type="checkbox" checked={!!value?.[r.key]} onChange={(e) => onChange({ ...value, [r.key]: e.target.checked })} />{r.label}</label>)}
+    </div>
+  );
+}
+
+/** How many of our requirements they meet; hover for the list. */
+function RequirementCount({ d }: { d: Designer }) {
+  const n = ID_REQUIREMENTS.filter((r) => d.requirements?.[r.key]).length;
+  return <span className={n ? "" : "muted"} title={ID_REQUIREMENTS.map((r) => `${d.requirements?.[r.key] ? "✓" : "○"} ${r.label}`).join("\n")}>{n} of {ID_REQUIREMENTS.length} met</span>;
 }
 
 /** "Sat 19 Dec, 2:30pm" from a date or date-time. */
@@ -428,6 +446,7 @@ function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; 
         <dt>Timeline</dt><dd title={d.timeline}>{d.timeline ? <span className="clamp">{d.timeline}</span> : dash}</dd>
         <dt>Warranty</dt><dd title={d.warranty}>{d.warranty ? <span className="clamp">{d.warranty}</span> : dash}</dd>
         <dt>Credentials</dt><dd><Credentials d={d} /></dd>
+        <dt>Requirements</dt><dd><RequirementCount d={d} /></dd>
         <dt>Our score</dt><dd><ScoreBadge scores={d.scores} /></dd>
         <dt>How sure</dt><dd><Sure value={d.confidence} /></dd>
         <dt>Next appt</dt><dd><NextAppt d={d} /></dd>
@@ -541,6 +560,7 @@ const COLUMNS: { key: string; label: string; edit?: CellEditor; cell: (d: Design
   { key: "payment", edit: text("paymentTerms"), label: "Payment", cell: (d) => <span className="clamp">{d.paymentTerms || "—"}</span> },
   { key: "warranty", edit: text("warranty"), label: "Warranty", cell: (d) => <span className="clamp">{d.warranty || "—"}</span> },
   { key: "credentials", edit: ({ v, up }) => <><label className="check"><input type="checkbox" checked={!!v.caseTrust} onChange={(e) => up({ caseTrust: e.target.checked })} />CaseTrust</label><label className="check"><input type="checkbox" checked={!!v.hdbLicensed} onChange={(e) => up({ hdbLicensed: e.target.checked })} />HDB licensed</label><Stars value={v.rating} onChange={(rating) => up({ rating })} /></>, label: "Credentials", cell: (d) => <Credentials d={d} /> },
+  { key: "requirements", edit: ({ v, up }) => <RequirementTicks value={v.requirements} onChange={(requirements) => up({ requirements })} />, label: "Requirements", cls: () => "nowrap", cell: (d) => <RequirementCount d={d} /> },
   { key: "rating", edit: ({ v, up }) => <Stars value={v.rating} onChange={(rating) => up({ rating }, true)} />, label: "Rating", cls: () => "nowrap", cell: (d) => d.rating ? <Stars value={d.rating} /> : "—" },
   { key: "score", label: "Score", cls: () => "nowrap", cell: (d) => <ScoreBadge scores={d.scores} /> },
   { key: "sure", edit: ({ v, up }) => <select value={v.confidence || ""} onChange={(e) => up({ confidence: Number(e.target.value) || undefined }, true)} aria-label="How sure, out of 10"><option value="">—</option>{Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1}/10</option>)}</select>, label: "How sure", cls: () => "nowrap", cell: (d) => <Sure value={d.confidence} /> },
@@ -553,7 +573,7 @@ const COLUMNS: { key: string; label: string; edit?: CellEditor; cell: (d: Design
   { key: "nextStep", edit: text("nextStep"), label: "Next step", cell: (d) => <span className="clamp">{d.nextStep || "—"}</span> },
   { key: "followUp", edit: ({ v, up }) => <DateInput value={v.followUp} onChange={(followUp) => up({ followUp })} label="Follow up" />, label: "Follow up", cls: (d, t) => `nowrap${isDue(d, t) ? " due" : ""}`, cell: (d) => d.followUp ? day(d.followUp) : "—" },
 ];
-const DEFAULT_COLUMNS = ["status", "designer", "contacted", "nextAppt", "quote", "timeline", "warranty", "credentials", "score", "sure", "offer", "checklist", "nextStep", "followUp"];
+const DEFAULT_COLUMNS = ["status", "designer", "contacted", "nextAppt", "quote", "timeline", "warranty", "credentials", "requirements", "score", "sure", "offer", "checklist", "nextStep", "followUp"];
 const savedColumns = () => {
   try { const v = JSON.parse(localStorage.getItem("idColumns") || ""); if (Array.isArray(v)) return v.filter((k) => COLUMNS.some((c) => c.key === k)); } catch { /* not saved yet */ }
   return DEFAULT_COLUMNS;
