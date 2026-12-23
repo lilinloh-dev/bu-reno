@@ -432,6 +432,7 @@ Version 0.1.0 · Last updated 2026-12-23
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-23 — 3D view: fixed the fridge's doors, which swung in through the cabinet; they now open out into the room.
 - 2026-12-23 — 3D view: tap the fridge's doors to open and close them, with shelves, drawers and door bins inside.
 - 2026-12-23 — 3D view: the Samsung 615 L side-by-side fridge (RS90F65D3FSS) modelled from its photos at its real size, standing in the kitchen.
 - 2026-12-23 — 3D walk through: look around from the keyboard, Q / E to turn and R / F to look up and down.

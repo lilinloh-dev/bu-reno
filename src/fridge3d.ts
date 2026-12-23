@@ -84,7 +84,7 @@ export function rs90fParts(dims: Dims): Part[] {
   };
 
   // Freezer door (left), built round the opening for the water and ice dispenser.
-  on = { id: "freezer", x: 14, y: front - 46, swing: -105 };
+  on = { id: "freezer", x: 14, y: front - 46, swing: 105 };
   const L = 387, d = { x0: 77, x1: 312, z0: 882, z1: 1198 };
   door(0, L, d.z1, top); door(0, L, bottom, d.z0); door(0, d.x0, d.z0, d.z1); door(d.x1, L, d.z0, d.z1);
   rim(0, L, bottom, top, 2, EDGE);
@@ -111,7 +111,7 @@ export function rs90fParts(dims: Dims): Part[] {
   add(L, 399, doorBack, front - 46, 55, 1742, STRIP, { rough: 0.35 });
   add(L, 399, doorBack, front - 44, 1716, 1774, "#38383c");
   for (const [z0, z1] of [[1174, 1192], [1131, 1150]]) add(L, 392, front - 46, front - 20, z0, z1, BLACK);
-  on = { id: "fridge", x: 898, y: front - 46, swing: 105 };
+  on = { id: "fridge", x: 898, y: front - 46, swing: -105 };
   add(399, 444, doorBack, front - 26, 56, 1774, "#26252a", { rough: 0.4 });
   add(438, 444, front - 26, front - 8, 902, 962, "#6b6b70");
 

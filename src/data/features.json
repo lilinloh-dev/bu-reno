@@ -2656,6 +2656,10 @@
   "changelog": [
     {
       "date": "2026-12-23",
+      "summary": "3D view: fixed the fridge's doors, which swung in through the cabinet; they now open out into the room."
+    },
+    {
+      "date": "2026-12-23",
       "summary": "3D view: tap the fridge's doors to open and close them, with shelves, drawers and door bins inside."
     },
     {
