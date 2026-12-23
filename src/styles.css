@@ -461,6 +461,14 @@ p.small { font-size: .82rem; margin: -.3rem 0 .4rem; }
 .worry-item.sorted .note.worry { background: var(--bg); } .worry-item.sorted .note.worry b { color: var(--muted); }
 .worry-meta { font-size: .78rem; margin: .35rem 0 0; }
 
+/* + and − over the walk-throughs: at the bottom right, or above the walking stick in 3D. */
+.tour-zoom { position: absolute; right: .9rem; bottom: 3.6rem; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+.tour-zoom button { width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: rgba(255, 255, 255, .92); color: #2a211a; font-size: 1.5rem; line-height: 1; touch-action: manipulation; }
+.tour-zoom button + button { border-top: 1px solid rgba(42, 33, 26, .18); }
+.tour-zoom button:disabled { opacity: 1; color: rgba(42, 33, 26, .3); }
+.walking .tour-zoom { right: calc(1.4rem + 36px); bottom: calc(3.6rem + 116px + .8rem); }
+@media (max-width: 600px) { .tour-zoom { bottom: calc(45% + 5.4rem); } .walking .tour-zoom { right: calc(1rem + 36px); bottom: calc(5rem + 116px + .8rem); } }
+
 /* Floor plan with dimensions, inside the 360° tour */
 .tour-size { font-size: .85rem; font-weight: 600; background: rgba(0, 0, 0, .5); padding: .2rem .6rem; border-radius: 99px; white-space: nowrap; }
 .tour-plan-btn { background: rgba(255, 255, 255, .92); color: #2a211a; }
@@ -809,6 +817,8 @@ small.due { color: var(--red); font-weight: 650; }
 .walk-stick { position: absolute; right: 1.4rem; bottom: 3.6rem; width: 116px; height: 116px; border-radius: 50%; display: grid; place-items: center; background: rgba(29, 24, 19, .35); border: 2px solid rgba(255, 255, 255, .7); touch-action: none; cursor: grab; }
 .walk-stick span { width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 10px rgba(0, 0, 0, .35); pointer-events: none; }
 @media (max-width: 600px) { .walking .tour-plan { width: calc(100vw - 116px - 3.4rem); } .walk-stick { right: 1rem; bottom: 5rem; } }
+.ruler-snap { display: flex; align-items: center; gap: .45rem; margin: .4rem 0; cursor: pointer; }
+.ruler-snap input { width: auto; min-height: 0; margin: 0; }
 .ruler-list { margin: .3rem 0; padding-left: 1.3rem !important; font-variant-numeric: tabular-nums; }
 .ruler-list li { margin: .15rem 0; }
 .ruler-list .icon { font-size: .7rem; padding: 0 .3rem; margin-left: .2rem; }

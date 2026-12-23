@@ -8,6 +8,7 @@ import { when } from "../ui";
 import { area, metres, PLAN_ROOMS } from "../plan";
 import FloorPlan from "./FloorPlan";
 import { usePlanOverlay } from "./PlanOverlays";
+import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
 
 
 /** The floor plan with dimensions; the room you're in is highlighted with its width and depth. Tap a room to walk there. */
@@ -62,6 +63,9 @@ function DesignLayer({ render, panoRef, getView, decal, style, onReady }: {
   useEffect(() => { panoRef.current?.setDecal(decal); }, [decal]);
   return <canvas ref={canvas} className="tour-canvas tour-layer" style={style} aria-hidden />;
 }
+
+/** The narrowest and widest field of view, in degrees. */
+const FOV_IN = 35, FOV_OUT = 105;
 
 /**
  * Full-screen 360° walk-through. Shows each room's newest 360° render when there is one ("Our
@@ -133,7 +137,9 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
       .catch((e) => { setLoading(false); setError(e instanceof Error ? e.message : "Couldn't load this room"); });
   }, [key]);
 
-  // Drag to look around, pinch or scroll to zoom, arrow keys too.
+  const zoom = (k: number) => { view.current.fov = clamp(view.current.fov * k, FOV_IN, FOV_OUT); redraw(); };
+
+  // Drag to look around, pinch or scroll to zoom, arrow and +/- keys too.
   useEffect(() => {
     const el = canvas.current!;
     const pts = new Map<number, { x: number; y: number }>();
@@ -152,16 +158,17 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
       if (pts.size === 2) {
         const [a, b] = [...pts.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (pinch) v.fov = clamp(v.fov * (pinch / d), 35, 105);
+        if (pinch) v.fov = clamp(v.fov * (pinch / d), FOV_IN, FOV_OUT);
         pinch = d;
       }
       redraw();
     };
     const up = (e: PointerEvent) => { pts.delete(e.pointerId); pinch = 0; };
-    const wheel = (e: WheelEvent) => { e.preventDefault(); view.current.fov = clamp(view.current.fov * Math.exp(e.deltaY * 0.001), 35, 105); redraw(); };
+    const wheel = (e: WheelEvent) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); };
     const key = (e: KeyboardEvent) => {
       const v = view.current;
       if (e.key === "Escape") close.current();
+      else if (zoomKey(e)) return zoom(zoomKey(e) > 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
       else if (e.key === "ArrowLeft") v.yaw -= 10;
       else if (e.key === "ArrowRight") v.yaw += 10;
       else if (e.key === "ArrowUp") v.pitch = clamp(v.pitch + 10, -89, 89);
@@ -273,6 +280,8 @@ export default function Tour({ startRoom, startRender, onClose }: { startRoom: s
           </div>
         )}
       </header>
+
+      <ZoomButtons onZoom={zoom} canIn={view.current.fov > FOV_IN} canOut={view.current.fov < FOV_OUT} />
 
       <footer className="tour-foot">
         {pending ? <span><span className="spinner" /> Rendering a new 360° design… {pending.progress || 0} of 6 views done</span>

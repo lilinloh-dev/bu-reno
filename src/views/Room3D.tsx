@@ -8,6 +8,8 @@ import { FLAT, NOTES, ROOMS3D, roomSize, type Block, type FloorKind, type Openin
 import { save, saveHome, useApp } from "../store";
 import { clampPlace, footprint, furnitureOf, gaps, type Dims, type Part, type Piece } from "../furniture3d";
 import { inside, leadsOut, roomAt, walkStep } from "../walk3d";
+import { clippedAt, findSnap, type Snap } from "../snap3d";
+import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
 import FloorPlan from "./FloorPlan";
 import type { Place3D, Product } from "../types";
 
@@ -28,6 +30,7 @@ const LOW = 1200; // height of the walls in the whole flat's low-wall view, mm
 const MARGIN = 400; // how far past a room's edge its walls reach, mm (thicker than any wall)
 const EYE = 1.6; // eye level, m
 const WALK_START = "r_entrance"; // where a walk of the whole flat begins
+const WALK_FOV = { in: 25, start: 70, out: 95 }; // field of view while walking (degrees): zoomed right in, at first, right out
 const WALL = "#f3f1ec", FRAME_WINDOW = "#4a4340", FRAME_DOOR = "#8a5a33", THRESHOLD = "#bdb5a9";
 const FONT = "system-ui, -apple-system, Segoe UI, sans-serif";
 
@@ -115,7 +118,8 @@ function label(text: string, h = 0.16, strong = false, onTop = false) {
 
 /**
  * The walls on a grid of every measured line: each grid cell is wall or not, and each height band of it is
- * solid unless a door or window is there. `geometry` merges the cells `pick` chooses into boxes.
+ * solid unless a door or window is there. `geometry` merges the cells `pick` chooses into boxes, and `edges`
+ * gives the edges of the solid they make (pairs of points), without the seams between those boxes.
  */
 function wallGrid(extraX: number[], extraY: number[]) {
   const coords = (k: 0 | 1, extra: number[]) => {
@@ -136,10 +140,39 @@ function wallGrid(extraX: number[], extraY: number[]) {
   }
   const openAt = (i: number, j: number, z0: number, z1: number) => FLAT.openings.some((o) => within(o, centre(i, j)) && o.bottom <= z0 && o.top >= z1);
 
-  /** Merged boxes for the wall cells where `pick` is true, up to `cut` mm high. */
-  function geometry(pick: (i: number, j: number) => boolean, cut: number, toScene: (x: number, y: number) => THREE.Vector3) {
+  /** The height bands up to `cut`. */
+  const bands = (cut: number) => {
     const zs = [...new Set([0, FLAT.height, ...FLAT.openings.flatMap((o) => [o.bottom, o.top])])].filter((z) => z < cut).sort((a, b) => a - b);
     zs.push(Math.min(cut, FLAT.height));
+    return zs;
+  };
+
+  function edges(pick: (i: number, j: number) => boolean, cut: number, toScene: (x: number, y: number) => THREE.Vector3) {
+    const zs = bands(cut), nz = zs.length - 1, pts: THREE.Vector3[] = [];
+    const solid = (i: number, j: number, b: number) =>
+      i >= 0 && j >= 0 && b >= 0 && i < nx && j < ny && b < nz && wall[j][i] && pick(i, j) && !openAt(i, j, zs[b], zs[b + 1]);
+    // Of the four cells around a grid line, one, three or two facing corners are solid: an edge, not a flat face.
+    const real = (a: boolean, b: boolean, c: boolean, d: boolean) => { const n = +a + +b + +c + +d; return n === 1 || n === 3 || (n === 2 && a === d); };
+    const run = (n: number, on: (k: number) => boolean, at: (k: number) => THREE.Vector3) => {
+      for (let k = 0; k < n;) {
+        if (!on(k)) { k++; continue; }
+        const from = k;
+        while (k < n && on(k)) k++;
+        pts.push(at(from), at(k));
+      }
+    };
+    const V = (i: number, j: number, b: number) => toScene(xs[i], ys[j]).setY(zs[b] / 1000);
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) run(nz, (b) => real(solid(i - 1, j - 1, b), solid(i, j - 1, b), solid(i - 1, j, b), solid(i, j, b)), (b) => V(i, j, b));
+    for (let b = 0; b <= nz; b++) {
+      for (let j = 0; j <= ny; j++) run(nx, (i) => real(solid(i, j - 1, b - 1), solid(i, j, b - 1), solid(i, j - 1, b), solid(i, j, b)), (i) => V(i, j, b));
+      for (let i = 0; i <= nx; i++) run(ny, (j) => real(solid(i - 1, j, b - 1), solid(i, j, b - 1), solid(i - 1, j, b), solid(i, j, b)), (j) => V(i, j, b));
+    }
+    return pts;
+  }
+
+  /** Merged boxes for the wall cells where `pick` is true, up to `cut` mm high. */
+  function geometry(pick: (i: number, j: number) => boolean, cut: number, toScene: (x: number, y: number) => THREE.Vector3) {
+    const zs = bands(cut);
     const boxes: THREE.BufferGeometry[] = [];
     for (let b = 0; b + 1 < zs.length; b++) {
       const z0 = zs[b], z1 = zs[b + 1];
@@ -170,7 +203,7 @@ function wallGrid(extraX: number[], extraY: number[]) {
     }
     return boxes.length ? mergeGeometries(boxes) : null;
   }
-  return { nx, ny, centre, wall, geometry };
+  return { nx, ny, centre, wall, geometry, edges };
 }
 
 /** Frames (and glass) for a door or window, laid along its wall. */
@@ -295,16 +328,17 @@ function buildScene(focus: string, names: (id: string) => string, walk = false) 
     door: new THREE.MeshStandardMaterial({ color: FRAME_DOOR, roughness: 0.6 }),
     glass: new THREE.MeshStandardMaterial({ color: "#cfe3ee", transparent: true, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide }),
   };
-  const meshOf = (geo: THREE.BufferGeometry | null) => {
-    const mesh = new THREE.Mesh(geo ?? new THREE.BufferGeometry(), wallMat);
+  const wallMesh = (pick: (i: number, j: number) => boolean, cut: number) => {
+    const mesh = new THREE.Mesh(grid.geometry(pick, cut, P) ?? new THREE.BufferGeometry(), wallMat);
+    mesh.userData.edges = grid.edges(pick, cut, P); // for the ruler to snap to
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   };
   const groups: WallGroup[] = (flat ? [{ mid: new THREE.Vector3(), out: new THREE.Vector3() }] : zones).map((z, k) => {
     const pick = (i: number, j: number) => groupOf[j][i] === k;
     const full = new THREE.Group(), stub = new THREE.Group(), tags = new THREE.Group();
-    full.add(meshOf(grid.geometry(pick, FLAT.height, P)));
-    stub.add(meshOf(grid.geometry(pick, flat ? LOW : STUB, P)));
+    full.add(wallMesh(pick, FLAT.height));
+    stub.add(wallMesh(pick, flat ? LOW : STUB));
     stub.visible = false;
     scene.add(full, stub);
     labels.add(tags);
@@ -407,7 +441,7 @@ function disposeTree(root: THREE.Object3D) {
 }
 
 type Ruler = { a: THREE.Vector3; b: THREE.Vector3 };
-const RULER = "#ffd23f";
+const RULER = "#ffd23f", SNAPPED = "#ff5a1f";
 
 /** A measurement in metres: a bright line from a to b (seen through walls), a dot at each end and its length. */
 function drawRuler(into: THREE.Object3D, a: THREE.Vector3, b?: THREE.Vector3) {
@@ -429,6 +463,19 @@ function drawRuler(into: THREE.Object3D, a: THREE.Vector3, b?: THREE.Vector3) {
   tag.position.y += 0.1;
   tag.renderOrder = 21;
   into.add(tag);
+}
+
+/** What the ruler has caught: the edge lit up, with a square on it at a corner or straight across from the first end. */
+function drawSnap(into: THREE.Object3D, s: Snap) {
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(s.edge), new THREE.LineBasicMaterial({ color: SNAPPED, depthTest: false, transparent: true }));
+  line.renderOrder = 19;
+  into.add(line);
+  if (s.kind === "edge") return;
+  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ color: SNAPPED, depthTest: false, sizeAttenuation: false }));
+  mark.position.copy(s.point);
+  mark.scale.setScalar(0.024);
+  mark.renderOrder = 19;
+  into.add(mark);
 }
 
 function clearGroup(g: THREE.Object3D) {
@@ -495,6 +542,8 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const walk = view === "walk";
   const sceneId = walk ? "walk" : focus;
   const [here, setHere] = useState(WALK_START);
+  /** Set when the walk is zoomed as far in or out as it goes. */
+  const [zoomEnd, setZoomEnd] = useState<"in" | "out" | null>(null);
   const stick = useRef({ x: 0, y: 0 });
   const you = useRef<SVGGElement>(null);
   const [low, setLow] = useState(() => localStorage.getItem("reno.3dWalls") !== "full");
@@ -513,10 +562,13 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const [measure, setMeasure] = useState(false);
   const [rulers, setRulers] = useState<Ruler[]>([]);
   const [pending, setPending] = useState(false);
+  /** Whether the ruler catches on corners and edges. */
+  const [snap, setSnap] = useState(() => localStorage.getItem("reno.3dSnap") !== "off");
+  useEffect(() => { localStorage.setItem("reno.3dSnap", snap ? "on" : "off"); }, [snap]);
   const shown = useMemo(() => furniture.placed.filter((p) => flat || walk || p.room === focus), [furniture, flat, walk, focus]);
-  const live = useRef({ arrange, measure, shown, home, showFurniture });
-  live.current = { arrange, measure, shown, home, showFurniture };
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void } | null>(null);
+  const live = useRef({ arrange, measure, snap, shown, home, showFurniture });
+  live.current = { arrange, measure, snap, shown, home, showFurniture };
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; zoom: (k: number) => void } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -566,7 +618,10 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     };
     const walkOn = (dt: number) => {
       const on = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0);
-      me.yaw += (on("ArrowRight") - on("ArrowLeft")) * 1.8 * dt;
+      // Turning and looking up or down slow as you zoom in, so the picture moves at the same pace.
+      const turn = 1.8 * dt * Math.min(1, camera.fov / WALK_FOV.start);
+      me.yaw += (on("KeyE", "ArrowRight") - on("KeyQ", "ArrowLeft")) * turn;
+      me.pitch = Math.max(-1.4, Math.min(1.4, me.pitch + (on("KeyR") - on("KeyF")) * turn));
       let ahead = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown") - stick.current.y;
       let side = on("KeyD") - on("KeyA") + stick.current.x;
       const push = Math.hypot(ahead, side);
@@ -586,7 +641,8 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     const setView = (v: ViewName) => {
       controls.enabled = v !== "walk";
       if (v === "walk") {
-        camera.fov = 70;
+        camera.fov = WALK_FOV.start;
+        setZoomEnd(null);
         camera.updateProjectionMatrix();
         return;
       }
@@ -614,7 +670,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       camera.updateProjectionMatrix();
       controls.update();
     };
-    api.current = { setView, room, cancelRuler: () => false, goTo };
+    api.current = { setView, room, cancelRuler: () => false, goTo, zoom: () => {} };
     if (walk) goTo(flat ? WALK_START : focus);
 
     // Arrange: press on a piece to pick it, drag to slide it across the floor (kept inside its room).
@@ -664,16 +720,21 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     el.addEventListener("pointerdown", onDown, true);
 
     // Measure: a tap or click (not a drag, which still turns the view) puts down one end, the next the other.
-    // Each end lands on whatever is under it (wall, floor, furniture), or the floor; Shift keeps it straight.
+    // Each end catches on a corner or edge near it, or lands on whatever is under it (wall, floor, furniture),
+    // or the floor; Shift keeps it straight.
     let start: THREE.Vector3 | null = null;
     const seen = (o: THREE.Object3D | null) => {
       for (; o; o = o.parent) if (!o.visible || o === room.rulers || o === room.rulerNow) return false;
       return true;
     };
-    const pickPoint = (e: { clientX: number; clientY: number; shiftKey: boolean }) => {
+    const pickPoint = (e: PointerEvent) => {
+      const r = renderer.domElement.getBoundingClientRect();
+      const caught = live.current.snap
+        ? findSnap(room.scene, (o) => o === room.rulers || o === room.rulerNow, camera, { x: e.clientX - r.left, y: e.clientY - r.top }, { w: r.width, h: r.height }, e.pointerType === "mouse" ? 16 : 28, start)
+        : null;
       aim(e);
-      const hit = ray.intersectObject(room.scene, true).find((h) => (h.object as THREE.Mesh).isMesh && seen(h.object));
-      const p = hit ? hit.point.clone() : ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
+      const hit = caught ? undefined : ray.intersectObject(room.scene, true).find((h) => (h.object as THREE.Mesh).isMesh && seen(h.object) && !clippedAt(h.object as THREE.Mesh, h.point));
+      const p = caught ? caught.point.clone() : hit ? hit.point.clone() : ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
       if (!p) return null;
       // Just off the surface, so the dot isn't buried in it.
       if (hit?.face) p.addScaledVector(hit.face.normal.clone().transformDirection(hit.object.matrixWorld), 0.003);
@@ -682,7 +743,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
         p.copy(start);
         p[ax] += d[ax];
       }
-      return p;
+      return { p, caught };
     };
     const cancelRuler = () => {
       const had = !!start || room.rulerNow.children.length > 0;
@@ -705,7 +766,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       const tap = !multi && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6;
       if (!downs.size) multi = false;
       if (!tap || !live.current.measure) return;
-      const p = pickPoint(e);
+      const p = pickPoint(e)?.p;
       if (!p) return;
       clearGroup(room.rulerNow);
       if (!start) {
@@ -722,9 +783,12 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     const onMeasureMove = (e: PointerEvent) => {
       // With a mouse: the dot (or the line from the first end) follows the pointer.
       if (!live.current.measure || e.pointerType !== "mouse" || e.buttons) return;
-      const p = pickPoint(e);
+      const to = pickPoint(e);
       clearGroup(room.rulerNow);
-      if (p) drawRuler(room.rulerNow, start ?? p, start ? p : undefined);
+      if (to) {
+        drawRuler(room.rulerNow, start ?? to.p, start ? to.p : undefined);
+        if (to.caught) drawSnap(room.rulerNow, to.caught);
+      }
       else if (start) drawRuler(room.rulerNow, start);
     };
     const onMeasureLeave = () => {
@@ -739,29 +803,52 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     window.addEventListener("pointerup", onMeasureUp);
     window.addEventListener("pointercancel", onMeasureUp);
 
-    // Walking: drag to look around (the view follows your finger), keys to move.
-    let look: { id: number; x: number; y: number } | null = null;
+    // Walking: drag to look around (the view follows your finger), pinch or scroll to zoom, keys to move.
+    const zoom = (k: number) => {
+      camera.fov = Math.max(WALK_FOV.in, Math.min(WALK_FOV.out, camera.fov * k));
+      camera.updateProjectionMatrix();
+      setZoomEnd(camera.fov <= WALK_FOV.in ? "in" : camera.fov >= WALK_FOV.out ? "out" : null);
+    };
+    api.current.zoom = zoom;
+    const looks = new Map<number, { x: number; y: number }>();
+    const apart = () => { const [a, b] = [...looks.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     const onLookDown = (e: PointerEvent) => {
-      if (!walk || look || e.target !== renderer.domElement) return;
-      look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      if (!walk || looks.size > 1 || e.target !== renderer.domElement) return;
+      looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
     };
     const onLookMove = (e: PointerEvent) => {
-      if (!look || e.pointerId !== look.id) return;
+      const from = looks.get(e.pointerId);
+      if (!from) return;
+      const to = { x: e.clientX, y: e.clientY };
+      if (looks.size === 2) {
+        const before = apart();
+        looks.set(e.pointerId, to);
+        const now = apart();
+        if (before && now) zoom(before / now);
+        return;
+      }
       const k = (camera.fov * Math.PI) / 180 / el.clientHeight;
-      me.yaw -= (e.clientX - look.x) * k;
-      me.pitch = Math.max(-1.4, Math.min(1.4, me.pitch + (e.clientY - look.y) * k));
-      look.x = e.clientX; look.y = e.clientY;
+      me.yaw -= (to.x - from.x) * k;
+      me.pitch = Math.max(-1.4, Math.min(1.4, me.pitch + (to.y - from.y) * k));
+      looks.set(e.pointerId, to);
     };
-    const onLookUp = (e: PointerEvent) => { if (e.pointerId === look?.id) look = null; };
+    const onLookUp = (e: PointerEvent) => { looks.delete(e.pointerId); };
+    const onWalkWheel = (e: WheelEvent) => {
+      if (!walk) return;
+      e.preventDefault();
+      zoom(Math.exp(e.deltaY * 0.001));
+    };
     const onWalkKey = (e: KeyboardEvent) => {
       if (!walk || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("input, select, textarea")) return;
-      if (!/^(Key[WASD]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) return;
+      if (zoomKey(e)) return zoom(zoomKey(e) > 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+      if (!/^(Key[WASDQERF]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) return;
       if (e.code.startsWith("Arrow")) e.preventDefault();
       held.add(e.code);
     };
     const onWalkKeyUp = (e: KeyboardEvent) => held.delete(e.code);
     const letGo = () => held.clear();
     el.addEventListener("pointerdown", onLookDown);
+    el.addEventListener("wheel", onWalkWheel, { passive: false });
     window.addEventListener("pointermove", onLookMove);
     window.addEventListener("pointerup", onLookUp);
     window.addEventListener("pointercancel", onLookUp);
@@ -813,6 +900,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       window.removeEventListener("keydown", onKey);
       el.removeEventListener("pointerdown", onDown, true);
       el.removeEventListener("pointerdown", onLookDown);
+      el.removeEventListener("wheel", onWalkWheel);
       window.removeEventListener("pointermove", onLookMove);
       window.removeEventListener("pointerup", onLookUp);
       window.removeEventListener("pointercancel", onLookUp);
@@ -930,7 +1018,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
           {measure ? (
-            <MeasurePanel rulers={rulers} pending={pending} onRemove={(i) => setRulers(rulers.filter((_, k) => k !== i))} onClear={() => setRulers([])} />
+            <MeasurePanel snap={snap} onSnap={setSnap} rulers={rulers} pending={pending} onRemove={(i) => setRulers(rulers.filter((_, k) => k !== i))} onClear={() => setRulers([])} />
           ) : arrange && !flat ? (
             <ArrangePanel
               room={focus} names={names} pieces={shown} removed={furniture.removed.filter((p) => p.room === focus)} confirmed={furniture.confirmed}
@@ -961,9 +1049,10 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       )}
 
       <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "Drag to look around · W A S D, arrow keys or the stick to walk · Shift to go faster") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>
+      {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}
       {walk && !error && <Stick to={stick.current} />}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>
@@ -993,11 +1082,12 @@ function Stick({ to }: { to: { x: number; y: number } }) {
 const cm = (mm: number) => Math.round(mm / 10);
 
 /** The ruler's measurements: each one's length, and how much of it is across and how much up or down. */
-function MeasurePanel({ rulers, pending, onRemove, onClear }: { rulers: Ruler[]; pending: boolean; onRemove: (i: number) => void; onClear: () => void }) {
+function MeasurePanel({ snap, onSnap, rulers, pending, onRemove, onClear }: { snap: boolean; onSnap: (on: boolean) => void; rulers: Ruler[]; pending: boolean; onRemove: (i: number) => void; onClear: () => void }) {
   const mm = (v: number) => Math.round(v * 1000).toLocaleString();
   return (
     <div className="arr">
       <p className="muted">{pending ? "Now tap the other end." : "Tap one end, then the other: on a wall, the floor or furniture. Hold Shift to keep it straight."}</p>
+      <label className="ruler-snap"><input type="checkbox" checked={snap} onChange={(e) => onSnap(e.target.checked)} /> Snap to corners and edges</label>
       {rulers.length > 0 && (
         <>
           <ol className="ruler-list">
