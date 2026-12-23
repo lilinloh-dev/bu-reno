@@ -6,7 +6,8 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { m } from "../plan";
 import { FLAT, NOTES, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
 import { save, saveHome, useApp } from "../store";
-import { clampPlace, footprint, furnitureOf, gaps, type Dims, type Part, type Piece } from "../furniture3d";
+import { clampPlace, footprint, furnitureOf, gaps, isConfirmed, type Dims, type Part, type Piece } from "../furniture3d";
+import { skinTexture } from "../skins3d";
 import { inside, leadsOut, roomAt, walkStep } from "../walk3d";
 import { clippedAt, findSnap, type Snap } from "../snap3d";
 import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
@@ -482,7 +483,6 @@ function clearGroup(g: THREE.Object3D) {
   for (const c of [...g.children]) { disposeTree(c); g.remove(c); }
 }
 
-/** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
 /** A part's shape in metres, centred on itself (three's y is up, z is plan y). */
 function partGeometry(b: Part): THREE.BufferGeometry {
   const w = (b.x1 - b.x0) / 1000, h = (b.z1 - b.z0) / 1000, d = (b.y1 - b.y0) / 1000;
@@ -491,19 +491,38 @@ function partGeometry(b: Part): THREE.BufferGeometry {
     const g = new THREE.CylinderGeometry(r, r, along, 32);
     return b.shape === "cylY" ? g.rotateX(Math.PI / 2) : g.rotateZ(Math.PI / 2);
   }
+  if (b.shape === "panel") return new THREE.PlaneGeometry(w, h);
   if (b.shape === "round") return new RoundedBoxGeometry(w, h, d, 4, Math.min((b.r ?? 30) / 1000, w / 2, h / 2, d / 2) * 0.999);
   return new THREE.BoxGeometry(w, h, d);
 }
 
+/** Spreads a skin over a whole piece's front: each corner's place in the picture is its place on the piece. */
+function spreadUv(geo: THREE.BufferGeometry, b: Part, p: Piece) {
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (cx + pos.getX(i) * 1000) / p.w + 0.5, (cz + pos.getY(i) * 1000) / p.h);
+}
+
+/** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
 function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { labels: boolean; showLabels: boolean; selected: string | null }) {
   for (const c of [...into.children]) { disposeTree(c); into.remove(c); }
   for (const p of pieces) {
     const g = new THREE.Group();
     g.userData.key = p.key;
     for (const b of p.parts) {
-      const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.85 });
-      if (p.key === opts.selected) { mat.emissive.set("#ff8a3d"); mat.emissiveIntensity = 0.18; }
-      const mesh = new THREE.Mesh(partGeometry(b), mat);
+      const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.85, metalness: b.metal ?? 0 });
+      if (b.skin) {
+        mat.map = skinTexture(b.skin);
+        if (b.skin === "samsung") mat.transparent = true;
+      }
+      if (b.glow) { mat.emissive.copy(mat.color); mat.emissiveMap = mat.map; mat.emissiveIntensity = b.glow; }
+      if (p.key === opts.selected) {
+        // A lighter touch on finishes that glow by themselves (dark ones), which the orange would drown.
+        mat.emissive.set("#ff8a3d"); mat.emissiveMap = null; mat.emissiveIntensity = b.glow ? 0.05 : 0.18;
+      }
+      const geo = partGeometry(b);
+      if (b.skin === "brushed") spreadUv(geo, b, p);
+      const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set((b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000);
       if (b.tilt) mesh.rotation.x = -(b.tilt * Math.PI) / 180;
       mesh.castShadow = mesh.receiveShadow = true;
@@ -515,7 +534,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       g.add(box);
     }
     if (opts.labels) {
-      const tag = label(`${p.product ? "✓ " : p.approx ? "≈ " : ""}${p.label}`, 0.12);
+      const tag = label(`${p.product && isConfirmed(p.product) ? "✓ " : p.approx ? "≈ " : ""}${p.label}`, 0.12);
       tag.name = "tag";
       tag.position.y = p.h / 1000 + 0.35;
       tag.visible = opts.showLabels;
@@ -950,7 +969,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   function putHere(product: Product, dims: Dims, instead?: Piece) {
     const s = roomSize(focus), rot = instead?.rot ?? 0;
     const at = clampPlace(focus, instead?.x ?? (s.x0 + s.x1) / 2, instead?.y ?? (s.y0 + s.y1) / 2, footprint({ ...dims, rot }));
-    const layout = { ...(live.current.home.layout3d ?? {}), [`p:${product.id}`]: { room: focus, rot, ...at } };
+    const layout = { ...(live.current.home.layout3d ?? {}), [`p:${product.id}`]: { room: focus, rot, ...at, hidden: false } };
     if (instead) layout[instead.key] = { room: instead.room, x: instead.x, y: instead.y, rot: instead.rot, hidden: true };
     saveHome({ layout3d: layout });
     setSelected(`p:${product.id}`);
@@ -1023,7 +1042,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
             <ArrangePanel
               room={focus} names={names} pieces={shown} removed={furniture.removed.filter((p) => p.room === focus)} confirmed={furniture.confirmed}
               sel={selAt} onSelect={setSelected} onTurn={turn} onPlace={place} onReset={(p) => setPlace(p.key, null)}
-              onRemove={(p) => p.product ? setPlace(p.key, null) : place(p, { hidden: true })}
+              onRemove={(p) => place(p, { hidden: true })}
               onPutHere={putHere} onDims={setDims}
             />
           ) : walk ? (
@@ -1079,7 +1098,7 @@ function Stick({ to }: { to: { x: number; y: number } }) {
   );
 }
 
-const cm = (mm: number) => Math.round(mm / 10);
+const cm = (mm: number) => Math.round(mm) / 10;
 
 /** The ruler's measurements: each one's length, and how much of it is across and how much up or down. */
 function MeasurePanel({ snap, onSnap, rulers, pending, onRemove, onClear }: { snap: boolean; onSnap: (on: boolean) => void; rulers: Ruler[]; pending: boolean; onRemove: (i: number) => void; onClear: () => void }) {
@@ -1174,7 +1193,7 @@ function ArrangePanel(props: {
         <p className="muted">Removed: {removed.map((p, i) => <span key={p.key}>{i ? ", " : ""}{p.label} <button className="link" onClick={() => props.onReset(p)}>put back</button></span>)}</p>
       )}
 
-      <h4>Confirmed on the Buy list</h4>
+      <h4>From the Buy list</h4>
       {confirmed.length === 0 && <p className="muted">Nothing confirmed yet. Items marked Decided, Ordered or Delivered show up here to place, with their size.</p>}
       <ul className="arr-list">
         {confirmed.map(({ product: p, dims, place }) => (

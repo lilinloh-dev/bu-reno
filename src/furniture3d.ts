@@ -1,4 +1,5 @@
 import { ROOMS3D, roomSize } from "./model3d";
+import { RS90F, rs90fParts } from "./fridge3d";
 import type { Home, Place3D, Product } from "./types";
 
 /**
@@ -7,13 +8,18 @@ import type { Home, Place3D, Product } from "./types";
  */
 
 export type Dims = { w: number; d: number; h: number };
+/** A picture drawn onto a part (src/skins3d.ts). "brushed" runs on across all the piece's parts that have it. */
+export type Skin = "brushed" | "screen" | "controls" | "samsung";
 /** One box of a piece, relative to the piece's centre (mm), unturned. */
 export type Part = {
   x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; color: string;
-  /** box (default); round = a box with soft edges of radius r; cylX / cylY = a cylinder lying along plan x / y. */
-  shape?: "box" | "round" | "cylX" | "cylY"; r?: number;
+  /** box (default); round = a box with soft edges of radius r; cylX / cylY = a cylinder lying along plan x / y;
+   *  panel = a flat sheet at y0, facing +y. */
+  shape?: "box" | "round" | "cylX" | "cylY" | "panel"; r?: number;
   /** Leans the part back by this many degrees (about plan x, top towards -y). */
-  tilt?: number; rough?: number;
+  tilt?: number; rough?: number; metal?: number; skin?: Skin;
+  /** How much of its own colour shows whatever the light (0–1), so dark finishes don't go flat black in the shade. */
+  glow?: number;
 };
 export type Piece = {
   key: string; room: string; label: string; w: number; d: number; h: number; parts: Part[];
@@ -51,7 +57,18 @@ export function parseSize(text: string | undefined, p?: Pick<Product, "kind" | "
   return w && d && w >= 50 && d >= 50 ? { w, d, h } : null;
 }
 
-export const productDims = (p: Product): Dims | null => p.dims ?? parseSize(p.size, p);
+/**
+ * Exact products modelled from their photos, matched by model number. They stand at `start` until they're moved
+ * or taken out, even while still being considered, so you can see how they'd look.
+ */
+const MODELLED: { match: RegExp; dims: Dims; parts: (dims: Dims) => Part[]; start: Place3D }[] = [
+  // Against the kitchen's left wall by the dining opening, where the tour photos show a power point: 5 cm behind
+  // it, and 10 cm to the end wall for the right-hand door's hinge.
+  { match: /RS90F65D3F/i, dims: RS90F, parts: rs90fParts, start: { room: "r_kitchen", x: 5060, y: 7650, rot: 270 } },
+];
+const modelled = (p: Product) => MODELLED.find((k) => k.match.test(`${p.name} ${p.model ?? ""}`));
+
+export const productDims = (p: Product): Dims | null => p.dims ?? parseSize(p.size, p) ?? modelled(p)?.dims ?? null;
 
 const KIND_COLOR: Record<string, string> = { Furniture: "#c9a77c", Appliance: "#e6e6e3", Electronics: "#3d3a38", "Soft furnishing": "#d9cbb6" };
 export const productColor = (p: Product) => KIND_COLOR[p.kind] ?? "#b9ab9c";
@@ -106,6 +123,8 @@ const woodColor = (text: string) => (/walnut|dark wood/i.test(text) ? "#5b3a24" 
 
 /** The parts that draw a product: a shaped model for the kinds we know, a box for the rest. */
 export function productParts(p: Product, dims: Dims): Part[] {
+  const exact = modelled(p);
+  if (exact) return exact.parts(dims);
   if (isSofa(p)) return sofaParts(dims, about(p));
   return [{ x0: -dims.w / 2, x1: dims.w / 2, y0: -dims.d / 2, y1: dims.d / 2, z0: 0, z1: dims.h, color: productColor(p) }];
 }
@@ -163,7 +182,8 @@ export function sofaParts({ w, d, h }: Dims, text: string): Part[] {
   return out;
 }
 
-/** Every piece in the flat: the ones standing, the model pieces taken out, and the confirmed items with their sizes. */
+/** Every piece in the flat: the ones standing, the model pieces taken out, and the
+ *  Buy list items that can be placed (confirmed ones, and any we have an exact model of) with their sizes. */
 export function furnitureOf(home: Home, products: Product[]) {
   const layout = home.layout3d ?? {};
   const placed: Piece[] = [], removed: Piece[] = [];
@@ -172,8 +192,8 @@ export function furnitureOf(home: Home, products: Product[]) {
     const piece = at ? { ...m, room: at.room, x: at.x, y: at.y, rot: at.rot } : m;
     (at?.hidden ? removed : placed).push(piece);
   }
-  const confirmed = products.filter(isConfirmed).map((p) => {
-    const dims = productDims(p), place = layout[`p:${p.id}`];
+  const confirmed = products.filter((p) => isConfirmed(p) || (p.status !== "dropped" && modelled(p))).map((p) => {
+    const dims = productDims(p), place = layout[`p:${p.id}`] ?? modelled(p)?.start;
     const standing = dims && place && !place.hidden && ROOMS3D[place.room];
     if (standing) placed.push(productPiece(p, dims, place));
     return { product: p, dims, place: standing ? place : null };
