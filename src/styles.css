@@ -307,8 +307,8 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 
 /* interior designers */
 .id-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
-/* each card spans 5 rows of the grid and shares them (subgrid), so the same field sits at the same height in every card */
-.id-card { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: .7rem; align-content: start; }
+/* each card spans 7 rows of the grid and shares them (subgrid), so the same field sits at the same height in every card */
+.id-card { display: grid; grid-row: span 7; grid-template-rows: subgrid; row-gap: .7rem; align-content: start; }
 @supports not (grid-template-rows: subgrid) { .id-card { grid-row: auto; display: flex; flex-direction: column; } }
 .id-card.dropped { opacity: .62; }
 .id-card .id-head, .id-card .id-rows, .id-card .note, .id-last { cursor: pointer; }
@@ -325,6 +325,19 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .pill.id-meeting, .pill.id-quoted { background: var(--blue-soft); color: #2f4f86; }
 .pill.id-shortlisted, .pill.id-engaged { background: var(--green-soft); color: var(--green); }
 .pill.id-dropped { background: var(--red-soft); color: var(--red); }
+.id-layout { position: relative; min-width: 0; border-radius: 10px; }
+.id-layout.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.id-layout-pic { display: block; position: relative; width: 100%; aspect-ratio: 4 / 3; padding: 0; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 10px; cursor: zoom-in; }
+.id-layout-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.id-layout-pic span { position: absolute; left: .4rem; bottom: .4rem; background: rgba(0, 0, 0, .6); color: #fff; font-size: .72rem; padding: .1rem .4rem; border-radius: 6px; }
+.id-layout-more { position: absolute; right: .4rem; bottom: .4rem; display: flex; gap: .3rem; }
+.id-layout-more button { min-height: 30px; padding: .2rem .6rem; font-size: .78rem; background: var(--surface); }
+.id-layout-add { display: flex; gap: .4rem; height: 100%; min-height: 64px; }
+.id-layout-add button { flex: 1; border: 1.5px dashed var(--line); border-radius: 10px; background: none; color: var(--muted); font-size: .88rem; }
+.id-layout.small { width: 96px; }
+.id-layout.small .id-layout-add, .id-layout.small .id-layout-more { position: static; flex-direction: column; height: auto; min-height: 0; gap: .25rem; }
+.id-layout.small .id-layout-more { margin-top: .25rem; }
+.id-layout.small button:not(.id-layout-pic) { min-height: 32px; padding: .2rem .4rem; font-size: .78rem; }
 .id-badges { display: inline-flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
 .id-last { font-size: .84rem; margin: 0; color: var(--ink); }
 .id-last b { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: .1rem; }

@@ -653,7 +653,7 @@
       "id": "ids-checklist-columns",
       "name": "ID checklist, next appointment and table columns",
       "category": "Frontend — UI & Interactions",
-      "description": "Each ID shows a checklist of what's on file (Wispr summary, Wispr transcript, floor plan), worked out from what's saved, on its card, in its form and as a table column. IDs get a 'Floor plan discussed' photo field and a next appointment (date, optional time, what for). The table has a Columns picker, remembered on the device, to show any of ~23 fields (status, phone, met on, next appt, quote, payment, rating, score, how sure, offer, pros, cons, checklist, Wispr, last contact, follow-up…). The connector's save_designer takes nextAppt and floorPlanPost, find shows each ID's checklist, and get_overview lists upcoming appointments.",
+      "description": "Each ID shows a checklist of what's on file (Wispr summary, Wispr transcript, layout), worked out from what's saved, on its card, in its form and as a table column. IDs get a 'Layout' photo field and a next appointment (date, optional time, what for). The table has a Columns picker, remembered on the device, to show any of ~23 fields (status, phone, met on, next appt, quote, payment, rating, score, how sure, offer, pros, cons, checklist, Wispr, last contact, follow-up…). The connector's save_designer takes nextAppt and floorPlanPost, find shows each ID's checklist, and get_overview lists upcoming appointments.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -705,6 +705,22 @@
         "src/types.ts"
       ],
       "addedOn": "2026-12-04"
+    },
+    {
+      "id": "ids-layout",
+      "name": "Layout beside each ID",
+      "category": "Frontend — UI & Interactions",
+      "description": "Each ID's layout shows on its card, in the table and in Compare quotes: tap to open it full-size, or attach pictures or PDFs right there (button, Paste or Ctrl+V / ⌘V while pointing at it, or drag and drop). Removing one is in the ID's form.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Designers.tsx",
+        "src/ui.tsx",
+        "src/pdf.ts",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-23"
     },
     {
       "id": "live-demo",
@@ -2633,6 +2649,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-23",
+      "summary": "IDs: each ID's layout beside its name, with attach and paste on the card and in the tables; photo pickers take PDFs."
+    },
     {
       "date": "2026-12-23",
       "summary": "3D view: Walk through, to walk around the flat at eye level from room to room."

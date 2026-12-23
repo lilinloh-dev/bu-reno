@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
-import { money, remove, reportError, save, uid, useApp } from "../store";
+import { useMemo, useRef, useState } from "react";
+import { imgUrl, money, remove, reportError, save, uid, useApp } from "../store";
 import { ID_CRITERIA, scoreSummary } from "../types";
 import type { Designer, DesignerLog, DesignerStatus, Scores, WisprNote } from "../types";
-import { confirmDelete, Empty, Field, Images, Modal } from "../ui";
+import { confirmDelete, Empty, Field, imageFiles, Images, Lightbox, Modal, PHOTO_ACCEPT, uploadPictures, usePastePictures } from "../ui";
 import IdTimeline, { planSpan } from "./IdTimeline";
 
 export const ID_STATUS: Record<DesignerStatus, string> = {
@@ -248,7 +248,7 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
         <Field label="Offer / promo"><textarea rows={2} value={d.offer || ""} onChange={(e) => up({ offer: e.target.value })} placeholder="e.g. GST waived if we commit by end Jan; $500 booking fee" /></Field>
         <Field label="Commit by"><input type="date" value={d.offerBy || ""} onChange={(e) => up({ offerBy: e.target.value })} /></Field>
       </div>
-      <Field label="Quotation photos / PDFs as screenshots"><Images ids={d.quoteImages} onChange={(quoteImages) => up({ quoteImages })} /></Field>
+      <Field label="Quotation photos / PDFs"><Images ids={d.quoteImages} onChange={(quoteImages) => up({ quoteImages })} /></Field>
 
       <h3>Credentials & impressions</h3>
       <div className="row">
@@ -282,7 +282,7 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
 
       <h3>Checklist</h3>
       <Checklist d={d} />
-      <Field label="Floor plan discussed" hint="The floor plan we went through with them, e.g. marked up on the iPad"><Images ids={d.floorPlan || []} onChange={(floorPlan) => up({ floorPlan })} /></Field>
+      <Field label="Layout" hint="Their proposed layout, or the floor plan we went through with them. Pictures or PDFs; the first one shows beside their name"><Images ids={d.floorPlan || []} onChange={(floorPlan) => up({ floorPlan })} /></Field>
       <Field label="Meeting photos & sketches" hint="e.g. photos of samples, sketches"><Images ids={d.photos || []} onChange={(photos) => up({ photos })} /></Field>
 
       <h3>Wispr notes</h3>
@@ -303,7 +303,7 @@ const checklist = (d: Designer) => {
   return [
     { key: "summary", label: "Wispr summary", done: notes.some((n) => n.summary?.trim()) },
     { key: "transcript", label: "Wispr transcript", done: notes.some((n) => n.transcript?.trim()) },
-    { key: "plan", label: "Floor plan", done: !!d.floorPlan?.length },
+    { key: "plan", label: "Layout", done: !!d.floorPlan?.length },
   ];
 };
 
@@ -359,6 +359,52 @@ function Credentials({ d }: { d: Designer }) {
 const isDue = (d: Designer, t: string) => !!d.followUp && !["engaged", "dropped"].includes(d.status) && d.followUp <= t;
 const lastLog = (d: Designer) => [...(d.log || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0];
 
+/** Their layout, beside their name: tap to see it full-size, or attach or paste pictures (or PDFs) here. Removing is in the form. */
+function Layout({ d, small }: { d: Designer; small?: boolean }) {
+  const ids = d.floorPlan || [];
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const latest = useRef(ids);
+  latest.current = ids;
+  const add = async (files: File[]) => {
+    if (!files.length || busy) return;
+    setBusy(true);
+    try {
+      const added = await uploadPictures(files);
+      // Only the layout is sent, so an edit made elsewhere during the upload isn't undone.
+      save("designers", { id: d.id, floorPlan: [...latest.current, ...added] } as Designer);
+    } catch (e) {
+      reportError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const { box, touch, pasteButton, canPasteButton } = usePastePictures(add);
+  return (
+    <div ref={box} onPointerEnter={touch} onPointerDown={touch} className={`id-layout${small ? " small" : ""}${over ? " drop" : ""}`} onClick={(e) => e.stopPropagation()}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); add(imageFiles(e.dataTransfer.files)); }}>
+      {ids.length > 0 && (
+        <button type="button" className="id-layout-pic" onClick={() => setOpen(true)} aria-label={`Open ${d.firm}'s layout`}>
+          <img src={imgUrl(ids[0])} alt="" loading="lazy" />
+          {ids.length > 1 && <span>1 / {ids.length}</span>}
+        </button>
+      )}
+      <div className={ids.length ? "id-layout-more" : "id-layout-add"}>
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} aria-label={`Attach a layout for ${d.firm}`}>
+          {busy ? "Uploading…" : ids.length ? "+ Add" : small ? "+ Layout" : "+ Attach layout"}
+        </button>
+        {canPasteButton && !busy && <button type="button" onClick={pasteButton} title="Paste a copied picture or screenshot (or press Ctrl+V / ⌘V)" aria-label={`Paste a layout for ${d.firm}`}>📋 Paste</button>}
+      </div>
+      <input ref={input} type="file" accept={PHOTO_ACCEPT} multiple hidden onChange={(e) => { add(imageFiles(e.target.files || [])); e.target.value = ""; }} />
+      {open && <Lightbox ids={ids} start={0} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
 /** Every card shows the same rows in the same order (subgrid), so fields line up across cards. */
 function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; onPlan: () => void }) {
   const last = lastLog(d);
@@ -369,6 +415,7 @@ function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; 
         <h3 title={d.firm}>{d.firm}</h3>
         <span className={`pill id-${d.status}`}>{ID_STATUS[d.status]}</span>
       </header>
+      <Layout d={d} />
       <dl className="id-rows" onClick={onEdit}>
         <dt>Ask for</dt><dd title={d.designer}>{d.designer ? <span className="clamp">{d.designer}</span> : dash}</dd>
         <dt>Contacted</dt><dd>{d.contactedOn ? day(d.contactedOn) : "—"}{d.channel ? ` · ${d.channel}` : ""}</dd>
@@ -383,7 +430,6 @@ function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; 
         <dt>Checklist</dt><dd><Checklist d={d} compact /></dd>
         <dt>Their plan</dt><dd><button className="link" onClick={(e) => { e.stopPropagation(); onPlan(); }}>{d.plan?.length ? `${planSpan(d.plan)} · ${d.plan.length} steps` : "Add their timeline"}</button></dd>
         <dt>Wispr</dt><dd><WisprBadge d={d} onOpen={onEdit} /></dd>
-        <dt>Floor plan</dt><dd>{d.floorPlan?.length ? <span onClick={(e) => e.stopPropagation()}><Images ids={d.floorPlan} size={40} /></span> : dash}</dd>
         <dt>Photos</dt><dd>{d.photos?.length ? <span onClick={(e) => e.stopPropagation()}><Images ids={d.photos} size={40} /></span> : dash}</dd>
       </dl>
       {d.offer ? <div onClick={onEdit}><Offer d={d} /></div> : <div />}
@@ -406,7 +452,7 @@ function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; 
   );
 }
 
-/** Columns the table can show; the firm is always first. */
+/** Columns the table can show; the firm and its layout always come first. */
 const COLUMNS: { key: string; label: string; cell: (d: Designer, ctx: { t: string; onPlan: (id: string) => void; onEdit: (d: Designer) => void }) => JSX.Element | string; cls?: (d: Designer, t: string) => string }[] = [
   { key: "status", label: "Status", cell: (d) => <span className={`pill id-${d.status}`}>{ID_STATUS[d.status]}</span> },
   { key: "designer", label: "Ask for", cell: (d) => <span className="clamp">{d.designer || "—"}</span> },
@@ -458,12 +504,13 @@ function DesignerTable({ list, cols, onEdit, onPlan }: { list: Designer[]; cols:
   const shown = COLUMNS.filter((c) => cols.includes(c.key));
   return (
     <div className="card compare id-table">
-      <table style={{ minWidth: Math.max(600, 170 + shown.length * 110) }}>
-        <thead><tr><th>Firm</th>{shown.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+      <table style={{ minWidth: Math.max(600, 290 + shown.length * 110) }}>
+        <thead><tr><th>Firm</th><th>Layout</th>{shown.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
         <tbody>
           {list.map((d) => (
             <tr key={d.id} onClick={() => onEdit(d)}>
               <td className="firm"><b>{d.firm}</b></td>
+              <td><Layout d={d} small /></td>
               {shown.map((c) => <td key={c.key} className={c.cls?.(d, t)}>{c.cell(d, { t, onPlan, onEdit })}</td>)}
             </tr>
           ))}
@@ -530,11 +577,12 @@ export default function Designers() {
         <h2 className="section">Compare quotes</h2>
         <div className="card compare">
           <table>
-            <thead><tr><th>ID</th><th>Quote</th><th>Timeline</th><th>Payment</th><th>Warranty</th><th>Offer</th><th>How sure</th><th>Rating</th></tr></thead>
+            <thead><tr><th>ID</th><th>Layout</th><th>Quote</th><th>Timeline</th><th>Payment</th><th>Warranty</th><th>Offer</th><th>How sure</th><th>Rating</th></tr></thead>
             <tbody>
               {quoted.map((d) => (
                 <tr key={d.id} onClick={() => setEditing(d)}>
                   <td><b>{d.firm}</b><br /><small className="muted">{ID_STATUS[d.status]}</small></td>
+                  <td><Layout d={d} small /></td>
                   <td className="num">{money(d.quote!)}</td><td>{d.timeline || "—"}</td><td>{d.paymentTerms || "—"}</td><td>{d.warranty || "—"}</td><td><Offer d={d} compact /></td><td><Sure value={d.confidence} /></td>
                   <td>{d.rating ? <Stars value={d.rating} /> : "—"}</td>
                 </tr>

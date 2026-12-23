@@ -95,7 +95,7 @@ export type Designer = {
   nextStep?: string; followUp?: string;
   /** Meeting photos and sketches, e.g. samples or a sketch. */
   photos?: string[];
-  /** The floor plan we went through with them (usually marked up). */
+  /** Their layout: the one they proposed, or the floor plan we went through with them. The first shows on their card. */
   floorPlan?: string[];
   /** Our next appointment with them (YYYY-MM-DD or YYYY-MM-DDTHH:mm) and what it's for. */
   nextAppt?: string; nextApptWhat?: string;

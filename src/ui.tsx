@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { pdfPages } from "./pdf";
 import { imgUrl, reportError, uploadImage } from "./store";
 
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
@@ -58,13 +59,59 @@ function onPaste(e: ClipboardEvent) {
   const el = e.target as HTMLElement | null;
   if (el?.matches?.("input, textarea, [contenteditable]") && e.clipboardData?.getData("text/plain")) return;
   // Only pickers in an open form, or ones just pointed at (e.g. an Inbox post), so a stray paste lands nowhere unexpected.
-  const ok = pasteTargets.filter((t) => t.inForm() || Date.now() - t.touched < 20000);
+  // With a form open, nothing behind it gets the picture.
+  const formOpen = !!document.querySelector(".modal");
+  const ok = pasteTargets.filter((t) => t.inForm() || (!formOpen && Date.now() - t.touched < 20000));
   if (!ok.length) return;
   e.preventDefault();
   ok.sort((a, b) => b.touched - a.touched)[0].add(files);
 }
 
-const imageFiles = (list: Iterable<File> | ArrayLike<File>) => Array.from(list).filter((f) => f.type.startsWith("image/") || f.type === "application/pdf");
+/** Lets a picker take pasted pictures: Ctrl+V / ⌘V while it's the one in use, or its own Paste button. */
+export function usePastePictures(add: (files: File[]) => void, enabled = true) {
+  const box = useRef<HTMLDivElement>(null);
+  const target = useRef({ add, touched: 0, inForm: () => !!box.current?.closest(".modal") });
+  target.current.add = add;
+  const touch = () => { target.current.touched = Date.now(); };
+  useEffect(() => {
+    if (!enabled) return;
+    const t = target.current;
+    pasteTargets.push(t);
+    if (!pasteListening) { document.addEventListener("paste", onPaste); pasteListening = true; }
+    return () => {
+      pasteTargets.splice(pasteTargets.indexOf(t), 1);
+      if (!pasteTargets.length) { document.removeEventListener("paste", onPaste); pasteListening = false; }
+    };
+  }, [enabled]);
+  /** The Paste button: reads a picture from the clipboard (asks permission the first time). */
+  const pasteButton = async () => {
+    touch();
+    try {
+      const items = await navigator.clipboard.read();
+      const files: File[] = [];
+      for (const it of items) {
+        const type = it.types.find((t) => t.startsWith("image/"));
+        if (type) files.push(new File([await it.getType(type)], "pasted", { type }));
+      }
+      if (files.length) target.current.add(files);
+      else reportError("No picture on the clipboard. Copy an image or take a screenshot first.");
+    } catch {
+      reportError("Couldn't read the clipboard here. Press Ctrl+V (⌘V on Mac) instead.");
+    }
+  };
+  return { box, touch, pasteButton, canPasteButton: typeof navigator !== "undefined" && !!navigator.clipboard?.read };
+}
+
+const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+export const PHOTO_ACCEPT = "image/*,application/pdf,.pdf";
+export const imageFiles = (list: Iterable<File> | ArrayLike<File>) => Array.from(list).filter((f) => f.type.startsWith("image/") || isPdf(f));
+
+/** Uploads pictures and returns their ids; each page of a PDF becomes a picture. */
+export async function uploadPictures(files: File[]): Promise<string[]> {
+  const ids: string[] = [];
+  for (const f of files) for (const pic of isPdf(f) ? await pdfPages(f) : [f]) ids.push(await uploadImage(pic));
+  return ids;
+}
 
 export function Images({ ids, onChange, size = 72 }: { ids: string[]; onChange?: (ids: string[]) => void; size?: number }) {
   const [open, setOpen] = useState<number | null>(null);
@@ -79,8 +126,7 @@ export function Images({ ids, onChange, size = 72 }: { ids: string[]; onChange?:
     if (!files.length || !change) return;
     setBusy(true);
     try {
-      const added: string[] = [];
-      for (const f of files) added.push(await uploadImage(f));
+      const added = await uploadPictures(files);
       latest.current.onChange?.([...latest.current.ids, ...added]);
     } catch (e) {
       reportError(e instanceof Error ? e.message : "Upload failed");
@@ -89,38 +135,8 @@ export function Images({ ids, onChange, size = 72 }: { ids: string[]; onChange?:
       if (input.current) input.current.value = "";
     }
   };
-  const box = useRef<HTMLDivElement>(null);
-  const target = useRef({ add: (f: File[]) => { add(f); }, touched: 0, inForm: () => !!box.current?.closest(".modal") });
-  target.current.add = (f) => { add(f); };
-  const touch = () => { target.current.touched = Date.now(); };
-  useEffect(() => {
-    if (!onChange) return;
-    const t = target.current;
-    pasteTargets.push(t);
-    if (!pasteListening) { document.addEventListener("paste", onPaste); pasteListening = true; }
-    return () => {
-      pasteTargets.splice(pasteTargets.indexOf(t), 1);
-      if (!pasteTargets.length) { document.removeEventListener("paste", onPaste); pasteListening = false; }
-    };
-  }, [!onChange]);
-  /** The Paste button: reads a picture from the clipboard (asks permission the first time). */
-  const pasteButton = async () => {
-    touch();
-    try {
-      const items = await navigator.clipboard.read();
-      const files: File[] = [];
-      for (const it of items) {
-        const type = it.types.find((t) => t.startsWith("image/"));
-        if (type) files.push(new File([await it.getType(type)], "pasted", { type }));
-      }
-      if (files.length) add(files);
-      else reportError("No picture on the clipboard. Copy an image or take a screenshot first.");
-    } catch {
-      reportError("Couldn't read the clipboard here. Press Ctrl+V (⌘V on Mac) instead.");
-    }
-  };
+  const { box, touch, pasteButton, canPasteButton } = usePastePictures(add, !!onChange);
   if (!ids.length && !onChange) return null;
-  const canPasteButton = typeof navigator !== "undefined" && !!navigator.clipboard?.read;
   return (
     <div ref={box} className={`thumbs${over ? " drop" : ""}`} onPointerEnter={touch} onPointerDown={touch}
       // Inside a <label> (a Field), a click on a photo or the hint would otherwise press the first button: a photo's ✕.
@@ -145,7 +161,7 @@ export function Images({ ids, onChange, size = 72 }: { ids: string[]; onChange?:
         </button>
       )}
       {onChange && <small className="muted thumbs-hint">or Ctrl+V / ⌘V, or drop pictures here</small>}
-      <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => add(imageFiles(e.target.files || []))} />
+      <input ref={input} type="file" accept={PHOTO_ACCEPT} multiple hidden onChange={(e) => add(imageFiles(e.target.files || []))} />
       {open !== null && <Lightbox ids={ids} start={open} onClose={() => setOpen(null)} />}
     </div>
   );
