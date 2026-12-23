@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { Skin } from "./furniture3d";
 
-/** Pictures drawn onto furniture parts in the 3D view (Part.skin): brushed metal, a fridge's screen, controls and logo. */
+/** Pictures drawn onto furniture parts in the 3D view (Part.skin): brushed metal, a fridge's screen, controls and logo,
+ *  and a bed's cloth, quilting and label. */
 
 function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement("canvas");
@@ -82,8 +83,61 @@ function samsung(g: CanvasRenderingContext2D) {
   g.fillText("SAMSUNG", W / 2, H * 0.54, W * 0.98);
 }
 
+/** Greys worked out dot by dot (0–1), for cloth that repeats without a seam. */
+function dots(g: CanvasRenderingContext2D, at: (u: number, v: number) => number) {
+  const W = g.canvas.width, H = g.canvas.height, img = g.createImageData(W, H);
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.max(0, Math.min(1, at(x / W, y / H))) * 255;
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+}
+
+/** Upholstery: a plain weave with uneven, mostly upright threads. */
+function weave(g: CanvasRenderingContext2D) {
+  const W = g.canvas.width;
+  dots(g, (u, v) => 0.9 + 0.045 * Math.sin(u * 128 * 2 * Math.PI) + 0.035 * Math.sin(v * 128 * 2 * Math.PI));
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 2600; i++) {
+    const x = rnd() * W, y = rnd() * W, len = 8 + rnd() * 46;
+    g.fillStyle = rnd() > 0.5 ? `rgba(255,255,255,${rnd() * 0.3})` : `rgba(70,50,30,${rnd() * 0.16})`;
+    for (const dy of [0, -W]) g.fillRect(x, y + dy, 2, len);
+  }
+}
+
+/** The Mysa's quilting: fine ribs flowing in overlapping waves, each wave cutting across the ribs of the one behind. */
+function quilt(g: CanvasRenderingContext2D) {
+  const T = 2 * Math.PI, N = 5, RIBS = 60;
+  const crest = (k: number, u: number) => k / N + 0.07 * Math.sin(T * (u + k * 0.37)) + 0.03 * Math.sin(T * (2 * u + k * 0.61));
+  dots(g, (u, v) => {
+    // The front-most wave whose crest is above this dot, looking past the edge so the pattern repeats.
+    let k = 2 * N;
+    while (crest(((k % N) + N) % N, u) + Math.floor(k / N) > v) k--;
+    const i = ((k % N) + N) % N, deep = v - crest(i, u) - Math.floor(k / N);
+    const bend = 0.055 * Math.sin(T * (u + i * 0.37 + 0.18)) + 0.03 * Math.sin(T * (2 * u + i * 0.23));
+    const rib = Math.abs(Math.sin(Math.PI * RIBS * (v - bend)));
+    return 0.8 + 0.2 * Math.min(1, rib * 1.5) - 0.1 * Math.exp(-deep * 220);
+  });
+}
+
+/** The mattress's label. */
+function mysa(g: CanvasRenderingContext2D) {
+  const W = g.canvas.width, H = g.canvas.height;
+  g.fillStyle = "#7f878d"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#9aa3a9"; g.fillRect(0, H * 0.36, W, H * 0.64);
+  g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 2;
+  for (let i = 0; i < 9; i++) { g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, H * (0.46 + i * 0.055) + 9 * Math.sin(x / 45 + i * 0.35)); g.stroke(); }
+  g.fillStyle = "#1f2326"; g.font = `900 ${H * 0.1}px ${FONT}`; g.fillText("WOOSA", W * 0.06, H * 0.2);
+  g.font = `${H * 0.17}px ${FONT}`; g.fillText("mysa", W * 0.56, H * 0.24);
+}
+
+/** Skins that repeat over a part, and how wide one repeat is (metres). */
+export const CLOTH: Partial<Record<Skin, number>> = { weave: 0.4, quilt: 1.2 };
+
 const DRAW: Record<Skin, [number, number, (g: CanvasRenderingContext2D) => void]> = {
   brushed: [1024, 3072, brushed], screen: [792, 456, screen], controls: [364, 168, controls], samsung: [368, 96, samsung],
+  weave: [512, 512, weave], quilt: [1024, 1024, quilt], mysa: [512, 330, mysa],
 };
 const made = new Map<Skin, HTMLCanvasElement>();
 
@@ -92,6 +146,7 @@ export function skinTexture(skin: Skin) {
   if (!made.has(skin)) made.set(skin, canvas(...DRAW[skin]));
   const tex = new THREE.CanvasTexture(made.get(skin)!);
   tex.colorSpace = THREE.SRGBColorSpace;
+  if (CLOTH[skin]) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
   return tex;
 }

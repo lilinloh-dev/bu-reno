@@ -1,4 +1,5 @@
 import { ROOMS3D, roomSize } from "./model3d";
+import { woosaBedParts } from "./bed3d";
 import { RS90F, rs90fParts } from "./fridge3d";
 import type { Home, Place3D, Product } from "./types";
 
@@ -8,14 +9,16 @@ import type { Home, Place3D, Product } from "./types";
  */
 
 export type Dims = { w: number; d: number; h: number };
-/** A picture drawn onto a part (src/skins3d.ts). "brushed" runs on across all the piece's parts that have it. */
-export type Skin = "brushed" | "screen" | "controls" | "samsung";
+/** A picture drawn onto a part (src/skins3d.ts). "brushed" runs on across all the piece's parts that have it;
+ *  "weave" and "quilt" are cloth, repeated at their real size and tinted with the part's colour. */
+export type Skin = "brushed" | "screen" | "controls" | "samsung" | "weave" | "quilt" | "mysa";
 /** One box of a piece, relative to the piece's centre (mm), unturned. */
 export type Part = {
   x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; color: string;
   /** box (default); round = a box with soft edges of radius r; cylX / cylY = a cylinder lying along plan x / y;
-   *  panel = a flat sheet at y0, facing +y. */
-  shape?: "box" | "round" | "cylX" | "cylY" | "panel"; r?: number;
+   *  panel = a flat sheet at y0, facing +y; panelX = one at x0, facing -x; headboard = an upright slab across plan y
+   *  with rounded top corners and a dip in the middle, edges softened by r; piping = the cord round that slab's edges. */
+  shape?: "box" | "round" | "cylX" | "cylY" | "panel" | "panelX" | "headboard" | "piping"; r?: number;
   /** Leans the part back by this many degrees (about plan x, top towards -y). */
   tilt?: number; rough?: number; metal?: number; skin?: Skin;
   /** How much of its own colour shows whatever the light (0–1), so dark finishes don't go flat black in the shade. */
@@ -93,7 +96,7 @@ function modelPieces(): Piece[] {
       out.push({
         key: `m:${room}:${g.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, room, label: main.label, approx: true,
         w: x1 - x0, d: y1 - y0, h: Math.max(...blocks.map((b) => b.z1)), x, y, rot: 0,
-        parts: blocks.map((b) => ({ x0: b.x0 - x, x1: b.x1 - x, y0: b.y0 - y, y1: b.y1 - y, z0: b.z0 ?? 0, z1: b.z1, color: b.color })),
+        parts: main.model === "woosa-king" ? woosaBedParts() : blocks.map((b) => ({ x0: b.x0 - x, x1: b.x1 - x, y0: b.y0 - y, y1: b.y1 - y, z0: b.z0 ?? 0, z1: b.z1, color: b.color })),
         start: { room, x, y, rot: 0 },
       });
     }

@@ -16,7 +16,9 @@ export type Opening = { x0: number; y0: number; x1: number; y1: number; bottom: 
 /** A box on the floor plan: x0..x1 × y0..y1, from `z0` (default 0) to `z1` above the floor. */
 export type Block = { label: string; x0: number; y0: number; x1: number; y1: number; z0?: number; z1: number; color: string; approx?: boolean; /** Leave off the labels in the 3D view. */ quiet?: boolean;
   /** Furniture blocks with the same group move together as one piece (e.g. a bed's frame, mattress and headboard). */
-  group?: string };
+  group?: string;
+  /** Drawn as a detailed model (src/bed3d.ts) filling this box, instead of a plain block. */
+  model?: "woosa-king" };
 export type FloorKind = "vinyl" | "kitchen" | "bath" | "yard" | "entrance";
 export type RoomShape = {
   /** The room's floor (mm). Open-plan areas share edges with no wall between them. */
@@ -34,7 +36,7 @@ export type RoomShape = {
 };
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-const OAK = "#a87b4f", LINEN = "#efe8da", WOOD_LIGHT = "#c9a77c";
+const LINEN = "#efe8da", WOOD_LIGHT = "#c9a77c";
 
 export const FLAT = {
   height: 2600,
@@ -112,17 +114,16 @@ export const ROOMS3D: Record<string, RoomShape> = {
       { label: "Aircon fan coil", x0: 11667, y0: 2650, x1: 11887, y1: 3550, z0: 2250, z1: 2550, color: "#f4f4f2", approx: true },
     ],
     furniture: [
-      // King bed (183 × 190 cm mattress) with the headboard on the right-hand (outside) wall, about 95 cm from
-      // the window wall; about 80 cm left at its foot.
-      { label: "King bed (frame ~1.95 × 2.10 m)", group: "bed", x0: 12465, y0: 1300, x1: 14465, y1: 3250, z1: 300, color: OAK },
-      { label: "Mattress 1.83 × 1.90 m", group: "bed", x0: 12525, y0: 1360, x1: 14425, y1: 3190, z0: 300, z1: 560, color: LINEN, quiet: true },
-      { label: "Headboard", group: "bed", x0: 14465, y0: 1300, x1: 14565, y1: 3250, z1: 1100, color: OAK, quiet: true },
-      { label: "Bedside + vanity", x0: 14115, y0: 850, x1: 14565, y1: 1300, z1: 550, color: WOOD_LIGHT },
-      { label: "Bedside", x0: 14115, y0: 3250, x1: 14565, y1: 3700, z1: 550, color: WOOD_LIGHT },
+      // Woosa adjustable king (src/bed3d.ts) with the headboard on the right-hand (outside) wall, about 93 cm from
+      // the window wall; about 79 cm left at its foot.
+      { label: "Woosa adjustable king bed (2.00 × 2.11 m)", group: "bed", model: "woosa-king", x0: 12455, y0: 1275, x1: 14565, y1: 3275, z1: 1200, color: LINEN },
+      { label: "Bedside + vanity", x0: 14115, y0: 825, x1: 14565, y1: 1275, z1: 550, color: WOOD_LIGHT },
+      { label: "Bedside", x0: 14115, y0: 3275, x1: 14565, y1: 3725, z1: 550, color: WOOD_LIGHT },
     ],
     notes: [
       "HDB's 3.25 m is to the outside of the 25 cm outer wall; the clear width is 2.90 m. The size leaves out the entry passage.",
       "The aircon is placed from the tour photos (≈).",
+      "The bed is Woosa's adjustable king, no storage, with a 183 × 190 × 30.5 cm mattress. Frame sizes are from Woosa's adjustable base with storage and the headboard curve from its photo (≈): check with Woosa.",
     ],
   },
 };

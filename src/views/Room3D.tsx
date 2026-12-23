@@ -7,7 +7,7 @@ import { m } from "../plan";
 import { FLAT, NOTES, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
 import { save, saveHome, useApp } from "../store";
 import { clampPlace, footprint, furnitureOf, gaps, isConfirmed, type Dims, type Part, type Piece } from "../furniture3d";
-import { skinTexture } from "../skins3d";
+import { CLOTH, skinTexture } from "../skins3d";
 import { inside, leadsOut, roomAt, walkStep } from "../walk3d";
 import { clippedAt, findSnap, type Snap } from "../snap3d";
 import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
@@ -485,6 +485,38 @@ function clearGroup(g: THREE.Object3D) {
   for (const c of [...g.children]) { disposeTree(c); g.remove(c); }
 }
 
+/** A headboard w × h standing on y = 0: straight sides, wide round shoulders and a shallow dip between two humps. */
+function headboardOutline(w: number, h: number) {
+  const W = w / 2, s = new THREE.Shape(), shoulder = h * 0.68, dip = h * 0.95;
+  s.moveTo(W, 0);
+  s.lineTo(W, shoulder);
+  s.bezierCurveTo(W, h * 0.9, W * 0.84, h, W * 0.62, h);
+  s.bezierCurveTo(W * 0.38, h, W * 0.24, dip, 0, dip);
+  s.bezierCurveTo(-W * 0.24, dip, -W * 0.38, h, -W * 0.62, h);
+  s.bezierCurveTo(-W * 0.84, h, -W, h * 0.9, -W, shoulder);
+  s.lineTo(-W, 0);
+  return s;
+}
+
+/** Lays a repeating cloth over a part at its real size (`tile` metres a repeat), each face from straight on. */
+function clothUv(from: THREE.BufferGeometry, tile: number) {
+  const geo = from.index ? from.toNonIndexed() : from;
+  if (geo !== from) from.dispose();
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  const [a, b, c, n] = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  for (let i = 0; i < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+    n.copy(b).sub(a).cross(c.clone().sub(a));
+    const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z);
+    [a, b, c].forEach((p, k) => {
+      if (y >= x && y >= z) uv.setXY(i + k, p.z / tile, p.x / tile);
+      else if (x >= z) uv.setXY(i + k, p.z / tile, p.y / tile);
+      else uv.setXY(i + k, p.x / tile, p.y / tile);
+    });
+  }
+  return geo;
+}
+
 /** A part's shape in metres, centred on itself (three's y is up, z is plan y). */
 function partGeometry(b: Part): THREE.BufferGeometry {
   const w = (b.x1 - b.x0) / 1000, h = (b.z1 - b.z0) / 1000, d = (b.y1 - b.y0) / 1000;
@@ -494,6 +526,20 @@ function partGeometry(b: Part): THREE.BufferGeometry {
     return b.shape === "cylY" ? g.rotateX(Math.PI / 2) : g.rotateZ(Math.PI / 2);
   }
   if (b.shape === "panel") return new THREE.PlaneGeometry(w, h);
+  if (b.shape === "panelX") return new THREE.PlaneGeometry(d, h).rotateY(-Math.PI / 2);
+  if (b.shape === "headboard" || b.shape === "piping") {
+    const r = (b.r ?? 20) / 1000, outline = headboardOutline(d, h);
+    // Drawn flat, then turned to stand across plan y with its thickness along x.
+    if (b.shape === "headboard") {
+      return new THREE.ExtrudeGeometry(outline, { depth: w - 2 * r, bevelSize: r, bevelOffset: -r, bevelThickness: r, bevelSegments: 6, curveSegments: 24 })
+        .translate(0, -h / 2, r - w / 2).rotateY(Math.PI / 2);
+    }
+    const k = 1 - (0.6 * r) / d, cords = [-1, 1].map((s) => {
+      const at = outline.getSpacedPoints(160).slice(0, -1).map((p) => new THREE.Vector3(p.x * k, p.y * k - h / 2, s * (w / 2 - 0.3 * r)));
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(at), 320, 0.004, 6);
+    });
+    return mergeGeometries(cords)!.rotateY(Math.PI / 2);
+  }
   if (b.shape === "round") return new RoundedBoxGeometry(w, h, d, 4, Math.min((b.r ?? 30) / 1000, w / 2, h / 2, d / 2) * 0.999);
   return new THREE.BoxGeometry(w, h, d);
 }
@@ -527,6 +573,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       if (b.skin) {
         mat.map = skinTexture(b.skin);
         if (b.skin === "samsung") mat.transparent = true;
+        if (CLOTH[b.skin]) { mat.bumpMap = mat.map; mat.bumpScale = b.skin === "quilt" ? 3 : 0.4; }
       }
       if (b.glow) { mat.emissive.copy(mat.color); mat.emissiveMap = mat.map; mat.emissiveIntensity = b.glow; }
       if (p.key === opts.selected) {
@@ -534,7 +581,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
         mat.emissive.set("#ff8a3d"); mat.emissiveMap = null; mat.emissiveIntensity = b.glow ? 0.05 : 0.18;
       }
       if (b.opacity) { mat.transparent = true; mat.opacity = b.opacity; mat.depthWrite = false; }
-      const geo = partGeometry(b);
+      const cloth = b.skin && CLOTH[b.skin], geo = cloth ? clothUv(partGeometry(b), cloth) : partGeometry(b);
       if (b.skin === "brushed") spreadUv(geo, b, p);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set((b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000);

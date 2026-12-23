@@ -26,7 +26,7 @@ function edgesOf(mesh: THREE.Mesh): Edges | null {
   if (known.has(geo)) return known.get(geo)!;
   let found: Edges | null = null;
   if (geo instanceof THREE.CylinderGeometry) found = { pts: pairs(new THREE.EdgesGeometry(geo, 30)), round: true };
-  else if (geo instanceof THREE.BoxGeometry) {
+  else if (geo instanceof THREE.BoxGeometry || geo instanceof THREE.ExtrudeGeometry) {
     // The box around it, so rounded cushions and arms measure at their full size. Thresholds are too thin to count.
     geo.computeBoundingBox();
     const size = geo.boundingBox!.getSize(new THREE.Vector3()), mid = geo.boundingBox!.getCenter(new THREE.Vector3());
