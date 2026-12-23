@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { imgUrl, money, remove, reportError, save, uid, useApp } from "../store";
 import { ID_CRITERIA, scoreSummary } from "../types";
 import type { Designer, DesignerLog, DesignerStatus, Scores, WisprNote } from "../types";
@@ -272,7 +272,7 @@ export function DesignerForm({ designer, onClose }: { designer: Designer; onClos
 
       <h3>Next</h3>
       <div className="row">
-        <Field label="Next appointment" hint="Date, and the time if you know it"><input type="datetime-local" value={d.nextAppt?.includes("T") ? d.nextAppt : d.nextAppt ? `${d.nextAppt}T00:00` : ""} onChange={(e) => up({ nextAppt: e.target.value.replace(/T00:00$/, "") || undefined })} /></Field>
+        <Field label="Next appointment" hint="Date, and the time if you know it"><ApptInput value={d.nextAppt} onChange={(nextAppt) => up({ nextAppt })} /></Field>
         <Field label="What for"><input value={d.nextApptWhat || ""} onChange={(e) => up({ nextApptWhat: e.target.value })} placeholder="e.g. Showroom visit, layout review" /></Field>
       </div>
       <div className="row">
@@ -456,31 +456,102 @@ function DesignerCard({ d, onEdit, onPlan }: { d: Designer; onEdit: () => void; 
   );
 }
 
-/** Columns the table can show; the firm and its layout always come first. */
-const COLUMNS: { key: string; label: string; cell: (d: Designer, ctx: { t: string; onPlan: (id: string) => void; onEdit: (d: Designer) => void }) => JSX.Element | string; cls?: (d: Designer, t: string) => string }[] = [
-  { key: "status", label: "Status", cell: (d) => <span className={`pill id-${d.status}`}>{ID_STATUS[d.status]}</span> },
-  { key: "designer", label: "Ask for", cell: (d) => <span className="clamp">{d.designer || "—"}</span> },
-  { key: "contacted", label: "Contacted", cls: () => "nowrap", cell: (d) => <>{d.contactedOn ? day(d.contactedOn) : "—"}{d.channel ? <><br /><small className="muted">{d.channel}</small></> : null}</> },
-  { key: "source", label: "Found via", cell: (d) => d.source || "—" },
-  { key: "phone", label: "Phone", cls: () => "nowrap", cell: (d) => d.phone ? <a href={waLink(d.phone)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{d.phone}</a> : "—" },
-  { key: "meeting", label: "Met on", cls: () => "nowrap", cell: (d) => d.meetingOn ? day(d.meetingOn) : "—" },
-  { key: "nextAppt", label: "Next appt", cell: (d) => <NextAppt d={d} /> },
-  { key: "quote", label: "Quote", cls: () => "num", cell: (d) => d.quote ? money(d.quote) : <span className="muted">Not yet</span> },
-  { key: "timeline", label: "Timeline", cell: (d, { onPlan }) => <><span className="clamp">{d.timeline || "—"}</span><button className="link nowrap" onClick={(e) => { e.stopPropagation(); onPlan(d.id); }}>{d.plan?.length ? planSpan(d.plan) : "+ Their plan"}</button></> },
-  { key: "payment", label: "Payment", cell: (d) => <span className="clamp">{d.paymentTerms || "—"}</span> },
-  { key: "warranty", label: "Warranty", cell: (d) => <span className="clamp">{d.warranty || "—"}</span> },
-  { key: "credentials", label: "Credentials", cell: (d) => <Credentials d={d} /> },
-  { key: "rating", label: "Rating", cls: () => "nowrap", cell: (d) => d.rating ? <Stars value={d.rating} /> : "—" },
+/** A date box that ignores a half-typed date instead of clearing what was there. */
+function DateInput({ value, onChange, label }: { value?: string; onChange: (v: string) => void; label: string }) {
+  return <input type="date" value={value || ""} onChange={(e) => { if (!e.target.validity.badInput) onChange(e.target.value); }} aria-label={label} />;
+}
+/** Date and optional time: midnight means no time was given. */
+function ApptInput({ value, onChange }: { value?: string; onChange: (v?: string) => void }) {
+  return <input type="datetime-local" value={value?.includes("T") ? value : value ? `${value}T00:00` : ""} onChange={(e) => { if (!e.target.validity.badInput) onChange(e.target.value.replace(/T00:00$/, "") || undefined); }} aria-label="Next appointment" />;
+}
+function Pick({ value, options, onChange, label }: { value?: string; options: string[]; onChange: (v: string) => void; label: string }) {
+  // A saved value that isn't one of the choices (e.g. set by the connector) stays selectable.
+  const all = value && !options.includes(value) ? [value, ...options] : options;
+  return <select value={value || ""} onChange={(e) => onChange(e.target.value)} aria-label={label}><option value="">—</option>{all.map((o) => <option key={o}>{o}</option>)}</select>;
+}
+/** Text in a cell. Enter saves; in `multi` boxes Enter adds a line, and Ctrl/⌘+Enter or tapping away saves. */
+function CellText({ value, onChange, label, multi }: { value?: string; onChange: (v: string) => void; label: string; multi?: boolean }) {
+  const rows = Math.min(10, Math.max(multi ? 4 : 2, Math.ceil((value || "").length / 26), (value || "").split("\n").length));
+  return <textarea rows={rows} data-multi={multi || undefined} value={value || ""} onChange={(e) => onChange(e.target.value)} aria-label={label} />;
+}
+
+type CellCtx = { v: Designer; up: (p: Partial<Designer>, done?: boolean) => void; quote: string; setQuote: (q: string) => void };
+type CellEditor = (c: CellCtx) => JSX.Element;
+const text = (k: "firm" | "designer" | "timeline" | "paymentTerms" | "warranty" | "pros" | "cons" | "nextStep", multi?: boolean): CellEditor =>
+  function TextCell({ v, up }) { return <CellText value={v[k]} onChange={(t) => up({ [k]: t })} label={k} multi={multi} />; };
+
+/** A cell being edited. Enter or tapping away saves, Esc cancels; only the fields that changed are sent. */
+function EditCell({ d, edit, onDone }: { d: Designer; edit: CellEditor; onDone: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [patch, setPatch] = useState<Partial<Designer>>({});
+  const quoteWas = d.quote ? String(d.quote) : "";
+  const [quote, setQuote] = useState(quoteWas);
+  const commit = (p = patch) => {
+    const out = { ...p };
+    if ("firm" in out) {
+      out.firm = out.firm?.trim();
+      if (!out.firm) { reportError("The firm needs a name"); return onDone(); }
+    }
+    if (quote !== quoteWas) {
+      const q = quote.trim() ? Number(quote.replace(/[,$\s]/g, "")) : undefined;
+      if (q !== undefined && (!Number.isFinite(q) || q < 0)) return reportError("The quote should be a number");
+      out.quote = q;
+    }
+    const changed = (Object.keys(out) as (keyof Designer)[]).some((k) => (out[k] || "") !== (d[k] || ""));
+    if (changed) save("designers", { id: d.id, ...out } as Designer);
+    onDone();
+  };
+  const latest = useRef(commit);
+  latest.current = commit;
+  useEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>("input, select, textarea, button");
+    el?.focus();
+    if (el instanceof HTMLTextAreaElement) el.setSelectionRange(el.value.length, el.value.length);
+    // Not blur: Safari doesn't focus buttons, so a tap on a star would look like leaving the cell.
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) latest.current(); };
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("focusin", away);
+    return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("focusin", away); };
+  }, []);
+  const up = (p: Partial<Designer>, done?: boolean) => { const next = { ...patch, ...p }; setPatch(next); if (done) commit(next); };
+  return (
+    <div ref={box} className="cell-edit" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => {
+      e.stopPropagation();
+      if (e.nativeEvent.isComposing) return;
+      if (e.key === "Escape") onDone();
+      const el = e.target as HTMLElement;
+      if (e.key === "Enter" && el.tagName !== "BUTTON" && el.tagName !== "SELECT" && !e.shiftKey && (!el.dataset.multi || e.ctrlKey || e.metaKey)) { e.preventDefault(); commit(); }
+    }}>
+      {edit({ v: { ...d, ...patch }, up, quote, setQuote })}
+    </div>
+  );
+}
+
+/** Columns the table can show; the firm and its layout always come first. Ones without `edit` are worked out from the form, so they open it. */
+const COLUMNS: { key: string; label: string; edit?: CellEditor; cell: (d: Designer, ctx: { t: string; onPlan: (id: string) => void; onEdit: (d: Designer) => void }) => JSX.Element | string; cls?: (d: Designer, t: string) => string }[] = [
+  { key: "status", edit: ({ v, up }) => <select value={v.status} onChange={(e) => up({ status: e.target.value as DesignerStatus }, true)} aria-label="Status">{Object.entries(ID_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>, label: "Status", cell: (d) => <span className={`pill id-${d.status}`}>{ID_STATUS[d.status]}</span> },
+  { key: "designer", edit: text("designer"), label: "Ask for", cell: (d) => <span className="clamp">{d.designer || "—"}</span> },
+  { key: "contacted", edit: ({ v, up }) => <><DateInput value={v.contactedOn} onChange={(contactedOn) => up({ contactedOn })} label="Date contacted" /><Pick value={v.channel} options={CHANNELS} onChange={(channel) => up({ channel })} label="How" /></>, label: "Contacted", cls: () => "nowrap", cell: (d) => <>{d.contactedOn ? day(d.contactedOn) : "—"}{d.channel ? <><br /><small className="muted">{d.channel}</small></> : null}</> },
+  { key: "source", edit: ({ v, up }) => <Pick value={v.source} options={SOURCES} onChange={(source) => up({ source }, true)} label="Found via" />, label: "Found via", cell: (d) => d.source || "—" },
+  { key: "phone", edit: ({ v, up }) => <input type="tel" value={v.phone || ""} onChange={(e) => up({ phone: e.target.value })} aria-label="Phone" />, label: "Phone", cls: () => "nowrap", cell: (d) => d.phone ? <>{d.phone}<br /><a href={waLink(d.phone)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>WhatsApp ↗</a></> : "—" },
+  { key: "meeting", edit: ({ v, up }) => <DateInput value={v.meetingOn} onChange={(meetingOn) => up({ meetingOn })} label="Met on" />, label: "Met on", cls: () => "nowrap", cell: (d) => d.meetingOn ? day(d.meetingOn) : "—" },
+  { key: "nextAppt", edit: ({ v, up }) => <><ApptInput value={v.nextAppt} onChange={(nextAppt) => up({ nextAppt })} /><input value={v.nextApptWhat || ""} onChange={(e) => up({ nextApptWhat: e.target.value })} placeholder="What for" aria-label="What for" /></>, label: "Next appt", cell: (d) => <NextAppt d={d} /> },
+  { key: "quote", edit: ({ quote, setQuote }) => <input inputMode="decimal" value={quote} onChange={(e) => setQuote(e.target.value)} placeholder="e.g. 48000" aria-label="Quote (S$)" />, label: "Quote", cls: () => "num", cell: (d) => d.quote ? money(d.quote) : <span className="muted">Not yet</span> },
+  { key: "timeline", edit: text("timeline"), label: "Timeline", cell: (d, { onPlan }) => <><span className="clamp">{d.timeline || "—"}</span><button className="link nowrap" onClick={(e) => { e.stopPropagation(); onPlan(d.id); }}>{d.plan?.length ? planSpan(d.plan) : "+ Their plan"}</button></> },
+  { key: "payment", edit: text("paymentTerms"), label: "Payment", cell: (d) => <span className="clamp">{d.paymentTerms || "—"}</span> },
+  { key: "warranty", edit: text("warranty"), label: "Warranty", cell: (d) => <span className="clamp">{d.warranty || "—"}</span> },
+  { key: "credentials", edit: ({ v, up }) => <><label className="check"><input type="checkbox" checked={!!v.caseTrust} onChange={(e) => up({ caseTrust: e.target.checked })} />CaseTrust</label><label className="check"><input type="checkbox" checked={!!v.hdbLicensed} onChange={(e) => up({ hdbLicensed: e.target.checked })} />HDB licensed</label><Stars value={v.rating} onChange={(rating) => up({ rating })} /></>, label: "Credentials", cell: (d) => <Credentials d={d} /> },
+  { key: "rating", edit: ({ v, up }) => <Stars value={v.rating} onChange={(rating) => up({ rating }, true)} />, label: "Rating", cls: () => "nowrap", cell: (d) => d.rating ? <Stars value={d.rating} /> : "—" },
   { key: "score", label: "Score", cls: () => "nowrap", cell: (d) => <ScoreBadge scores={d.scores} /> },
-  { key: "sure", label: "How sure", cls: () => "nowrap", cell: (d) => <Sure value={d.confidence} /> },
-  { key: "offer", label: "Offer", cell: (d) => <Offer d={d} compact /> },
-  { key: "pros", label: "Pros", cell: (d) => <span className="clamp">{d.pros || "—"}</span> },
-  { key: "cons", label: "Cons", cell: (d) => <span className="clamp">{d.cons || "—"}</span> },
+  { key: "sure", edit: ({ v, up }) => <select value={v.confidence || ""} onChange={(e) => up({ confidence: Number(e.target.value) || undefined }, true)} aria-label="How sure, out of 10"><option value="">—</option>{Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1}/10</option>)}</select>, label: "How sure", cls: () => "nowrap", cell: (d) => <Sure value={d.confidence} /> },
+  { key: "offer", edit: ({ v, up }) => <><CellText value={v.offer} onChange={(offer) => up({ offer })} label="Offer" multi /><small className="muted">Commit by</small><DateInput value={v.offerBy} onChange={(offerBy) => up({ offerBy })} label="Commit by" /></>, label: "Offer", cell: (d) => <Offer d={d} compact /> },
+  { key: "pros", edit: text("pros", true), label: "Pros", cell: (d) => <span className="clamp">{d.pros || "—"}</span> },
+  { key: "cons", edit: text("cons", true), label: "Cons", cell: (d) => <span className="clamp">{d.cons || "—"}</span> },
   { key: "checklist", label: "Checklist", cell: (d) => <Checklist d={d} compact /> },
   { key: "wispr", label: "Wispr", cls: () => "nowrap", cell: (d, { onEdit }) => <WisprBadge d={d} onOpen={() => onEdit(d)} /> },
   { key: "last", label: "Last contact", cell: (d) => { const l = lastLog(d); return l ? <><small className="muted">{day(l.date)} · {l.kind}</small><br /><span className="clamp">{l.note.replace(/^#+\s+/gm, "").replace(/^[-•*]\s+/gm, "· ")}</span></> : "—"; } },
-  { key: "nextStep", label: "Next step", cell: (d) => <span className="clamp">{d.nextStep || "—"}</span> },
-  { key: "followUp", label: "Follow up", cls: (d, t) => `nowrap${isDue(d, t) ? " due" : ""}`, cell: (d) => d.followUp ? day(d.followUp) : "—" },
+  { key: "nextStep", edit: text("nextStep"), label: "Next step", cell: (d) => <span className="clamp">{d.nextStep || "—"}</span> },
+  { key: "followUp", edit: ({ v, up }) => <DateInput value={v.followUp} onChange={(followUp) => up({ followUp })} label="Follow up" />, label: "Follow up", cls: (d, t) => `nowrap${isDue(d, t) ? " due" : ""}`, cell: (d) => d.followUp ? day(d.followUp) : "—" },
 ];
 const DEFAULT_COLUMNS = ["status", "designer", "contacted", "nextAppt", "quote", "timeline", "warranty", "credentials", "score", "sure", "offer", "checklist", "nextStep", "followUp"];
 const savedColumns = () => {
@@ -502,20 +573,33 @@ function ColumnPicker({ cols, onChange }: { cols: string[]; onChange: (c: string
   );
 }
 
-/** One row per ID, one column per chosen field. */
+/** One row per ID, one column per chosen field. Tap a cell to edit it in place. */
 function DesignerTable({ list, cols, onEdit, onPlan }: { list: Designer[]; cols: string[]; onEdit: (d: Designer) => void; onPlan: (id: string) => void }) {
   const t = today();
   const shown = COLUMNS.filter((c) => cols.includes(c.key));
+  const [cell, setCell] = useState<string | null>(null);
+  const editable = (d: Designer, key: string, label: string, edit: CellEditor, cls: string, view: JSX.Element | string) => {
+    const id = `${d.id}:${key}`;
+    if (cell === id) return <td key={key} className={`${cls} editing`}><EditCell d={d} edit={edit} onDone={() => setCell((c) => (c === id ? null : c))} /></td>;
+    return (
+      <td key={key} className={`${cls} can-edit`} tabIndex={0} title={`Edit ${label.toLowerCase()}`} onClick={() => setCell(id)}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && e.key === "Enter") { e.preventDefault(); setCell(id); } }}>{view}</td>
+    );
+  };
   return (
     <div className="card compare id-table">
       <table style={{ minWidth: Math.max(600, 290 + shown.length * 110) }}>
         <thead><tr><th>Firm</th><th>Layout</th>{shown.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
         <tbody>
           {list.map((d) => (
-            <tr key={d.id} onClick={() => onEdit(d)}>
-              <td className="firm"><b>{d.firm}</b></td>
+            <tr key={d.id}>
+              {editable(d, "firm", "Firm", text("firm"), "firm", <><b>{d.firm}</b><button className="link" onClick={(e) => { e.stopPropagation(); onEdit(d); }}>Open ›</button></>)}
               <td><Layout d={d} small /></td>
-              {shown.map((c) => <td key={c.key} className={c.cls?.(d, t)}>{c.cell(d, { t, onPlan, onEdit })}</td>)}
+              {shown.map((c) => {
+                const view = c.cell(d, { t, onPlan, onEdit });
+                return c.edit ? editable(d, c.key, c.label, c.edit, c.cls?.(d, t) || "", view)
+                  : <td key={c.key} className={`${c.cls?.(d, t) || ""} opens`} title={`Open ${d.firm}`} onClick={() => onEdit(d)}>{view}</td>;
+              })}
             </tr>
           ))}
         </tbody>
@@ -573,7 +657,7 @@ export default function Designers() {
         <Empty>{designers.length ? "No IDs match this filter." : "No IDs logged yet."}<br />{!designers.length && <button className="primary" onClick={() => setEditing(blankDesigner())}>Log the first one</button>}</Empty>
       ) : (
         view === "table"
-          ? <DesignerTable list={list} cols={cols} onEdit={setEditing} onPlan={setPlanFor} />
+          ? <><p className="muted small">Tap a cell to edit it. Tap away or press Enter to save, Esc to cancel.</p><DesignerTable list={list} cols={cols} onEdit={setEditing} onPlan={setPlanFor} /></>
           : <div className="id-grid">{list.map((d) => <DesignerCard key={d.id} d={d} onEdit={() => setEditing(d)} onPlan={() => setPlanFor(d.id)} />)}</div>
       )}
 

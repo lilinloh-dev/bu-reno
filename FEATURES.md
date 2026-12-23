@@ -110,7 +110,7 @@ Version 0.1.0 · Last updated 2026-12-23
   Files: `src/views/Designers.tsx` · Added 2026-12-04
 - **Designer scorecard** (`live`, user) — Seven criteria (listening, clarity, ideas, quote, references, management, rapport) scored 1–5 with an average badge and notes.
   Files: `src/views/Designers.tsx`, `src/types.ts` · Added 2026-12-08
-- **Designers table view** (`live`, user) — Cards or table toggle for the IDs list with aligned field rows.
+- **Designers table view** (`live`, user) — Cards or table toggle for the IDs list with aligned field rows. In the table, tap a cell to edit it in place (text, dates, choices, quote, stars): Enter or tapping away saves, Esc cancels. Score, checklist, Wispr and last contact open the ID's form.
   Files: `src/views/Designers.tsx` · Added 2026-12-08
 - **Drag ideas onto the checklist** (`live`, user) — Link an idea to a type in a room's checklist (e.g. Bed → Storage bed) or to an item as a whole. Dragging an idea card opens a drop panel at the side with the room's checklist, so there's no scrolling up to it: rest on an item to open its types, drop on a type or on the item. The page also scrolls when dragging near its top or bottom edge, and the checklist itself accepts drops too (hovering a closed item opens it). Each idea card's ☑ Link button links without dragging (also on phones), as does the Checklist field in the idea's edit form. Linked ideas show as small chips (photo and title) under the type: tap to open the idea, × to unlink. Each item shows how many ideas are linked, and each idea card lists its links.
   Files: `src/views/Checklist.tsx`, `src/views/Rooms.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-18
@@ -432,6 +432,7 @@ Version 0.1.0 · Last updated 2026-12-23
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-23 — IDs table: edit cells in place. Clearing a saved number or appointment now sticks after a reload.
 - 2026-12-23 — IDs: remove a layout straight from the card or table.
 - 2026-12-23 — IDs: each ID's layout beside its name, with attach and paste on the card and in the tables; photo pickers take PDFs.
 - 2026-12-23 — 3D view: Walk through, to walk around the flat at eye level from room to room.

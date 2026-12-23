@@ -370,6 +370,13 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .col-menu .link { grid-column: 1 / -1; justify-self: start; }
 .id-table td { vertical-align: top; max-width: 220px; }
 .id-table td.firm { min-width: 170px; }
+.compare.id-table tbody tr, .compare.id-table tbody tr:hover { cursor: default; background: none; }
+.id-table td.can-edit { cursor: text; }
+.id-table td.opens { cursor: pointer; }
+.id-table td.can-edit:hover, .id-table td.can-edit:focus-visible, .id-table td.opens:hover { background: var(--accent-soft); }
+.id-table td.editing { background: var(--accent-soft); max-width: none; white-space: normal; }
+.cell-edit { display: flex; flex-direction: column; gap: .3rem; min-width: 190px; }
+.cell-edit input:not([type="checkbox"]), .cell-edit select, .cell-edit textarea { min-height: 36px; padding: .35rem .5rem; border-color: var(--accent); }
 .id-table td.due { color: var(--red); font-weight: 650; }
 .stars { display: inline-flex; gap: .05rem; color: #d8cdc0; }
 .stars i { font-style: normal; } .stars .on { color: #c8902c; }

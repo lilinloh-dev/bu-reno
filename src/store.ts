@@ -63,7 +63,9 @@ export function save<K extends CollectionName>(col: K, item: Collections[K][numb
   const list = state[col] as { id: string }[];
   const exists = list.some((x) => x.id === item.id);
   set({ ...state, [col]: exists ? list.map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [...list, item] });
-  return tracked(() => api(`/api/c/${col}/${item.id}`, { method: "PUT", body: JSON.stringify(item) }));
+  // The server merges what it's sent, so a cleared field has to go as null: JSON drops undefined and the old value would come back.
+  const body = exists ? Object.fromEntries(Object.entries(item).map(([k, v]) => [k, v === undefined ? null : v])) : item;
+  return tracked(() => api(`/api/c/${col}/${item.id}`, { method: "PUT", body: JSON.stringify(body) }));
 }
 
 export function remove(col: CollectionName, id: string) {

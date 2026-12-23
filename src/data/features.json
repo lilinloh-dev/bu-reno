@@ -516,7 +516,7 @@
       "id": "ids-table-view",
       "name": "Designers table view",
       "category": "Frontend — UI & Interactions",
-      "description": "Cards or table toggle for the IDs list with aligned field rows.",
+      "description": "Cards or table toggle for the IDs list with aligned field rows. In the table, tap a cell to edit it in place (text, dates, choices, quote, stars): Enter or tapping away saves, Esc cancels. Score, checklist, Wispr and last contact open the ID's form.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2649,6 +2649,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-23",
+      "summary": "IDs table: edit cells in place. Clearing a saved number or appointment now sticks after a reload."
+    },
     {
       "date": "2026-12-23",
       "summary": "IDs: remove a layout straight from the card or table."
