@@ -12,7 +12,7 @@ import { area } from "./plan";
 
 export type Pt = [number, number];
 /** A door or window: its footprint in the wall (x0..x1 × y0..y1) and from `bottom` to `top` above the floor. */
-export type Opening = { x0: number; y0: number; x1: number; y1: number; bottom: number; top: number; kind: "door" | "window"; label: string; approx?: boolean };
+export type Opening = { x0: number; y0: number; x1: number; y1: number; bottom: number; top: number; kind: "door" | "window" | "gap"; label: string; approx?: boolean };
 /** A box on the floor plan: x0..x1 × y0..y1, from `z0` (default 0) to `z1` above the floor. */
 export type Block = { label: string; x0: number; y0: number; x1: number; y1: number; z0?: number; z1: number; color: string; approx?: boolean; /** Leave off the labels in the 3D view. */ quiet?: boolean;
   /** Furniture blocks with the same group move together as one piece (e.g. a bed's frame, mattress and headboard). */
@@ -36,7 +36,7 @@ export type RoomShape = {
 };
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-const LINEN = "#efe8da", WOOD_LIGHT = "#c9a77c";
+const LINEN = "#efe8da";
 
 export const FLAT = {
   height: 2600,
@@ -84,6 +84,17 @@ export const FLAT = {
   ] as Opening[],
 };
 
+/**
+ * The doors and windows with the wall between the kitchen and service yard as HDB built it, or with both its sides
+ * and the door taken out, as marked on our plan. The beam over it (from door height up) stays either way.
+ */
+const YARD_WALL = 8600;
+const YARD_OPEN: Opening[] = [
+  ...FLAT.openings.filter((o) => o.x0 !== YARD_WALL),
+  { x0: YARD_WALL, y0: 7090, x1: 8699, y1: 9652, bottom: 0, top: 2130, kind: "gap", label: "Kitchen to yard opening" },
+];
+export const openingsFor = (yardOpen: boolean) => (yardOpen ? YARD_OPEN : FLAT.openings);
+
 /** Rooms in 3D, by the app's room id. */
 export const ROOMS3D: Record<string, RoomShape> = {
   r_living_dining: {
@@ -95,7 +106,7 @@ export const ROOMS3D: Record<string, RoomShape> = {
   },
   r_corridor: { outline: rect(5650, 3985, 10200, 5135), floor: "vinyl", eye: { x: 5900, y: 4560, look: 90 } },
   r_kitchen: {
-    outline: rect(4647, 7090, 8600, 9652), floor: "kitchen", eye: { x: 5100, y: 8400, look: 90 },
+    outline: rect(4647, 7090, 8600, 9652), floor: "kitchen", eye: { x: 5800, y: 8450, look: 90 },
     notes: ["Open to the dining area along the top."],
   },
   r_entrance: { outline: rect(2600, 6840, 4405, 8322), floor: "entrance", eye: { x: 3500, y: 8100, look: 0 }, notes: ["Open to the living room along the top."] },
@@ -110,15 +121,10 @@ export const ROOMS3D: Record<string, RoomShape> = {
     floor: "vinyl",
     size: { x0: 11667, y0: 346, x1: 14565, y1: 5135 },
     eye: { x: 12000, y: 4600, look: 25 },
-    fixtures: [
-      { label: "Aircon fan coil", x0: 11667, y0: 2650, x1: 11887, y1: 3550, z0: 2250, z1: 2550, color: "#f4f4f2", approx: true },
-    ],
     furniture: [
-      // Woosa adjustable king (src/bed3d.ts) with the headboard on the right-hand (outside) wall, about 93 cm from
-      // the window wall; about 79 cm left at its foot.
-      { label: "Woosa adjustable king bed (2.00 × 2.11 m)", group: "bed", model: "woosa-king", x0: 12455, y0: 1275, x1: 14565, y1: 3275, z1: 1200, color: LINEN },
-      { label: "Bedside + vanity", x0: 14115, y0: 825, x1: 14565, y1: 1275, z1: 550, color: WOOD_LIGHT },
-      { label: "Bedside", x0: 14115, y0: 3275, x1: 14565, y1: 3725, z1: 550, color: WOOD_LIGHT },
+      // Woosa adjustable king (src/bed3d.ts) with the headboard on the right-hand (outside) wall, 65 cm from
+      // the window wall as marked on our plan; about 79 cm left at its foot.
+      { label: "Woosa adjustable king bed (2.00 × 2.11 m)", group: "bed", model: "woosa-king", x0: 12455, y0: 996, x1: 14565, y1: 2996, z1: 1200, color: LINEN },
     ],
     notes: [
       "HDB's 3.25 m is to the outside of the 25 cm outer wall; the clear width is 2.90 m. The size leaves out the entry passage.",
@@ -130,7 +136,7 @@ export const ROOMS3D: Record<string, RoomShape> = {
 
 export const NOTES = [
   "Walls, doors and windows: measured from a SketchUp model of HDB's 5-room Type 3, mirrored to match our unit. Sizes are clear floor, wall face to wall face.",
-  "Rough furniture is from the room's ideas, for scale. Confirmed Buy list items can be placed with their real sizes, and Arrange moves things around (saved for both of you).",
+  "Carpentry, appliances and furniture are from our marked-up plan (24 Dec 2026) and the ID meeting; ≈ means scaled off the drawing, so measure on site. Confirmed Buy list items can be placed with their real sizes, and Arrange moves things around (saved for both of you).",
 ];
 
 export const hasModel = (roomId: string) => roomId in ROOMS3D;

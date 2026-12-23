@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-23
+Version 0.1.0 · Last updated 2026-12-24
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -20,7 +20,7 @@ Version 0.1.0 · Last updated 2026-12-23
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 17 | 17 | 0 |
+| Frontend — Pages & Navigation | 20 | 20 | 0 |
 | Frontend — UI & Interactions | 57 | 57 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -37,13 +37,19 @@ Version 0.1.0 · Last updated 2026-12-23
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **181** | **180** | **1** |
+| **Total** | **184** | **183** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
   Files: `src/views/Tour.tsx`, `src/views/ZoomButtons.tsx`, `src/tour.ts`, `src/pano.ts` · Added 2026-12-10
-- **3D view of the flat** (`live`, user) — Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, rough furniture from a room's ideas, and in the master bedroom the Woosa adjustable king bed (no storage) with its curved headboard, upholstered frame and Mysa mattress, modelled from its photo and Woosa's listed sizes. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size (sofas are modelled as sofas: base, seat and back cushions per seat, bolster arms on wood side frames or padded arms on legs, coloured from the item's colour and specs; the Samsung RS90F65D3FSS fridge is modelled from its product photos, with its screen, water and ice dispenser, brushed black doors and recessed handles, and stands in the kitchen even while still being considered; tap its doors to swing them open and see the shelves, drawers and door bins (a typical inside, not measured); the Samsung WD12BB944DGBSP washer dryer is modelled the same way and stands in the service yard, its round door opening on the drum; other items are boxes), read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you. 📏 Measure: tap one end then the other (on a wall, the floor or furniture) to see the distance, with how much is across and how much up; each end snaps to the nearest visible corner or edge of a wall, frame, fixture or furniture, or straight across from the first end (can be switched off); Shift keeps it straight, and measurements last until you change room or close the view. Walk through: walk around the whole flat at eye level from the room you were in (or the entrance), through the doors, stopped by walls and furniture; drag or Q / E (turn) and R / F (up, down) to look, W A S D / arrow keys / on-screen stick to move, + and − buttons (or pinch, scroll, + / - keys) to zoom, with a plan showing where you are and which way you face (tap a room to jump there).
+- **3D view of the flat** (`live`, user) — Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, furniture from our marked-up plan, and in the master bedroom the Woosa adjustable king bed (no storage) with its curved headboard, upholstered frame and Mysa mattress, modelled from its photo and Woosa's listed sizes. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size (sofas are modelled as sofas: base, seat and back cushions per seat, bolster arms on wood side frames or padded arms on legs, coloured from the item's colour and specs; the Samsung RS90F65D3FSS fridge is modelled from its product photos, with its screen, water and ice dispenser, brushed black doors and recessed handles, and stands in the kitchen even while still being considered; tap its doors to swing them open and see the shelves, drawers and door bins (a typical inside, not measured); the Samsung WD12BB944DGBSP washer dryer is modelled the same way and stands in the service yard, its round door opening on the drum; other items are boxes), read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you. 📏 Measure: tap one end then the other (on a wall, the floor or furniture) to see the distance, with how much is across and how much up; each end snaps to the nearest visible corner or edge of a wall, frame, fixture or furniture, or straight across from the first end (can be switched off); Shift keeps it straight, and measurements last until you change room or close the view. Walk through: walk around the whole flat at eye level from the room you were in (or the entrance), through the doors, stopped by walls and furniture; drag or Q / E (turn) and R / F (up, down) to look, W A S D / arrow keys / on-screen stick to move, + and − buttons (or pinch, scroll, + / - keys) to zoom, with a plan showing where you are and which way you face (tap a room to jump there).
   Files: `src/views/Room3D.tsx`, `src/views/ZoomButtons.tsx`, `src/model3d.ts`, `src/walk3d.ts`, `src/snap3d.ts`, `src/furniture3d.ts`, `src/views/Rooms.tsx`, `src/fridge3d.ts`, `src/skins3d.ts`, `src/bed3d.ts`, `src/washer3d.ts` · Added 2026-12-15
+- **3D view: CAD file download** (`live`, user) — Downloads the plan as a DXF (AutoCAD R12, millimetres, 1:1) with one layer for each item; hidden items come in with their layer off. For handing to an ID.
+  Files: `src/dxf.ts`, `src/views/Room3D.tsx` · Added 2026-12-24
+- **3D view: fit-out from the marked-up plan** (`live`, user) — Around 110 pieces from the marked-up floor plan and the ID meeting, each at real size: window settee, TV wall, dining for 8, island with stools, kitchen run (hob, oven, dishwasher, sink), microwave cabinet, pantry, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, laundry rack, pole wardrobe, dressing table, both bathrooms, aircon, fans, lights and doors. Inside doors, the shelter door and the gate swing when tapped. Pieces the plan places go to its spots; anything moved since is kept. _Positions are scaled off the drawing (≈); each piece says whether it's from the plan, the notes or a guess._
+  Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/model3d.ts` · Added 2026-12-24
+- **3D view: Layers (show and hide)** (`live`, user) — 👁 Layers lists everything in the room or flat by kind; tick to show or hide a single item or a whole kind, tap a name to light it up with its size. A switch puts back the kitchen–service yard wall. Remembered on the device (reno.3dOff, reno.3dYardWall).
+  Files: `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
 - **App shell with tab navigation** (`live`, user) — Six tabs (Home, Rooms, To-do, IDs, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px. Furniture & appliances live in the Rooms tab.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
 - **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #todos…) via history.replaceState, so reloads and bookmarks land on the same tab. #buy (the old Buy list tab) opens Rooms → Furniture.
@@ -436,6 +442,8 @@ Version 0.1.0 · Last updated 2026-12-23
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-24 — 3D view: 👁 Layers shows or hides each item, and a CAD file (.dxf) download with a layer for each.
+- 2026-12-24 — 3D view: the whole flat fitted out from our marked-up plan, with the Dreame X60 Master (no water tank) under the yard sink.
 - 2026-12-23 — IDs: attach PDFs of the Wispr summary and transcript from the table, card or form.
 - 2026-12-23 — IDs: a requirements checklist of nine things we need, ticked per ID, with a count on cards and in the table.
 - 2026-12-23 — 3D view: the Samsung 12/8 kg washer dryer (WD12BB944DGBSP) modelled from its photos at its real size, in the service yard's left corner; tap its door to open it.

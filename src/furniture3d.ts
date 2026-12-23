@@ -2,6 +2,7 @@ import { ROOMS3D, roomSize } from "./model3d";
 import { woosaBedParts } from "./bed3d";
 import { RS90F, rs90fParts } from "./fridge3d";
 import { WD12BB, wd12bbParts } from "./washer3d";
+import { FITOUT, PLAN_VERSION, type Category, type Source } from "./fitout3d";
 import type { Home, Place3D, Product } from "./types";
 
 /**
@@ -19,8 +20,9 @@ export type Part = {
   /** box (default); round = a box with soft edges of radius r; cylX / cylY = a cylinder lying along plan x / y;
    *  panel = a flat sheet at y0, facing +y; panelX = one at x0, facing -x; headboard = an upright slab across plan y
    *  with rounded top corners and a dip in the middle, edges softened by r; piping = the cord round that slab's edges. */
-  shape?: "box" | "round" | "cylX" | "cylY" | "panel" | "panelX" | "headboard" | "piping" | "prismX" | "prismY" | "lathe" | "tube"; r?: number;
+  shape?: "box" | "round" | "cylX" | "cylY" | "panel" | "panelX" | "headboard" | "piping" | "prismX" | "prismY" | "prismZ" | "cylZ" | "lathe" | "tube"; r?: number;
   /** prismY = a flat shape of [x, z] points from y0 to y1 (prismX: [y, z], from x0 to x1), less its `hole`;
+   *  prismZ = the same lying flat, [x, y] points from z0 to z1; cylZ = an upright cylinder (oval if w and d differ);
    *  lathe = [radius, y] points turned round the part's middle along plan y. All in the piece's own mm. */
   outline?: [number, number][]; hole?: [number, number][];
   /** tube = a pipe of radius r through these [x, y, z] points. */
@@ -32,13 +34,21 @@ export type Part = {
   /** See-through parts (glass shelves, clear drawers): 0–1. */
   opacity?: number;
   /** On a door: which one, the hinge it turns on (plan x, y like the part's) and how far it opens (degrees, clockwise from above). */
-  door?: { id: string; x: number; y: number; swing: number };
+  door?: { id: string; x: number; y: number; swing: number; /** Doors with the same `shared` name open together, even on different pieces. */ shared?: string };
 };
 export type Piece = {
   key: string; room: string; label: string; w: number; d: number; h: number; parts: Part[];
   x: number; y: number; rot: number; approx?: boolean; product?: Product;
   /** Where a model piece starts (and goes back to on Reset). */
   start?: Place3D;
+  /** For the Layers list: what kind of thing it is, where it comes from and a line about it. */
+  cat: Category; src?: Source; note?: string;
+  /** Its underside, if it doesn't stand on the floor (mm). */
+  z0?: number;
+  /** Too small to need a label in the view. */
+  quiet?: boolean;
+  /** Doesn't stop you when walking (doors, shower screens). */
+  passable?: boolean;
 };
 
 export const CONFIRMED: Product["status"][] = ["decided", "ordered", "delivered"];
@@ -78,11 +88,16 @@ const MODELLED: { match: RegExp; dims: Dims; parts: (dims: Dims) => Part[]; star
   // Against the kitchen's left wall by the dining opening, where the tour photos show a power point: 5 cm behind
   // it, and 10 cm to the end wall for the right-hand door's hinge.
   { match: /RS90F65D3F/i, dims: RS90F, parts: rs90fParts, start: { room: "r_kitchen", x: 5060, y: 7650, rot: 270 } },
-  // The service yard's far left corner as you walk in, facing the door: under the window with 5 cm behind it
-  // for the hoses, and 2 cm to the end wall.
-  { match: /WD12BB944/i, dims: WD12BB, parts: wd12bbParts, start: { room: "r_service_yard", x: 9675, y: 7667, rot: 90 } },
+  // The service yard's bottom right corner, as on our marked-up plan: under the worktop, 5 cm behind it for the hoses.
+  { match: /WD12BB944/i, dims: WD12BB, parts: wd12bbParts, start: { room: "r_service_yard", x: 9762, y: 9110, rot: 180 } },
 ];
 const modelled = (p: Product) => MODELLED.find((k) => k.match.test(`${p.name} ${p.model ?? ""}`));
+
+/** Buy list items our marked-up plan gives a spot to. The sofa faces the TV, about 2.3 m from it. */
+const PLANNED: { match: RegExp; start: Place3D }[] = [{ match: /HENDEL/i, start: { room: "r_living_dining", x: 2350, y: 3770, rot: 90 } }];
+const plannedSpot = (p: Product) => PLANNED.find((k) => k.match.test(`${p.name} ${p.model ?? ""}`))?.start ?? modelled(p)?.start;
+/** A saved spot, unless it's from before the marked-up plan and that gives the piece one of its own. */
+const savedSpot = (at: Place3D | null | undefined, start?: Place3D) => (at && (!start || (at.plan ?? 1) >= PLAN_VERSION) ? at : undefined);
 
 export const productDims = (p: Product): Dims | null => p.dims ?? parseSize(p.size, p) ?? modelled(p)?.dims ?? null;
 
@@ -103,7 +118,7 @@ function modelPieces(): Piece[] {
       const y0 = Math.min(...blocks.map((b) => b.y0)), y1 = Math.max(...blocks.map((b) => b.y1));
       const x = (x0 + x1) / 2, y = (y0 + y1) / 2, main = blocks.find((b) => !b.quiet) ?? blocks[0];
       out.push({
-        key: `m:${room}:${g.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, room, label: main.label, approx: true,
+        key: `m:${room}:${g.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, room, label: main.label, approx: true, cat: "Furniture", src: "plan",
         w: x1 - x0, d: y1 - y0, h: Math.max(...blocks.map((b) => b.z1)), x, y, rot: 0,
         parts: main.model === "woosa-king" ? woosaBedParts() : blocks.map((b) => ({ x0: b.x0 - x, x1: b.x1 - x, y0: b.y0 - y, y1: b.y1 - y, z0: b.z0 ?? 0, z1: b.z1, color: b.color })),
         start: { room, x, y, rot: 0 },
@@ -112,12 +127,13 @@ function modelPieces(): Piece[] {
   }
   return out;
 }
-const MODEL = modelPieces();
+const MODEL = [...modelPieces(), ...FITOUT];
 
 /** A product as a piece, at `place`. */
 export function productPiece(p: Product, dims: Dims, place: Place3D): Piece {
   return {
     key: `p:${p.id}`, room: place.room, label: p.name + (p.brand ? ` · ${p.brand}` : ""), product: p,
+    cat: p.kind === "Appliance" || p.kind === "Electronics" ? "Appliances" : p.kind === "Soft furnishing" ? "Curtains & rugs" : "Furniture", note: p.size,
     w: dims.w, d: dims.d, h: dims.h, x: place.x, y: place.y, rot: place.rot,
     parts: productParts(p, dims),
   };
@@ -204,12 +220,12 @@ export function furnitureOf(home: Home, products: Product[]) {
   const layout = home.layout3d ?? {};
   const placed: Piece[] = [], removed: Piece[] = [];
   for (const m of MODEL) {
-    const at = layout[m.key];
+    const at = savedSpot(layout[m.key], m.start);
     const piece = at ? { ...m, room: at.room, x: at.x, y: at.y, rot: at.rot } : m;
     (at?.hidden ? removed : placed).push(piece);
   }
   const confirmed = products.filter((p) => isConfirmed(p) || (p.status !== "dropped" && modelled(p))).map((p) => {
-    const dims = productDims(p), place = layout[`p:${p.id}`] ?? modelled(p)?.start;
+    const dims = productDims(p), start = plannedSpot(p), place = savedSpot(layout[`p:${p.id}`], start) ?? start;
     const standing = dims && place && !place.hidden && ROOMS3D[place.room];
     if (standing) placed.push(productPiece(p, dims, place));
     return { product: p, dims, place: standing ? place : null };

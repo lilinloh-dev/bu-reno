@@ -1,4 +1,4 @@
-import { FLAT, ROOMS3D, type Opening, type Pt } from "./model3d";
+import { FLAT, openingsFor, ROOMS3D, type Opening, type Pt } from "./model3d";
 import { footprint, type Piece } from "./furniture3d";
 
 /**
@@ -9,6 +9,7 @@ import { footprint, type Piece } from "./furniture3d";
 const BODY = 200; // how close you get to a wall, mm (from the middle of you)
 const BODY_FURNITURE = 150;
 const FLAT_ENOUGH = 100; // rugs and mats lower than this don't stop you, mm
+const HEAD = 1900; // things hung higher than this don't either, mm
 
 export function inside([x, y]: Pt, poly: Pt[]) {
   let hit = false;
@@ -28,29 +29,32 @@ export function leadsOut(o: Opening) {
   return !sides.every(onFloor);
 }
 
-const DOORWAYS = FLAT.openings.filter((o) => o.bottom === 0 && !leadsOut(o))
+const doorways = (yardOpen: boolean) => openingsFor(yardOpen).filter((o) => o.bottom === 0 && !leadsOut(o))
   .map((o): Pt[] => [[o.x0, o.y0], [o.x1, o.y0], [o.x1, o.y1], [o.x0, o.y1]]);
 const AROUND = Array.from({ length: 16 }, (_, i): Pt => [Math.cos((i * Math.PI) / 8) * BODY, Math.sin((i * Math.PI) / 8) * BODY]);
 
-const clearOfWalls = ([x, y]: Pt) => AROUND.every(([dx, dy]) => {
+const DOORWAYS = { hdb: doorways(false), open: doorways(true) };
+
+const clearOfWalls = ([x, y]: Pt, ways: Pt[][]) => AROUND.every(([dx, dy]) => {
   const p: Pt = [x + dx, y + dy];
-  return onFloor(p) || DOORWAYS.some((d) => inside(p, d));
+  return onFloor(p) || ways.some((d) => inside(p, d));
 });
 
 function bumps(piece: Piece, [x, y]: Pt) {
-  if (piece.h < FLAT_ENOUGH) return false;
+  if (piece.h < FLAT_ENOUGH || piece.passable || (piece.z0 ?? 0) > HEAD) return false;
   const f = footprint(piece);
   return Math.hypot(Math.max(0, Math.abs(x - piece.x) - f.w / 2), Math.max(0, Math.abs(y - piece.y) - f.d / 2)) < BODY_FURNITURE;
 }
 
 /** Where a step from `from` ends up: all of it, sliding along whatever is in the way, or nowhere. */
-export function walkStep(from: Pt, dx: number, dy: number, furniture: Piece[]): Pt {
+export function walkStep(from: Pt, dx: number, dy: number, furniture: Piece[], yardOpen: boolean): Pt {
+  const ways = yardOpen ? DOORWAYS.open : DOORWAYS.hdb;
   // Furniture you're already standing in (moved onto you, say) doesn't hold you there.
   const solid = furniture.filter((p) => !bumps(p, from));
   for (const [sx, sy] of [[dx, dy], [dx, 0], [0, dy]]) {
     if (!sx && !sy) continue;
     const to: Pt = [from[0] + sx, from[1] + sy];
-    if (clearOfWalls(to) && !solid.some((p) => bumps(p, to))) return to;
+    if (clearOfWalls(to, ways) && !solid.some((p) => bumps(p, to))) return to;
   }
   return from;
 }

@@ -834,6 +834,14 @@ small.due { color: var(--red); font-weight: 650; }
 .ruler-list .icon { font-size: .7rem; padding: 0 .3rem; margin-left: .2rem; }
 .room3d-title { font-size: 1rem; }
 .room3d-info ul { margin: .2rem 0 .3rem; padding-left: 1.1rem; font-size: .82rem; line-height: 1.4; }
+.layers details { border-top: 1px solid rgba(128,128,128,.2); }
+.layers summary { display: flex; align-items: center; gap: .45rem; padding: .4rem 0; cursor: pointer; font-size: .88rem; }
+.layers summary::after { content: "▸"; margin-left: auto; opacity: .6; }
+.layers details[open] > summary::after { content: "▾"; }
+.layers input[type="checkbox"] { width: 1.05rem; height: 1.05rem; min-height: 0; margin: 0; flex: none; }
+.layers ul { list-style: none; padding-left: 1.5rem; margin: 0 0 .4rem; }
+.layers li { display: flex; align-items: flex-start; gap: .45rem; padding: .22rem 0; }
+.layers li .link { text-align: left; }
 .arr h4 { margin: .7rem 0 .2rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
 .arr p { margin: .2rem 0; font-size: .82rem; }
 .arr-sel { background: rgba(255,138,61,.1); border: 1px solid rgba(255,138,61,.45); border-radius: 10px; padding: .5rem .6rem; }

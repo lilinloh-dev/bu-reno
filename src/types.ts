@@ -20,7 +20,7 @@ export type Home = {
 };
 
 /** A piece of furniture's spot in the 3D view: its centre on the plan (mm), turned `rot` degrees (0, 90, 180, 270). */
-export type Place3D = { room: string; x: number; y: number; rot: number; hidden?: boolean };
+export type Place3D = { room: string; x: number; y: number; rot: number; hidden?: boolean; /** Which plan it was arranged on (PLAN_VERSION in src/fitout3d.ts); older spots give way to a newer plan's. */ plan?: number };
 
 export type Swatch = { name: string; hex: string; use?: string };
 export type Room = { id: string; name: string; order: number };
