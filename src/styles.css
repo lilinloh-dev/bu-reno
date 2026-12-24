@@ -881,9 +881,7 @@ small.due { color: var(--red); font-weight: 650; }
 .lay-tag.added { background: #1c7f4b; } .lay-tag.removed { background: #c23028; } .lay-tag.hidden, .lay-tag.shown { background: #64748b; }
 .lay-key span { display: inline-block; width: .8rem; height: .8rem; margin: 0 .1rem 0 .5rem; vertical-align: -.1rem; border: 2px solid #c2660a; background: #c2660a55; border-radius: 3px; }
 .lay-key .added { border-color: #1c7f4b; background: #1c7f4b55; margin-left: 0; } .lay-key .removed { border: 2px dashed #c23028; background: none; } .lay-key .hidden { border: 2px dashed #64748b; background: none; }
-.mb-3d { margin-bottom: 1rem; }
-.mb-wrap > .lay, .mb-wrap > .mb-3d { margin-bottom: 0; }
-.mb-3d-rooms { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.mb-wrap > .lay { margin-bottom: 0; }
 .sunp label { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .45rem; margin-top: .4rem; font-size: .88rem; }
 .sunp input[type="range"] { flex: 1 0 100%; min-width: 0; min-height: 0; padding: 0; accent-color: #f29900; }
 .sunp .arr-actions .on { border-color: #f29900; background: rgba(242,153,0,.2); }

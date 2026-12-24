@@ -7,7 +7,6 @@ import HomeMap, { SharedMap } from "./HomeMap";
 import { Field, Lightbox, Modal } from "../ui";
 import RoomExplorer from "./RoomExplorer";
 import LayoutHistory from "./LayoutHistory";
-import { hasModel } from "../model3d";
 
 const Room3D = lazy(() => import("./Room3D"));
 
@@ -96,23 +95,15 @@ function RoomIdeas({ all, img, onEdit }: { all: BoardIdea[]; img: (id: string) =
   );
 }
 
-/** The flat in 3D and its layout versions, the same in the app and on the share link (where nothing can be changed). */
+/** The layout versions, with the way into the 3D view, the same in the app and on the share link (where nothing can be changed). */
 function FlatIn3D() {
-  const { rooms } = useApp();
-  const [viewing, setViewing] = useState<string | null>(null);
+  const [viewing, setViewing] = useState(false);
   return (
     <>
-      <div className="card mb-3d">
-        <div className="bar tight">
-          <div className="grow"><b>Our flat in 3D</b><p className="muted">Walk through it, measure, and see its layers, sunlight, doors and drawers.</p></div>
-          <button className="primary" onClick={() => setViewing("flat")}>🧊 Whole flat in 3D</button>
-        </div>
-        <div className="mb-3d-rooms">{rooms.filter((r) => hasModel(r.id)).sort((a, b) => a.order - b.order).map((r) => <button key={r.id} className="chip" onClick={() => setViewing(r.id)}>{r.name}</button>)}</div>
-      </div>
-      <LayoutHistory onOpen3d={() => setViewing("flat")} />
+      <LayoutHistory onOpen3d={() => setViewing(true)} />
       {viewing && (
         <Suspense fallback={<div className="tour"><div className="tour-wait"><span className="spinner big" /></div></div>}>
-          <Room3D roomId={viewing} onClose={() => setViewing(null)} />
+          <Room3D roomId="flat" onClose={() => setViewing(false)} />
         </Suspense>
       )}
     </>

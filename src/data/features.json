@@ -945,7 +945,7 @@
       "id": "rooms-mood-board",
       "name": "Mood board view",
       "category": "Frontend — UI & Interactions",
-      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. A card opens the 3D view of the flat or a room; the share link shows the same sections, view-only. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing. A map under the style band shows where the home is.",
+      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Open 3D view, on the Layout versions card, opens the whole flat in 3D; the share link shows the same sections, view-only. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing. A map under the style band shows where the home is.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2875,6 +2875,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "Mood board: removed the Our flat in 3D card; Open 3D view on Layout versions does the same."
+    },
     {
       "date": "2026-12-24",
       "summary": "Mood board share link: put your own name in the link; links already sent keep working."
