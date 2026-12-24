@@ -57,6 +57,8 @@ export type Piece = {
   passable?: boolean;
   /** A fan: blows out of its front, sweeping this many degrees each way. */
   wind?: { sweep: number };
+  /** An aircon: cold air out of its front, spread this many degrees each way, felt this far (mm). */
+  cool?: { spread: number; far: number };
 };
 
 export const CONFIRMED: Product["status"][] = ["decided", "ordered", "delivered"];

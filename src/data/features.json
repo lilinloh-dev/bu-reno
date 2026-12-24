@@ -77,6 +77,22 @@
       "addedOn": "2026-12-15"
     },
     {
+      "id": "room-3d-cool-air",
+      "name": "3D view: aircon cold air",
+      "description": "Cold air from the five indoor units, drawn as a teal gradient with a line every metre and moving streaks. It leaves the unit high on the wall and sinks to seat height, stopped by walls, door heads and tall furniture. Reach depends on the unit's size. Moves with the unit in Arrange; switched off in Layers (reno.3dCool). Units are sized as a suggested Samsung WindFree System 3 + System 2, with two compressors on the ledge.",
+      "files": [
+        "src/fitout3d.ts",
+        "src/views/Room3D.tsx",
+        "src/walk3d.ts"
+      ],
+      "notes": "Reach (5.5 m for 9k, 6.5 m for 12k, 8 m for 18k BTU) and the way it sinks are estimates, not Samsung figures.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-24"
+    },
+    {
       "id": "room-3d-dxf",
       "name": "3D view: CAD file download",
       "category": "Frontend — Pages & Navigation",
@@ -2852,6 +2868,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: cold air from the aircon units, and two compressors on the ledge (System 3 + System 2)."
+    },
     {
       "date": "2026-12-24",
       "summary": "Home and mood board: a map with a pin on our block, movable to the exact spot; optional on the share link."

@@ -660,33 +660,38 @@ function mergeBoxes(parts: Part[]): { part: Part; geo?: THREE.BufferGeometry; ed
 
 const WIND_AT = 950; // height the wind is drawn at, mm: over a bed or seat
 const WIND_FAR = 8500; // how far a reviewer could feel the fan (28 ft), mm
-/** How strong the wind feels, 1 at the fan to 0 at WIND_FAR. */
-const gust = (r: number) => Math.max(0, 1 - r / WIND_FAR) ** 1.6;
+const COOL_FROM = 2190; // an aircon's outlet, mm
+/** How strong the air feels, 1 where it comes out to 0 at `far`. */
+const gust = (r: number, far: number) => Math.max(0, 1 - r / far) ** 1.6;
+/** The height an aircon's cold air has sunk to after `r` mm: off the wall unit, then down to seat height. */
+const sink = (r: number, far: number) => { const t = Math.min(1, r / (far * 0.55)); return COOL_FROM + (WIND_AT - COOL_FROM) * t * t * (3 - 2 * t); };
 type Breeze = (dt: number, angle: number) => void;
 /**
  * Each fan's wind: a sheet at seat height, blue where it's strong and fading with distance, with a line every
  * metre and streaks blowing out of the fan as it sweeps. Walls and tall furniture stop it.
+ * An aircon's cold air is the same in teal, but fans out steadily and sinks from the unit to seat height.
  */
-function drawWind(room: ReturnType<typeof buildScene>, pieces: Piece[], yardOpen: boolean): Breeze[] {
+function drawWind(room: ReturnType<typeof buildScene>, pieces: Piece[], yardOpen: boolean, show: { wind: boolean; cool: boolean }): Breeze[] {
   clearGroup(room.wind);
-  // Whatever crosses the sheet: a wardrobe, a cabinet, a headboard (but not the bed below it).
-  const solid = pieces.filter((p) => !p.wind && !p.passable).map((p) => ({ p, a: (p.rot * Math.PI) / 180, parts: p.parts.filter((b) => b.z0 <= WIND_AT && b.z1 > WIND_AT + 50) })).filter((t) => t.parts.length);
-  const stops = ([x, y]: Pt) => !airAt([x, y], yardOpen) || solid.some(({ p, a, parts }) => {
+  // Whatever crosses the sheet at height z: a wardrobe, a cabinet, a headboard (but not the bed below it).
+  const solid = pieces.filter((p) => !p.wind && !p.cool && !p.passable).map((p) => ({ p, a: (p.rot * Math.PI) / 180, parts: p.parts.filter((b) => b.z1 > WIND_AT + 50 && b.z0 <= COOL_FROM) })).filter((t) => t.parts.length);
+  const stops = ([x, y]: Pt, z: number) => !airAt([x, y], z, yardOpen) || solid.some(({ p, a, parts }) => {
     const dx = x - p.x, dy = y - p.y, lx = dx * Math.cos(a) + dy * Math.sin(a), ly = dy * Math.cos(a) - dx * Math.sin(a);
-    return Math.abs(lx) <= p.w / 2 && Math.abs(ly) <= p.d / 2 && parts.some((b) => lx > b.x0 - 20 && lx < b.x1 + 20 && ly > b.y0 - 20 && ly < b.y1 + 20);
+    return Math.abs(lx) <= p.w / 2 && Math.abs(ly) <= p.d / 2 && parts.some((b) => b.z0 <= z && b.z1 > z + 50 && lx > b.x0 - 20 && lx < b.x1 + 20 && ly > b.y0 - 20 && ly < b.y1 + 20);
   });
-  return pieces.filter((p) => p.wind).map((p): Breeze => {
-    const half = p.wind!.sweep + 10, STEP = 50, START = 180;
+  return pieces.filter((p) => (p.wind && show.wind) || (p.cool && show.cool)).map((p): Breeze => {
+    const cool = p.cool, half = cool ? cool.spread : p.wind!.sweep + 10, max = cool ? cool.far : WIND_FAR, STEP = 50, START = 180;
+    const level = (r: number) => (cool ? sink(r, max) : WIND_AT);
     const way = (deg: number): Pt => { const a = ((p.rot + deg) * Math.PI) / 180; return [-Math.sin(a), Math.cos(a)]; };
     const spot = (deg: number, r: number, z: number) => { const [dx, dy] = way(deg); return room.P(p.x + dx * r, p.y + dy * r).setY(z / 1000); };
-    const reach = (deg: number) => { const [dx, dy] = way(deg); let r = START; while (r < WIND_FAR && !stops([p.x + dx * r, p.y + dy * r])) r += STEP; return r; };
+    const reach = (deg: number) => { const [dx, dy] = way(deg); let r = START; while (r < max && !stops([p.x + dx * r, p.y + dy * r], level(r))) r += STEP; return r; };
     const far = Array.from({ length: 2 * half + 1 }, (_, i) => reach(i - half));
     const farAt = (deg: number) => far[Math.max(0, Math.min(far.length - 1, Math.round(deg + half)))];
 
-    const pos: number[] = [], col: number[] = [], lines: THREE.Vector3[] = [], strong = new THREE.Color("#0b5fd0"), light = new THREE.Color("#8fdcf5");
+    const pos: number[] = [], col: number[] = [], lines: THREE.Vector3[] = [], strong = new THREE.Color(cool ? "#00897b" : "#0b5fd0"), light = new THREE.Color(cool ? "#a5f0dc" : "#8fdcf5");
     const corner = (deg: number, r: number) => {
-      const g = gust(r), c = light.clone().lerp(strong, g), edge = Math.min(1, (half - Math.abs(deg)) / 10);
-      pos.push(...spot(deg, r, WIND_AT).toArray()); col.push(c.r, c.g, c.b, 0.75 * g * edge);
+      const g = gust(r, max), c = light.clone().lerp(strong, g), edge = Math.min(1, (half - Math.abs(deg)) / 10);
+      pos.push(...spot(deg, r, level(r)).toArray()); col.push(c.r, c.g, c.b, 0.75 * g * edge);
     };
     for (let deg = -half; deg < half; deg++) {
       const to = Math.min(farAt(deg), farAt(deg + 1));
@@ -694,7 +699,7 @@ function drawWind(room: ReturnType<typeof buildScene>, pieces: Piece[], yardOpen
         const q = Math.min(to, r + 200);
         for (const [d, v] of [[deg, r], [deg, q], [deg + 1, q], [deg, r], [deg + 1, q], [deg + 1, r]]) corner(d, v);
       }
-      for (let r = 1000; r < to; r += 1000) lines.push(spot(deg, r, WIND_AT + 3), spot(deg + 1, r, WIND_AT + 3));
+      for (let r = 1000; r < to; r += 1000) lines.push(spot(deg, r, level(r) + 3), spot(deg + 1, r, level(r) + 3));
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -708,16 +713,19 @@ function drawWind(room: ReturnType<typeof buildScene>, pieces: Piece[], yardOpen
     flow.setAttribute("color", new THREE.BufferAttribute(tint, 4));
     const streaks = new THREE.LineSegments(flow, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
     streaks.frustumCulled = false;
+    if (cool) for (let i = 0; i < N * 2; i++) tint.set([0.72, 1, 0.93], i * 4);
     room.wind.add(streaks);
     room.wind.traverse((o) => { o.raycast = () => {}; o.userData.edges = []; });
     return (dt, angle) => {
       puffs.forEach((u, i) => {
         if (u.r >= farAt(u.deg)) {
           if ((u.wait -= dt) > 0) { tint[i * 8 + 3] = tint[i * 8 + 7] = 0; return; }
-          Object.assign(u, { deg: angle + (Math.random() - 0.5) * 20, r: START, z: 380 + Math.random() * 700, wait: Math.random() * 0.6 });
+          Object.assign(u, { deg: cool ? (Math.random() * 2 - 1) * (half - 3) : angle + (Math.random() - 0.5) * 20, r: START, z: cool ? Math.random() : 380 + Math.random() * 700, wait: Math.random() * 0.6 });
         }
-        u.r += dt * (900 + 3600 * gust(u.r));
-        const g = gust(u.r), end = Math.min(u.r, farAt(u.deg)), a = spot(u.deg, Math.max(START, end - 120 - 320 * g), u.z), c = spot(u.deg, end, u.z);
+        u.r += dt * (cool ? 700 + 1800 * gust(u.r, max) : 900 + 3600 * gust(u.r, max));
+        const g = gust(u.r, max), end = Math.min(u.r, farAt(u.deg)), from = Math.max(START, end - 120 - 320 * g);
+        // Cold air thickens as it goes: streaks start together at the outlet and drift apart below the sheet.
+        const high = (r: number) => (cool ? level(r) - u.z * 600 * (r / max) : u.z), a = spot(u.deg, from, high(from)), c = spot(u.deg, end, high(end));
         at.set([a.x, a.y, a.z, c.x, c.y, c.z], i * 6);
         tint[i * 8 + 3] = 0; tint[i * 8 + 7] = 0.25 + 0.75 * g;
       });
@@ -871,6 +879,9 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   /** Layers: the pieces switched off (on this device), and whether the wall to the yard is taken out as marked on our plan. */
   const [layers, setLayers] = useState(false);
   const [off, setOff] = useState<Set<string>>(readOff);
+  /** The aircons' cold air. */
+  const [showCool, setShowCool] = useState(() => localStorage.getItem("reno.3dCool") !== "off");
+  useEffect(() => { localStorage.setItem("reno.3dCool", showCool ? "on" : "off"); }, [showCool]);
   /** The floor fans' wind, and what keeps it blowing. */
   const [showWind, setShowWind] = useState(() => localStorage.getItem("reno.3dWind") !== "off");
   useEffect(() => { localStorage.setItem("reno.3dWind", showWind ? "on" : "off"); }, [showWind]);
@@ -1348,9 +1359,9 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     if (!a) return;
     const heads: THREE.Object3D[] = [];
     a.room.furniture.traverse((o) => { if (o.userData.osc) heads.push(o); });
-    breezes.current = { heads, blow: showWind && showFurniture ? drawWind(a.room, shown, yardOpen) : [] };
+    breezes.current = { heads, blow: (showWind || showCool) && showFurniture ? drawWind(a.room, shown, yardOpen, { wind: showWind, cool: showCool }) : [] };
     if (!breezes.current.blow.length) clearGroup(a.room.wind);
-  }, [shown, selected, showLabels, showWind, showFurniture, sceneId, yardOpen]);
+  }, [shown, selected, showLabels, showWind, showCool, showFurniture, sceneId, yardOpen]);
 
   // An outline round the piece whose card is open.
   useEffect(() => {
@@ -1472,7 +1483,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
           {sunOn ? (
             <SunPanel day={sunDay} min={sunMin} north={north} northSet={home.northDeg !== undefined} windows={windows} onDay={setSunDay} onMin={setSunMin} />
           ) : layers ? (
-            <LayersPanel pieces={inView} off={off} onOff={setOff} sel={selected} onSelect={setSelected} yardOpen={yardOpen} onYardOpen={setYardOpen} wind={showWind} onWind={setShowWind} onDxf={downloadDxf} />
+            <LayersPanel pieces={inView} off={off} onOff={setOff} sel={selected} onSelect={setSelected} yardOpen={yardOpen} onYardOpen={setYardOpen} wind={showWind} onWind={setShowWind} cool={showCool} onCool={setShowCool} onDxf={downloadDxf} />
           ) : measure ? (
             <MeasurePanel snap={snap} onSnap={setSnap} rulers={rulers} pending={pending} onRemove={(i) => setRulers(rulers.filter((_, k) => k !== i))} onClear={() => setRulers([])} />
           ) : arrange && !flat ? (
@@ -1646,9 +1657,9 @@ function readOff(): Set<string> {
 const SOURCE: Record<Source, string> = { plan: "on our plan", meeting: "from our notes", guess: "a guess" };
 
 /** Everything in the room (or the flat) by kind, each with a tick to show or hide it; its name lights it up. */
-function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, wind, onWind, onDxf }: {
+function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, wind, onWind, cool, onCool, onDxf }: {
   pieces: Piece[]; off: Set<string>; onOff: (off: Set<string>) => void; sel: string | null; onSelect: (key: string | null) => void;
-  yardOpen: boolean; onYardOpen: (open: boolean) => void; wind: boolean; onWind: (on: boolean) => void; onDxf: () => void;
+  yardOpen: boolean; onYardOpen: (open: boolean) => void; wind: boolean; onWind: (on: boolean) => void; cool: boolean; onCool: (on: boolean) => void; onDxf: () => void;
 }) {
   const show = (list: Piece[], on: boolean) => {
     const next = new Set(off);
@@ -1666,6 +1677,8 @@ function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, 
       <label className="ruler-snap"><input type="checkbox" checked={yardOpen} onChange={(e) => onYardOpen(e.target.checked)} /> Yard wall taken out (as marked; needs HDB's approval)</label>
       <label className="ruler-snap"><input type="checkbox" checked={wind} onChange={(e) => onWind(e.target.checked)} /> Wind from the floor fans</label>
       {wind && <p className="wind-key"><span aria-hidden="true" />Strong at the fan, faint at 8.5 m; a line every metre (an estimate)</p>}
+      <label className="ruler-snap"><input type="checkbox" checked={cool} onChange={(e) => onCool(e.target.checked)} /> Cold air from the aircon</label>
+      {cool && <p className="wind-key cool"><span aria-hidden="true" />Strong at the unit, sinking to seat height; faint at 5.5–8 m by size (an estimate)</p>}
       {groups.map(({ cat, items }) => {
         const on = items.filter((p) => !off.has(p.key)).length;
         return (
