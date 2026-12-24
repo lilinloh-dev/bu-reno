@@ -19,7 +19,7 @@ export const PLAN_VERSION = 2;
 const OAK = "#b98d5f", OAK_DARK = "#8f6740", CREAM = "#e9e1d3", STONE = "#f2efea", BLACK = "#232224", STEEL = "#b9bcc0", WHITE = "#f5f4f1", GLASS = "#cfe3ee", FABRIC = "#d9cfbf", LINEN = "#e6dccb", WARM = "#ffe2ad";
 
 type More = Partial<Part>;
-type Info = { cat: Category; src: Source; note?: string; quiet?: boolean; passable?: boolean };
+type Info = { cat: Category; src: Source; note?: string; quiet?: boolean; passable?: boolean; cool?: { spread: number; far: number } };
 
 /** A part by its extents: x0–x1 across the plan, y0–y1 down it, z0–z1 off the floor. */
 const b = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string, more: More = {}): Part => ({ x0, x1, y0, y1, z0, z1, color, ...more });
@@ -146,10 +146,17 @@ const curtain = (x0: number, x1: number, y: number, z0: number, z1: number, colo
   return [b(x0, x1, y - 15, y + 15, z1, z1 + 25, WHITE), ...drape("x", x0, mid, 0.36, y, z0, z1, color, name), ...drape("x", x1, mid, 0.36, y, z0, z1, color, name)];
 };
 
-/** A wall aircon unit (about 990 × 235 × 295 mm). */
-const fcu = (z = 2195): Part[] => [
-  b(-495, 495, -117, 117, z, z + 295, WHITE, { shape: "round", r: 40, rough: 0.5 }),
-  b(-440, 440, 60, 114, z - 2, z + 20, "#8d8f91"), b(400, 430, 112, 119, z + 60, z + 68, "#78c28a", { glow: 0.8 }),
+/** A wall aircon unit, 299 high and 215 deep (Samsung WindFree). */
+const fcu = (w = 889, z = 2195): Part[] => [
+  b(-w / 2, w / 2, -117, 98, z, z + 299, WHITE, { shape: "round", r: 40, rough: 0.5 }),
+  b(-w / 2 + 55, w / 2 - 55, 42, 95, z - 2, z + 20, "#8d8f91"), b(w / 2 - 95, w / 2 - 65, 94, 100, z + 60, z + 68, "#78c28a", { glow: 0.8 }),
+];
+/** Samsung WindFree indoor units by size. How far their air is felt is an estimate. */
+const AIRCON = {
+  "9k": { w: 889, far: 5500 }, "12k": { w: 889, far: 6500 }, "18k": { w: 1055, far: 8000 },
+};
+const aircon = (size: keyof typeof AIRCON, on: "System 3" | "System 2", src: Source, note = ""): [Info, Part[]] => [
+  { cat: "Aircon & fans", src, cool: { spread: 40, far: AIRCON[size].far }, note: `Suggested: Samsung WindFree ${size} BTU, on the ${on} compressor${note}` }, fcu(AIRCON[size].w),
 ];
 /** Shark TurboBlade TF200SM, blade upright: 299 mm foot, 802 mm blade blowing from its front edge. */
 const turboBlade = (): Part[] => {
@@ -240,6 +247,7 @@ function build(): Piece[] {
   const out: Piece[] = [];
   const plan = (room: string, label: string, info: Info, parts: Part[]) => { out.push(onPlan(room, label, info, parts)); };
   const at = (room: string, label: string, info: Info, x: number, y: number, rot: number, parts: Part[]) => { out.push(piece(room, label, info, x, y, rot, parts)); };
+  const acAt = (room: string, label: string, x: number, y: number, rot: number, [info, parts]: [Info, Part[]]) => at(room, label, info, x, y, rot, parts);
 
   // ── Living and dining ──────────────────────────────────────────────────────
   plan(L, "Window settee with storage", { cat: "Carpentry", src: "plan", note: "600 deep (from the meeting), wall to wall under the windows; the seat stays below the 550 sill" }, [
@@ -282,8 +290,8 @@ function build(): Piece[] {
   const shark = { cat: "Aircon & fans" as const, src: "plan" as const, wind: { sweep: 45 }, note: "TF200SM, 299 mm foot, 802 mm blade, sweeping 90°; 1.5 m cord" };
   at(L, "Shark TurboBlade fan: living room", shark, 2650, 5450, 185, turboBlade());
   at(M, "Shark TurboBlade fan: master bedroom", shark, 11880, 3620, 225, turboBlade());
-  at(L, "Aircon: dining wall", { cat: "Aircon & fans", src: "plan" }, 5533, 3180, 90, fcu());
-  at(C, "Aircon: corridor wall", { cat: "Aircon & fans", src: "plan" }, 6250, 4102, 0, fcu());
+  acAt(L, "Aircon: dining wall", 5533, 3180, 90, aircon("18k", "System 3", "plan"));
+  acAt(C, "Aircon: corridor wall", 6250, 4102, 0, aircon("12k", "System 3", "plan"));
   plan(C, "Aircon trunking (route is a guess)", { cat: "Aircon & fans", src: "guess", quiet: true, note: "The aircon vendor decides the real route" }, [b(5650, 10200, 3985, 4085, 2500, 2600, WHITE), b(5550, 5650, 2700, 4085, 2500, 2600, WHITE)]);
   at(L, "Dining pendant", { cat: "Ceiling & lights", src: "guess", quiet: true }, 4400, 3550, 0, [b(-6, 6, -6, 6, 1800, 2600, BLACK, { shape: "cylZ" }), b(-230, 230, -230, 230, 1560, 1800, LINEN, { shape: "round", r: 110, glow: 0.5 })]);
   plan(L, "Living downlights", { cat: "Ceiling & lights", src: "guess", quiet: true }, [900, 2100, 3300].flatMap((x) => [2900, 5600].map((y) => b(x - 45, x + 45, y - 45, y + 45, 2592, 2600, WARM, { shape: "cylZ", glow: 1 }))));
@@ -404,7 +412,7 @@ function build(): Piece[] {
   plan(M, "Dressing mirror", { cat: "Furniture", src: "guess", quiet: true, note: "Faces up the room: check it doesn't reflect the bed" }, [b(12510, 13010, 5105, 5120, 950, 1550, WARM, { shape: "round", r: 7, glow: 0.8 }), b(12520, 13000, 5095, 5106, 960, 1540, "#c9d6da", { shape: "round", r: 5, metal: 0.6, rough: 0.05 })]);
   at(M, "Dressing stool", { cat: "Furniture", src: "plan", quiet: true }, 12760, 4480, 0, [b(-170, 170, -170, 170, 380, 450, FABRIC, { shape: "cylZ", rough: 0.95 }), b(-130, 130, -130, 130, 0, 380, OAK, { shape: "cylZ" })]);
   plan(M, "Blackout curtain", { cat: "Curtains & rugs", src: "plan", quiet: true, note: "Takes 50 of the 650 between the window and the bed" }, curtain(12620, 14430, 396, 20, 2450, "#a89f92"));
-  at(M, "Aircon: master bedroom", { cat: "Aircon & fans", src: "meeting", note: "Where the tour photos show it (≈)" }, 11784, 3100, 270, fcu());
+  acAt(M, "Aircon: master bedroom", 11784, 3100, 270, aircon("12k", "System 2", "meeting", "; where the tour photos show it (≈)"));
 
   // ── Bathrooms ──────────────────────────────────────────────────────────────
   at(MB, "Master vanity with integrated sink", { cat: "Bathroom", src: "plan", note: "800 × 450" }, 11216, 5660, 270, vanity(800, 450));
@@ -451,7 +459,7 @@ function build(): Piece[] {
   ]);
   plan(B2, "Gym wall mirror", { cat: "Furniture", src: "guess", quiet: true }, [b(5900, 7400, 3877, 3885, 250, 2050, "#c9d6da", { metal: 0.6, rough: 0.05 })]);
   plan(B2, "Curtains (bedroom 2)", { cat: "Curtains & rugs", src: "guess", quiet: true }, curtain(6270, 8105, 396, 20, 2450, LINEN));
-  at(B2, "Aircon: bedroom 2", { cat: "Aircon & fans", src: "meeting" }, 8483, 2000, 90, fcu());
+  acAt(B2, "Aircon: bedroom 2", 8483, 2000, 90, aircon("9k", "System 2", "meeting"));
 
   // ── Bedroom 3: the study, two standing desks flush to the right wall ───────
   [1300, 2920].forEach((y, i) => {
@@ -460,7 +468,7 @@ function build(): Piece[] {
   });
   plan(B3, "Study shelves with lit display", { cat: "Furniture", src: "meeting", note: "300 deep, clear of the door: cupboards below, glass above" }, [...cabinet(8711, 9011, 500, 2800, 0, 800, "right", 4, { color: CREAM }), ...cabinet(8711, 9011, 500, 2800, 800, 2300, "right", 4, { glass: true })]);
   plan(B3, "Curtains (bedroom 3)", { cat: "Curtains & rugs", src: "guess", quiet: true }, curtain(9550, 11310, 396, 20, 2450, LINEN));
-  at(B3, "Aircon: bedroom 3", { cat: "Aircon & fans", src: "meeting" }, 11448, 2100, 90, fcu());
+  acAt(B3, "Aircon: bedroom 3", 11448, 2100, 90, aircon("9k", "System 3", "meeting"));
 
   // ── Inside doors, as HDB draws them, and the ledge ─────────────────────────
   const door: Info = { cat: "Doors & screens", src: "plan", passable: true, quiet: true, note: "Drawn open; tap to swing it" };
@@ -469,9 +477,12 @@ function build(): Piece[] {
   plan(M, "Master bedroom door", door, leaf(10305, 4075, 930, "right", 90));
   plan(MB, "Master bath door", door, leaf(11515, 5220, 840, "down", -90));
   plan(CB, "Common bath door", door, leaf(8937, 5220, 930, "down", -90));
-  plan("outside", "Aircon outdoor unit (System 5)", { cat: "Aircon & fans", src: "meeting", note: "On the air-con ledge" }, [
-    b(10920, 13500, 7100, 7900, -120, -20, "#b9b5ad"), b(12300, 13240, 7330, 7660, 40, 1380, "#e4e3de", { shape: "round", r: 20 }), ...[380, 1020].map((z) => b(12370, 12950, 7655, 7668, z - 270, z + 270, "#6f7274", { shape: "cylY" })), b(12340, 12440, 7340, 7650, -20, 40, BLACK), b(13100, 13200, 7340, 7650, -20, 40, BLACK),
-  ]);
+  plan("outside", "Aircon ledge", { cat: "Aircon & fans", src: "meeting", quiet: true }, [b(10920, 13500, 7100, 7900, -120, -20, "#b9b5ad")]);
+  ([["System 3", "living, corridor and bedroom 3", 11050, 880, 310, 638], ["System 2", "master bedroom and bedroom 2", 12330, 790, 285, 548]] as const).forEach(([name, serves, x, w, d, h]) =>
+    plan("outside", `Aircon compressor: ${name}`, { cat: "Aircon & fans", src: "guess", note: `For the ${serves}. The installer decides if the two sit side by side or stack` }, [
+      b(x, x + w, 7650 - d, 7650, 40, 40 + h, "#e4e3de", { shape: "round", r: 20 }), b(x + 60, x + 10 + h, 7645, 7658, 65, 15 + h, "#6f7274", { shape: "cylY" }),
+      ...[x + 90, x + w - 190].map((at) => b(at, at + 100, 7660 - d, 7640, -20, 40, BLACK)),
+    ]));
   return out;
 }
 
