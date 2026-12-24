@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { load, remove, save, uid, useApp } from "../store";
+import { isGuest, load, remove, save, uid, useApp } from "../store";
 import { changesBetween, firstVersion, inOrder, layoutPieces, type Change } from "../layouts";
 import { FLAT, openingsFor, type Pt } from "../model3d";
 import type { Piece } from "../furniture3d";
@@ -14,7 +14,7 @@ const when = (t: number) => new Date(t).toLocaleString("en-SG", { day: "numeric"
 /** Version 1 is saved the first time either of you opens the 3D view or the mood board. */
 export function useFirstVersion() {
   const { layouts } = useApp(), none = !layouts?.length;
-  useEffect(() => { if (none) firstVersion().then((v) => v && load()).catch(() => {}); }, [none]);
+  useEffect(() => { if (none && !isGuest()) firstVersion().then((v) => v && load()).catch(() => {}); }, [none]);
 }
 
 const Box = ({ p, className }: { p: LayoutPiece; className: string }) => <rect className={className} x={-p.w / 2} y={-p.d / 2} width={p.w} height={p.d} transform={`translate(${p.x} ${p.y}) rotate(${p.rot})`} />;
@@ -85,7 +85,7 @@ export default function LayoutHistory({ onOpen3d }: { onOpen3d: () => void }) {
   return (
     <section className="card lay">
       <div className="bar tight">
-        <div className="grow"><h2>Layout versions</h2><p className="muted">Save a new one from the 3D view with “Update layout in mood board”. Only you two see this, not the share link.</p></div>
+        <div className="grow"><h2>Layout versions</h2><p className="muted">{isGuest() ? "How our layout has changed, version by version." : "Save a new one from the 3D view with “Update layout in mood board”."}</p></div>
         <button onClick={onOpen3d}>🧊 Open 3D view</button>
       </div>
       <div className="lay-tabs" role="group" aria-label="Versions">
@@ -113,7 +113,7 @@ export default function LayoutHistory({ onOpen3d }: { onOpen3d: () => void }) {
               {changes.length > 0 && <p className="lay-key muted"><span className="added" /> added <span className="moved" /> changed <span className="removed" /> removed or where it was <span className="hidden" /> hidden</p>}
             </>
           ) : <p className="muted">The first version, with {version.pieces.length} pieces. Later versions show what changed from here.</p>}
-          {last && <button className="link danger" onClick={() => { if (window.confirm(`Delete version ${at + 1} from the history? The 3D view stays as it is.`)) { remove("layouts", version.id); setPicked(null); } }}>Delete this version</button>}
+          {last && !isGuest() && <button className="link danger" onClick={() => { if (window.confirm(`Delete version ${at + 1} from the history? The 3D view stays as it is.`)) { remove("layouts", version.id); setPicked(null); } }}>Delete this version</button>}
         </div>
       </div>
     </section>

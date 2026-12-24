@@ -7,7 +7,7 @@
 import { blockAddress, pinOf } from "./place.ts";
 import type { Home, Idea, Room, Swatch } from "./types";
 
-export type BoardOptions = { hidePrices: boolean; showDropped: boolean; /** The map and block address on the share link; off unless turned on. */ showMap?: boolean };
+export type BoardOptions = { hidePrices: boolean; showDropped: boolean; /** Leaves the map and block address off the share link. */ hideMap?: boolean };
 /** The share link's settings, kept by the Worker (meta key "board"). */
 export type BoardShare = BoardOptions & { token: string; createdAt: number; by?: string };
 export type BoardIdea = Pick<Idea, "id" | "roomId" | "title" | "details" | "motivation" | "worries" | "pending" | "status" | "images">;
@@ -18,7 +18,7 @@ export type Board = {
   updatedAt: number;
 };
 
-export const DEFAULT_BOARD: BoardOptions = { hidePrices: true, showDropped: false, showMap: false };
+export const DEFAULT_BOARD: BoardOptions = { hidePrices: true, showDropped: false, hideMap: false };
 
 const AMOUNT = String.raw`(?:S\$|SGD\s?|\$)\s?\d[\d,]*(?:\.\d+)?\s*k?`;
 const PRICE = new RegExp(
@@ -53,6 +53,8 @@ export function inkOn(hex: string) {
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#2b2723" : "#fbf8f3";
 }
 
+export const stamp = (x: object) => { const t = x as { updatedAt?: unknown; createdAt?: unknown }; return Number(t.updatedAt || t.createdAt) || 0; };
+
 /** What goes on the board: ideas with something to show, minus any kept off it, prices and dropped ones as set. */
 export function buildBoard(home: Home, rooms: Room[], ideas: Idea[], opts: BoardOptions): Board {
   const clean = opts.hidePrices ? stripPrices : (s?: string) => s;
@@ -63,9 +65,8 @@ export function buildBoard(home: Home, rooms: Room[], ideas: Idea[], opts: Board
       details: clean(i.details), motivation: clean(i.motivation), worries: clean(i.worries), pending: clean(i.pending),
     }))
     .filter((i) => i.images.length || i.details || i.motivation || i.worries || i.pending || !/^untitled/i.test(i.title));
-  const pin = opts.showMap ? pinOf(home) : null;
+  const pin = opts.hideMap ? null : pinOf(home);
   const used = new Set(shown.map((i) => i.roomId));
-  const stamp = (x: object) => { const t = x as { updatedAt?: unknown; createdAt?: unknown }; return Number(t.updatedAt || t.createdAt) || 0; };
   return {
     home: { name: home.name, type: home.type, area: home.area, style: home.style, palette: cleanPalette(home.palette), place: pin ? { lat: pin.lat, lng: pin.lng, address: blockAddress(home.address) } : undefined },
     rooms: rooms.filter((r) => used.has(r.id)).map((r) => ({ id: r.id, name: r.name, order: r.order })),

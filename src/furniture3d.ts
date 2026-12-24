@@ -163,6 +163,9 @@ function fabricColor(text: string) {
 }
 const woodColor = (text: string) => (/walnut|dark wood/i.test(text) ? "#5b3a24" : /white oak|ash|light wood/i.test(text) ? "#c49a6c" : "#93623a");
 
+/** The words in a note that change how a sofa is drawn (its fabric, wood, seats and arms), and nothing else. */
+export const lookWords = (text?: string) => text?.match(/\d\s*-?\s*seat|bolster|roll(ed)?\s*arm|cylind|white oak|(light|dark) wood|wood|oak|walnut|teak|timber|ash|cream|ivory|off.?white|boucl|white|beige|oat|sand|linen|charcoal|dark gr[ea]y|gr[ea]y|black|green|olive|sage|blue|navy|brown|tan|cognac|leather|pink|blush|rose|terracotta|rust|orange/gi)?.join(", ");
+
 /** The parts that draw a product: a shaped model for the kinds we know, a box for the rest. */
 export function productParts(p: Product, dims: Dims): Part[] {
   const exact = modelled(p);

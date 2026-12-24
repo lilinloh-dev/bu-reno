@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, HttpError, imgUrl, reportError, saveHome, useApp } from "../store";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { api, HttpError, imgUrl, openAsGuest, reportError, saveHome, useApp } from "../store";
 import { buildBoard, cleanPalette, DEFAULT_BOARD, inkOn, type Board, type BoardIdea, type BoardShare } from "../board";
+import type { SharedFlat } from "../sharedFlat";
 import type { Idea, IdeaStatus, Swatch } from "../types";
 import HomeMap, { SharedMap } from "./HomeMap";
 import { Field, Lightbox, Modal } from "../ui";
@@ -95,7 +96,30 @@ function RoomIdeas({ all, img, onEdit }: { all: BoardIdea[]; img: (id: string) =
   );
 }
 
-/** The board: the look, where the home is, then the plan with a tile per room around it, then the picked room's ideas. */
+/** The flat in 3D and its layout versions, the same in the app and on the share link (where nothing can be changed). */
+function FlatIn3D() {
+  const { rooms } = useApp();
+  const [viewing, setViewing] = useState<string | null>(null);
+  return (
+    <>
+      <div className="card mb-3d">
+        <div className="bar tight">
+          <div className="grow"><b>Our flat in 3D</b><p className="muted">Walk through it, measure, and see its layers, sunlight, doors and drawers.</p></div>
+          <button className="primary" onClick={() => setViewing("flat")}>🧊 Whole flat in 3D</button>
+        </div>
+        <div className="mb-3d-rooms">{rooms.filter((r) => hasModel(r.id)).sort((a, b) => a.order - b.order).map((r) => <button key={r.id} className="chip" onClick={() => setViewing(r.id)}>{r.name}</button>)}</div>
+      </div>
+      <LayoutHistory onOpen3d={() => setViewing("flat")} />
+      {viewing && (
+        <Suspense fallback={<div className="tour"><div className="tour-wait"><span className="spinner big" /></div></div>}>
+          <Room3D roomId={viewing} onClose={() => setViewing(null)} />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+/** The board: the look, where the home is, the flat in 3D with its layout versions, then the plan with a tile per room around it, then the picked room's ideas. */
 export function BoardView({ board, img, title, map, onEdit, onEditStyle }: {
   board: Board; img: (id: string) => string; title: string; map?: ReactNode; onEdit?: (id: string) => void; onEditStyle?: () => void;
 }) {
@@ -108,6 +132,7 @@ export function BoardView({ board, img, title, map, onEdit, onEditStyle }: {
     <div className="mb-wrap">
       <StyleBand board={board} title={title} onEditStyle={onEditStyle} />
       {map}
+      <FlatIn3D />
       {board.rooms.length ? (
         <RoomExplorer rooms={board.rooms} stat={stat} hint="Tap a room to see its ideas." colours={board.home.palette.map((s) => s.hex)}>
           {(room) => <RoomIdeas all={ofRoom(room.id)} img={img} onEdit={onEdit} />}
@@ -179,7 +204,7 @@ function ShareBar({ share, setShare }: { share: BoardShare | null | undefined; s
       <div className="mb-share-opts">
         <label className="check"><input type="checkbox" checked={share.hidePrices} disabled={busy} onChange={(e) => call("PUT", { hidePrices: e.target.checked })} />Hide prices</label>
         <label className="check"><input type="checkbox" checked={share.showDropped} disabled={busy} onChange={(e) => call("PUT", { showDropped: e.target.checked })} />Show dropped ideas</label>
-        <label className="check"><input type="checkbox" checked={!!share.showMap} disabled={busy} onChange={(e) => call("PUT", { showMap: e.target.checked })} />Show map and block address</label>
+        <label className="check"><input type="checkbox" checked={!!share.hideMap} disabled={busy} onChange={(e) => call("PUT", { hideMap: e.target.checked })} />Hide map and block address</label>
         <span className="grow" />
         <button className="ghost" disabled={busy} onClick={() => window.confirm("Make a new link? The current one stops working.") && call("PUT", { renew: true })}>New link</button>
         <button className="ghost danger" disabled={busy} onClick={() => window.confirm("Stop sharing? The link stops working.") && call("DELETE")}>Stop sharing</button>
@@ -193,7 +218,6 @@ export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) 
   const { home, rooms, ideas } = useApp();
   const [share, setShare] = useState<BoardShare | null | undefined>(undefined);
   const [styling, setStyling] = useState(false);
-  const [viewing3d, setViewing3d] = useState<string | null>(null);
   useEffect(() => { api<{ share: BoardShare | null }>("/api/board-share").then((r) => setShare(r.share), () => setShare(null)); }, []);
   const opts = share || DEFAULT_BOARD;
   const board = useMemo(() => buildBoard(home, rooms, ideas, opts), [home, rooms, ideas, opts.hidePrices, opts.showDropped]);
@@ -202,24 +226,11 @@ export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) 
     <>
       <ShareBar share={share} setShare={setShare} />
       <p className="muted mb-note">
-        This is what IDs see{opts.hidePrices ? ", without prices" : ""}{opts.showDropped ? "" : " and without dropped ideas"}.
+        The link shows everything below, read-only{opts.hidePrices ? ", without prices" : ""}{opts.showDropped ? "" : " and without dropped ideas"}.
         {kept > 0 && ` ${kept} idea${kept > 1 ? "s are" : " is"} kept off the board.`} To keep one off, edit it.
       </p>
-      <div className="card mb-3d">
-        <div className="bar tight">
-          <div className="grow"><b>Our flat in 3D</b><p className="muted">The same model as on the plan: layers, sunlight, doors and drawers. Only you two see this, not the share link.</p></div>
-          <button className="primary" onClick={() => setViewing3d("flat")}>🧊 Whole flat in 3D</button>
-        </div>
-        <div className="mb-3d-rooms">{rooms.filter((r) => hasModel(r.id)).sort((a, b) => a.order - b.order).map((r) => <button key={r.id} className="chip" onClick={() => setViewing3d(r.id)}>{r.name}</button>)}</div>
-      </div>
-      <LayoutHistory onOpen3d={() => setViewing3d("flat")} />
-      <BoardView board={board} img={imgUrl} title="Our renovation ideas" map={<HomeMap note={opts.showMap ? "The share link shows this map with the block only, not our unit number." : "Only you two see this map. To show IDs the block, tick “Show map and block address” under the share link."} />} onEditStyle={() => setStyling(true)} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />
+      <BoardView board={board} img={imgUrl} title="Our renovation ideas" map={<HomeMap note={opts.hideMap ? "Hidden from the share link." : "The share link shows this map with the block only, not our unit number."} />} onEditStyle={() => setStyling(true)} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />
       {styling && <StyleForm onClose={() => setStyling(false)} />}
-      {viewing3d && (
-        <Suspense fallback={<div className="tour"><div className="tour-wait"><span className="spinner big" /></div></div>}>
-          <Room3D roomId={viewing3d} onClose={() => setViewing3d(null)} />
-        </Suspense>
-      )}
     </>
   );
 }
@@ -227,10 +238,20 @@ export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) 
 /** The page an ID opens from the share link: no sign-in, refreshes itself. */
 export function PublicBoard({ token }: { token: string }) {
   const [board, setBoard] = useState<Board | null>(null);
+  const img = useCallback((id: string) => `/api/board/${encodeURIComponent(token)}/img/${id}`, [token]);
+  const shown = useRef("");
   const [error, setError] = useState("");
-  const load = useCallback(() => api<Board>(`/api/board/${encodeURIComponent(token)}`).then((b) => { setBoard(b); setError(""); }, (e) => {
+  const load = useCallback(() => api<Board & { flat: SharedFlat }>(`/api/board/${encodeURIComponent(token)}`).then((b) => {
+    setError("");
+    // Only when something changed, so an open 3D view isn't drawn again every minute.
+    const now = JSON.stringify(b);
+    if (now === shown.current) return;
+    shown.current = now;
+    openAsGuest(b.flat, img);
+    setBoard(b);
+  }, (e) => {
     setError(e instanceof HttpError && e.status === 404 ? "This link has been turned off. Ask us for a new one." : "Couldn't load the board. Check your connection and try again.");
-  }), [token]);
+  }), [token, img]);
   useEffect(() => {
     document.title = "Our renovation ideas";
     const m = document.createElement("meta");
@@ -242,7 +263,6 @@ export function PublicBoard({ token }: { token: string }) {
     document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", refresh); m.remove(); };
   }, [load]);
-  const img = useCallback((id: string) => `/api/board/${encodeURIComponent(token)}/img/${id}`, [token]);
 
   if (!board) return <main className="signin">{error ? <p>{error}</p> : <span className="spinner big" />}</main>;
   return (

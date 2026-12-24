@@ -61,10 +61,9 @@ export default async (req: Request) => {
       const share = await board.shareFor(parts[1]);
       const nope = { "X-Robots-Tag": "noindex" };
       if (!share) return json({ error: "This link has been turned off" }, 404, nope);
-      const b = await board.sharedBoard(share);
-      if (parts.length === 2) return json(b, 200, nope);
-      // Only the photos of ideas on the board, never any other upload.
-      if (parts[2] === "img" && db.validId(parts[3]) && parts.length === 4 && b.ideas.some((i) => i.images.includes(parts[3]))) {
+      if (parts.length === 2) return json(await board.sharedBoard(share), 200, nope);
+      // Only the photos of ideas on the board and our 360° designs, never any other upload.
+      if (parts[2] === "img" && db.validId(parts[3]) && parts.length === 4 && (await board.sharesImage(share, parts[3]))) {
         const img = await db.getImage(parts[3]);
         if (img && img.type.startsWith("image/")) {
           return new Response(img.bytes, { headers: { "Content-Type": img.type, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", ...nope } });

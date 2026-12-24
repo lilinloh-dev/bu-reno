@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { m } from "../plan";
 import { FLAT, NOTES, openingsFor, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
-import { save, saveHome, useApp } from "../store";
+import { isGuest, save, saveHome, useApp } from "../store";
 import { clampPlace, footprint, furnitureOf, gaps, isConfirmed, itemOf, listName, type Dims, type Part, type Piece } from "../furniture3d";
 import { CLOTH, skinTexture } from "../skins3d";
 import { airAt, inside, leadsOut, roomAt, walkStep } from "../walk3d";
@@ -15,7 +15,7 @@ import FloorPlan from "./FloorPlan";
 import Tour from "./Tour";
 import { UpdateLayout, useFirstVersion } from "./LayoutHistory";
 import { hasTour } from "../tour";
-import { href, PriceText, PRODUCT_STATUS, specLines } from "./Products";
+import { cost, href, PriceText, PRODUCT_STATUS, specLines } from "./Products";
 import { CATEGORIES, PLAN_VERSION, type Source } from "../fitout3d";
 import { planDxf } from "../dxf";
 import { clock, dateOf, dayOf, isLit, litShare, spots, sunAt, sunDir, sunnyHours, sunnyTimes, sunWindows, type SunWindow } from "../sun3d";
@@ -1461,12 +1461,12 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
           </div>
         )}
         <span className="grow" />
-        <button className="tour-plan-btn" onClick={() => setUpdating(true)}>📌 Update layout in mood board</button>
+        {!isGuest() && <button className="tour-plan-btn" onClick={() => setUpdating(true)}>📌 Update layout in mood board</button>}
         <button className="tour-plan-btn" onClick={() => setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining")}>📷 Virtual tour</button>
         <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => setMeasure(!measure)} aria-pressed={measure}>📏 Measure</button>
         <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => setSunOn(!sunOn)} aria-pressed={sunOn}>☀️ Sunlight</button>
         <button className={`tour-plan-btn${layers ? " on" : ""}`} onClick={() => setLayers(!layers)} aria-pressed={layers}>👁 Layers</button>
-        {!flat && !walk && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => setArrange(!arrange)} aria-pressed={arrange}>✋ Arrange</button>}
+        {!flat && !walk && !isGuest() && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => setArrange(!arrange)} aria-pressed={arrange}>✋ Arrange</button>}
         {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
         <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
         <button className={`tour-plan-btn${showInfo ? " on" : ""}`} onClick={() => setShowInfo(!showInfo)} aria-pressed={showInfo}>ⓘ</button>
@@ -1510,7 +1510,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
                   return <li key={i}>{o.label}: {m(w)} m wide{o.kind === "window" ? `, ${m(o.bottom)}–${m(o.top)} m off the floor` : `, ${m(o.top)} m high`}</li>;
                 })}
           </ul>
-          {[...(room?.notes ?? []), ...NOTES].map((n) => <p key={n} className="tour-plan-note">{n}</p>)}
+          {[...(room?.notes ?? []), ...NOTES].map((n) => <p key={n} className="tour-plan-note">{isGuest() ? n.replace(/ Confirmed Buy list items can be placed.*$/, "") : n}</p>)}
           </>}
         </aside>
       )}
@@ -1617,7 +1617,7 @@ function SunPanel({ day, min, north, northSet, windows, onDay, onMin }: {
         </table>
       </div>
       <p className="muted">Clear sky, on the 21st of each month. Our own walls and window fins are counted; nearby blocks aren't, so real hours may be shorter.</p>
-      <p className="muted">{northSet ? "Uses the north you set on the floor plan. Check it with a compass on key day." : "North isn't set yet, so this takes it as the top of the plan. Set it on the floor plan (Feng shui)."}</p>
+      <p className="muted">{northSet ? "Uses the north set on the floor plan. Check it with a compass on key day." : "North isn't set yet, so this takes it as the top of the plan. Set it on the floor plan (Feng shui)."}</p>
     </div>
   );
 }
@@ -1629,7 +1629,7 @@ function PieceCard({ piece, product: p, room, at, host, onClose, onHide }: {
   const W = host?.clientWidth ?? innerWidth, H = host?.clientHeight ?? innerHeight, wide = Math.min(300, W - 24);
   const left = at.x + 16 + wide < W - 12 ? at.x + 16 : Math.max(12, at.x - 16 - wide), low = at.y > H / 2;
   const rows: [string, React.ReactNode][] = [
-    ["Brand", p?.brand], ["Model", p?.model], ["Price", p && <PriceText p={p} />], ["Status", p && PRODUCT_STATUS[p.status]],
+    ["Brand", p?.brand], ["Model", p?.model], ["Price", p && !(isGuest() && !cost(p)) && <PriceText p={p} />], ["Status", p && PRODUCT_STATUS[p.status]],
     ["Size in 3D", `${cm(piece.w)} × ${cm(piece.d)} × ${cm(piece.h - (piece.z0 ?? 0))} cm${piece.approx ? " (≈)" : ""}`], ["Colour", p?.colour], ["Supplier", p?.supplier], ["Warranty", p?.warranty], ["Room", room],
   ];
   const specs = specLines(p?.specs), source = piece.src && SOURCE[piece.src];
@@ -1639,7 +1639,7 @@ function PieceCard({ piece, product: p, room, at, host, onClose, onHide }: {
       <dl>{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {specs.length > 0 && <ul>{specs.map((l) => <li key={l}>{l}</li>)}</ul>}
       {(piece.note && piece.note !== p?.size || source) && <p className="muted">{[piece.note !== p?.size && piece.note, source && `Placed: ${source}`].filter(Boolean).join(" · ")}</p>}
-      {!p && <p className="muted">No brand or price yet. Add “{listName(piece)}” to the Buy list and they'll show here.</p>}
+      {!p && !isGuest() && <p className="muted">No brand or price yet. Add “{listName(piece)}” to the Buy list and they'll show here.</p>}
       <div className="arr-actions">
         <button className="primary" onClick={onHide}>Hide</button>
         {p?.link && <a className="button-like" href={href(p.link)} target="_blank" rel="noreferrer">Shop page ↗</a>}

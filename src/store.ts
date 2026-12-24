@@ -29,6 +29,14 @@ export function useApp(): AppState {
   return s;
 }
 
+/** Set on the mood board's share link: the app's data is what the link shares, photos come through the link, and nothing saves. */
+let guestImg: ((id: string) => string) | null = null;
+export const isGuest = () => !!guestImg;
+export function openAsGuest(shared: Pick<AppState, "home" | "rooms" | "products" | "layouts" | "renders">, img: (id: string) => string) {
+  guestImg = img;
+  set({ user: { email: "", name: "" }, ai: { ready: false, imageModel: "" }, ideas: [], todos: [], expenses: [], inbox: [], contacts: [], designers: [], worries: [], checklist: [], ...shared });
+}
+
 /** Returns false when not signed in. */
 export async function load(): Promise<boolean> {
   try {
@@ -59,7 +67,7 @@ async function tracked<T>(p: () => Promise<T>): Promise<T | undefined> {
 
 /** Create or update. Shows the change straight away, then saves. */
 export function save<K extends CollectionName>(col: K, item: Collections[K][number]) {
-  if (!state) return;
+  if (!state || guestImg) return;
   const list = state[col] as { id: string }[];
   const exists = list.some((x) => x.id === item.id);
   set({ ...state, [col]: exists ? list.map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [...list, item] });
@@ -69,13 +77,13 @@ export function save<K extends CollectionName>(col: K, item: Collections[K][numb
 }
 
 export function remove(col: CollectionName, id: string) {
-  if (!state) return;
+  if (!state || guestImg) return;
   set({ ...state, [col]: (state[col] as { id: string }[]).filter((x) => x.id !== id) });
   return tracked(() => api(`/api/c/${col}/${id}`, { method: "DELETE" }));
 }
 
 export function saveHome(patch: Partial<Home>) {
-  if (!state) return;
+  if (!state || guestImg) return;
   set({ ...state, home: { ...state.home, ...patch } });
   return tracked(() => api("/api/home", { method: "PUT", body: JSON.stringify(patch) }));
 }
@@ -103,7 +111,7 @@ export async function uploadImage(file: Blob, id?: string): Promise<string> {
   return r.id;
 }
 
-export const imgUrl = (id: string) => `/api/img/${id}`;
+export const imgUrl = (id: string) => (guestImg ? guestImg(id) : `/api/img/${id}`);
 export const money = (n: number) => new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", maximumFractionDigits: 0 }).format(n || 0);
 export const reportError = (m: string) => onError(m);
 

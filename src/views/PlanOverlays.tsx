@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { saveHome, useApp } from "../store";
+import { isGuest, saveHome, useApp } from "../store";
 import { PLAN_ROOMS } from "../plan";
 import { at, CENTRE, CENTRE_R, dirName, edgeAt, ELEMENTS, EXPLAIN, explainElement, explainSector, explainWind, explainWindow, FLAT_POLYS, flags, iconSpot, roomCentre, SECTORS, SUN_COLOR, SUN_ICON, wedge, WEDGE_R, WINDS, windows, type Element, type Explain } from "../fengshui";
 
@@ -128,7 +128,7 @@ export function usePlanOverlay() {
     <div className="fs-foot">
       <label className={`fs-north${home.northDeg === undefined ? " unset" : ""}`} title="Where north is on the plan">
         <button type="button" className="icon fs-compass" onClick={() => tell(EXPLAIN.north)} aria-label="What is this?">🧭</button>
-        <input type="range" min={0} max={355} step={5} value={north} onChange={(e) => turn(Number(e.target.value))} aria-label="Turn north" />
+        <input type="range" min={0} max={355} step={5} value={north} disabled={isGuest()} onChange={(e) => turn(Number(e.target.value))} aria-label="Turn north" />
         <b>{north}°</b>
       </label>
       {fengShui && <div className="fs-legend" aria-label="Elements">{(Object.keys(ELEMENTS) as Element[]).map((k) => <Chip key={k} e={explainElement(k)} bg={ELEMENTS[k].color} tell={tell} />)}</div>}
