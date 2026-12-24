@@ -162,8 +162,13 @@ export type CheckOption = { id: string; name: string; state: CheckState; /** Ide
 /** A decision point in a room's checklist (e.g. Fan): ticked means we'll have one and pick between its options; struck out means we won't. */
 export type CheckItem = { id: string; roomId: string; title: string; state: CheckState; options: CheckOption[]; /** Ideas about the item as a whole. */ ideaIds?: string[]; /** Nested under another item (e.g. Sofa material under Sofa); "" or missing at the top. */ parentId?: string; notes?: string; order: number; by?: string; createdAt: number };
 
-export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[]; products: Product[]; checklist: CheckItem[] };
+/** A piece in a saved layout: where it stands on the plan (mm, its middle), how it's turned and its size; `off` when hidden. */
+export type LayoutPiece = { k: string; label: string; cat: string; room: string; x: number; y: number; rot: number; w: number; d: number; h: number; off?: boolean };
+/** The whole flat's layout as saved from the 3D view. */
+export type LayoutVersion = { id: string; createdAt: number; by?: string; note?: string; yardOpen: boolean; pieces: LayoutPiece[] };
+
+export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[]; products: Product[]; checklist: CheckItem[]; layouts: LayoutVersion[] };
 export type CollectionName = keyof Collections;
 export type AppState = Collections & { user: User; home: Home; ai: { ready: boolean; imageModel: string } };
 
-export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries", "products", "checklist"];
+export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries", "products", "checklist", "layouts"];

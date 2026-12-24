@@ -4,6 +4,7 @@ import { buildBoard, cleanPalette, DEFAULT_BOARD, inkOn, type Board, type BoardI
 import type { Idea, IdeaStatus, Swatch } from "../types";
 import { Field, Lightbox, Modal } from "../ui";
 import RoomExplorer from "./RoomExplorer";
+import LayoutHistory from "./LayoutHistory";
 import { hasModel } from "../model3d";
 
 const Room3D = lazy(() => import("./Room3D"));
@@ -208,6 +209,7 @@ export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) 
         </div>
         <div className="mb-3d-rooms">{rooms.filter((r) => hasModel(r.id)).sort((a, b) => a.order - b.order).map((r) => <button key={r.id} className="chip" onClick={() => setViewing3d(r.id)}>{r.name}</button>)}</div>
       </div>
+      <LayoutHistory onOpen3d={() => setViewing3d("flat")} />
       <BoardView board={board} img={imgUrl} title="Our renovation ideas" onEditStyle={() => setStyling(true)} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />
       {styling && <StyleForm onClose={() => setStyling(false)} />}
       {viewing3d && (

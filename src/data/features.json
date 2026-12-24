@@ -854,6 +854,24 @@
       "addedOn": "2026-12-23"
     },
     {
+      "id": "layout-versions",
+      "name": "Layout versions in the mood board",
+      "category": "Frontend — UI & Interactions",
+      "description": "📌 Update layout in mood board, in the 3D view, lists what changed since the last version and saves the layout as the next one, with an optional note. The mood board's Layout versions shows each version (who and when) on the plan with its changes drawn over it and numbered (added, moved with an arrow from where it was, turned, resized, hidden, removed), the same list in words, and a choice of version to compare with. Version 1 is saved by itself the first time either of you opens the 3D view or mood board. Signed-in only, not on the share link.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "src/layouts.ts",
+        "src/views/LayoutHistory.tsx",
+        "src/views/MoodBoard.tsx",
+        "src/views/Room3D.tsx",
+        "server/lib/store.mts",
+        "src/types.ts"
+      ],
+      "addedOn": "2026-12-24"
+    },
+    {
       "id": "live-demo",
       "name": "Live demo (guided tour)",
       "category": "Frontend — UI & Interactions",
@@ -2799,6 +2817,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "Mood board: layout versions, saved from the 3D view, each with its changes listed and drawn on the plan."
+    },
     {
       "date": "2026-12-24",
       "summary": "3D view: 📷 Virtual tour opens the show-flat 360° walk-through at the same room."

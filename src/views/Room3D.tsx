@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -13,6 +13,7 @@ import { clippedAt, findSnap, type Snap } from "../snap3d";
 import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
 import FloorPlan from "./FloorPlan";
 import Tour from "./Tour";
+import { UpdateLayout, useFirstVersion } from "./LayoutHistory";
 import { hasTour } from "../tour";
 import { href, PriceText, PRODUCT_STATUS, specLines } from "./Products";
 import { CATEGORIES, PLAN_VERSION, type Source } from "../fitout3d";
@@ -903,8 +904,11 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const [justHid, setJustHid] = useState<Piece | null>(null);
   /** The room the photo tour of the show flat is open at, over the 3D view. */
   const [touring, setTouring] = useState<string | null>(null);
-  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring });
-  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring };
+  /** Saving the layout as a new version for the mood board. */
+  const [updating, setUpdating] = useState(false);
+  useFirstVersion();
+  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating });
+  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
   const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; zoom: (k: number) => void } | null>(null);
   const close = useRef(onClose);
@@ -917,7 +921,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   useEffect(() => { if (layers) { setArrange(false); setMeasure(false); setSunOn(false); setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [layers]);
   useEffect(() => { if (sunOn) { setArrange(false); setMeasure(false); setLayers(false); setShowInfo(true); } }, [sunOn]);
   // (Closed a moment later, so the Esc that closes the tour doesn't close this view too.) The page stays still under both.
-  useEffect(() => { if (!touring) document.body.style.overflow = "hidden"; }, [touring]);
+  useEffect(() => { if (!touring && !updating) document.body.style.overflow = "hidden"; }, [touring, updating]);
   useEffect(() => { setPicked(null); }, [arrange, measure, sceneId]);
   useEffect(() => {
     if (!justHid) return;
@@ -1237,7 +1241,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       zoom(Math.exp(e.deltaY * 0.001));
     };
     const onWalkKey = (e: KeyboardEvent) => {
-      if (!walk || live.current.touring || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("input, select, textarea")) return;
+      if (!walk || live.current.touring || live.current.updating || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("input, select, textarea")) return;
       if (zoomKey(e)) return zoom(zoomKey(e) > 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
       if (!/^(Key[WASDQERF]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) return;
       if (e.code.startsWith("Arrow")) e.preventDefault();
@@ -1295,7 +1299,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     tick();
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || live.current.touring) return;
+      if (e.key !== "Escape" || live.current.touring || live.current.updating) return;
       if (live.current.picked) return setPicked(null);
       // Esc first lets go of a half-drawn measurement, then closes the view.
       if (!(live.current.measure && cancelRuler())) close.current();
@@ -1413,6 +1417,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     setView("overview");
   }
 
+  const closeUpdate = useCallback(() => { setTimeout(() => setUpdating(false)); }, []);
   const at = walk ? here : focus;
   const size = at === WHOLE_FLAT ? null : roomSize(at);
   const room = flat ? null : ROOMS3D[focus];
@@ -1445,6 +1450,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
           </div>
         )}
         <span className="grow" />
+        <button className="tour-plan-btn" onClick={() => setUpdating(true)}>📌 Update layout in mood board</button>
         <button className="tour-plan-btn" onClick={() => setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining")}>📷 Virtual tour</button>
         <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => setMeasure(!measure)} aria-pressed={measure}>📏 Measure</button>
         <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => setSunOn(!sunOn)} aria-pressed={sunOn}>☀️ Sunlight</button>
@@ -1514,6 +1520,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       {walk && !error && <Stick to={stick.current} />}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>
+    {updating && <UpdateLayout placed={furniture.placed} off={off} yardOpen={yardOpen} onClose={closeUpdate} />}
     {touring && <Tour startRoom={touring} onClose={() => setTimeout(() => setTouring(null))} />}
   </>);
 }

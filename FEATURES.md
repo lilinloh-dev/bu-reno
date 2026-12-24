@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-24
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 24 | 24 | 0 |
-| Frontend — UI & Interactions | 57 | 57 | 0 |
+| Frontend — UI & Interactions | 58 | 58 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -37,7 +37,7 @@ Version 0.1.0 · Last updated 2026-12-24
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **188** | **187** | **1** |
+| **Total** | **189** | **188** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -154,6 +154,8 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `src/views/Designers.tsx`, `src/types.ts` · Added 2026-12-04
 - **Layout beside each ID** (`live`, user) — Each ID's layout shows on its card, in the table and in Compare quotes: tap to open it full-size, or attach pictures or PDFs right there (button, Paste or Ctrl+V / ⌘V while pointing at it, or drag and drop). ✕ on the picture removes the one shown (asks first).
   Files: `src/views/Designers.tsx`, `src/ui.tsx`, `src/pdf.ts`, `src/styles.css` · Added 2026-12-23
+- **Layout versions in the mood board** (`live`, user) — 📌 Update layout in mood board, in the 3D view, lists what changed since the last version and saves the layout as the next one, with an optional note. The mood board's Layout versions shows each version (who and when) on the plan with its changes drawn over it and numbered (added, moved with an arrow from where it was, turned, resized, hidden, removed), the same list in words, and a choice of version to compare with. Version 1 is saved by itself the first time either of you opens the 3D view or mood board. Signed-in only, not on the share link.
+  Files: `src/layouts.ts`, `src/views/LayoutHistory.tsx`, `src/views/MoodBoard.tsx`, `src/views/Room3D.tsx`, `server/lib/store.mts`, `src/types.ts` · Added 2026-12-24
 - **Live demo (guided tour)** (`live`, user) — Settings → Live demo plays a 25-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.
   Files: `src/views/LiveDemo.tsx`, `src/views/Home.tsx`, `src/App.tsx`, `src/styles.css` · Added 2026-12-12
 - **Modal dialogs** (`live`, user) — Shared modal with Escape to close, click-outside to close, body scroll lock, and a bottom sheet layout on narrow screens.
@@ -450,6 +452,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-24 — Mood board: layout versions, saved from the 3D view, each with its changes listed and drawn on the plan.
 - 2026-12-24 — 3D view: 📷 Virtual tour opens the show-flat 360° walk-through at the same room.
 - 2026-12-24 — 3D view: tap any piece to see its brand, price and specs from the Buy list, and hide it from there.
 - 2026-12-24 — Mood board: opens the 3D view of the flat or any room (signed-in only).

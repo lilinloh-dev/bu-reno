@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 
-export const COLLECTIONS = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries", "products", "checklist"] as const;
+export const COLLECTIONS = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries", "products", "checklist", "layouts"] as const;
 export type Collection = (typeof COLLECTIONS)[number];
 export type Item = { id: string; [k: string]: unknown };
 
