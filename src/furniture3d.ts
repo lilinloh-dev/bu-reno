@@ -34,7 +34,13 @@ export type Part = {
   /** See-through parts (glass shelves, clear drawers): 0–1. */
   opacity?: number;
   /** On a door: which one, the hinge it turns on (plan x, y like the part's) and how far it opens (degrees, clockwise from above). */
-  door?: { id: string; x: number; y: number; swing: number; /** Doors with the same `shared` name open together, even on different pieces. */ shared?: string };
+  door?: { id: string; x: number; y: number; swing: number;
+    /** A drawer: slides this far (mm, plan x and y) instead of turning. */ slide?: [number, number];
+    /** A drop-down door (oven): turns forward about an edge along plan x at this height, instead of about an upright one. */ tip?: number;
+    /** A curtain: stretches along plan x or y from the hinge to this many times its bunched width. */ draw?: { axis: "x" | "y"; by: number };
+    /** Doors with the same `shared` name open together, even on different pieces. */ shared?: string };
+  /** On a cylZ: its top's width as a share of its bottom's. */ taper?: number;
+  /** Turns from side to side about the piece's middle, this many degrees each way (a fan's head). */ osc?: number;
 };
 export type Piece = {
   key: string; room: string; label: string; w: number; d: number; h: number; parts: Part[];
@@ -49,6 +55,8 @@ export type Piece = {
   quiet?: boolean;
   /** Doesn't stop you when walking (doors, shower screens). */
   passable?: boolean;
+  /** A fan: blows out of its front, sweeping this many degrees each way. */
+  wind?: { sweep: number };
 };
 
 export const CONFIRMED: Product["status"][] = ["decided", "ordered", "delivered"];
@@ -93,7 +101,7 @@ const MODELLED: { match: RegExp; dims: Dims; parts: (dims: Dims) => Part[]; star
 ];
 const modelled = (p: Product) => MODELLED.find((k) => k.match.test(`${p.name} ${p.model ?? ""}`));
 
-/** Buy list items our marked-up plan gives a spot to. The sofa faces the TV, about 2.3 m from it. */
+/** Buy list items our marked-up plan gives a spot to. The sofa faces the TV, its eyes about 2 m from it. */
 const PLANNED: { match: RegExp; start: Place3D }[] = [{ match: /HENDEL/i, start: { room: "r_living_dining", x: 2350, y: 3770, rot: 90 } }];
 const plannedSpot = (p: Product) => PLANNED.find((k) => k.match.test(`${p.name} ${p.model ?? ""}`))?.start ?? modelled(p)?.start;
 /** A saved spot, unless it's from before the marked-up plan and that gives the piece one of its own. */
@@ -231,6 +239,23 @@ export function furnitureOf(home: Home, products: Product[]) {
     return { product: p, dims, place: standing ? place : null };
   });
   return { placed, removed, confirmed };
+}
+
+/** Pieces of the plan that stand for an item on the Buy list: the piece's label, and the item's name, brand and model. */
+const ON_LIST: [RegExp, RegExp][] = [
+  [/^Shark TurboBlade/, /TF200|turboblade/i], [/" TV$/, /^TV\b/i], [/^Built-in oven$/, /^oven\b/i], [/^Aircon: /, /^air-?con/i], [/water heater$/, /^water heater/i], [/^Wi-Fi router$/, /^wi-?fi router/i],
+  [/^CCTV/, /^CCTV/i], [/^Dreame/, /dreame|robot/i], [/slatted gate$/, /\bgate\b/i], [/bath door$/, /^toilet door/i], [/^(Master|Common) vanity/, /^basin\b/i], [/king bed/i, /^bed\b(?! size)/i],
+];
+const plain = (t: string) => t.replace(/[:(].*$/, "").replace(/\s*\d+$/, "").trim().toLowerCase();
+/** What to call a piece on the Buy list for it to be found: its label without its place, size or number. */
+export const listName = (p: Piece) => p.label.replace(/[:(].*$/, "").replace(/\s+\d+$/, "").trim();
+/** The Buy list item a piece stands for, if there is one: the one furthest along. */
+export function itemOf(piece: Piece, products: Product[]): Product | undefined {
+  if (piece.product) return piece.product;
+  const match = ON_LIST.find(([label]) => label.test(piece.label))?.[1];
+  const order: Product["status"][] = ["delivered", "ordered", "decided", "considering"];
+  return products.filter((p) => p.status !== "dropped" && (plain(p.name) === plain(piece.label) || match?.test(`${p.name} ${p.brand ?? ""} ${p.model ?? ""}`)))
+    .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status))[0];
 }
 
 /** The room's box a piece stays inside (its clear width × depth). */

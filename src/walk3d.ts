@@ -59,5 +59,8 @@ export function walkStep(from: Pt, dx: number, dy: number, furniture: Piece[], y
   return from;
 }
 
+/** Whether air can blow through here: on the floor or in an inside doorway. */
+export const airAt = (p: Pt, yardOpen: boolean) => onFloor(p) || (yardOpen ? DOORWAYS.open : DOORWAYS.hdb).some((d) => inside(p, d));
+
 /** The room you're standing in (null in a doorway). */
 export const roomAt = (p: Pt) => Object.keys(ROOMS3D).find((id) => inside(p, ROOMS3D[id].outline)) ?? null;

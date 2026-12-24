@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { api, HttpError, imgUrl, reportError, saveHome, useApp } from "../store";
 import { buildBoard, cleanPalette, DEFAULT_BOARD, inkOn, type Board, type BoardIdea, type BoardShare } from "../board";
 import type { Idea, IdeaStatus, Swatch } from "../types";
 import { Field, Lightbox, Modal } from "../ui";
 import RoomExplorer from "./RoomExplorer";
+import { hasModel } from "../model3d";
+
+const Room3D = lazy(() => import("./Room3D"));
 
 const STATUS: Record<IdeaStatus, string> = { considering: "Considering", decided: "Decided", rejected: "Dropped" };
 /** A note written as "- " bullets becomes a list; anything else stays a paragraph. */
@@ -186,6 +189,7 @@ export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) 
   const { home, rooms, ideas } = useApp();
   const [share, setShare] = useState<BoardShare | null | undefined>(undefined);
   const [styling, setStyling] = useState(false);
+  const [viewing3d, setViewing3d] = useState<string | null>(null);
   useEffect(() => { api<{ share: BoardShare | null }>("/api/board-share").then((r) => setShare(r.share), () => setShare(null)); }, []);
   const opts = share || DEFAULT_BOARD;
   const board = useMemo(() => buildBoard(home, rooms, ideas, opts), [home, rooms, ideas, opts.hidePrices, opts.showDropped]);
@@ -197,8 +201,20 @@ export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) 
         This is what IDs see{opts.hidePrices ? ", without prices" : ""}{opts.showDropped ? "" : " and without dropped ideas"}.
         {kept > 0 && ` ${kept} idea${kept > 1 ? "s are" : " is"} kept off the board.`} To keep one off, edit it.
       </p>
+      <div className="card mb-3d">
+        <div className="bar tight">
+          <div className="grow"><b>Our flat in 3D</b><p className="muted">The same model as on the plan: layers, sunlight, doors and drawers. Only you two see this, not the share link.</p></div>
+          <button className="primary" onClick={() => setViewing3d("flat")}>🧊 Whole flat in 3D</button>
+        </div>
+        <div className="mb-3d-rooms">{rooms.filter((r) => hasModel(r.id)).sort((a, b) => a.order - b.order).map((r) => <button key={r.id} className="chip" onClick={() => setViewing3d(r.id)}>{r.name}</button>)}</div>
+      </div>
       <BoardView board={board} img={imgUrl} title="Our renovation ideas" onEditStyle={() => setStyling(true)} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />
       {styling && <StyleForm onClose={() => setStyling(false)} />}
+      {viewing3d && (
+        <Suspense fallback={<div className="tour"><div className="tour-wait"><span className="spinner big" /></div></div>}>
+          <Room3D roomId={viewing3d} onClose={() => setViewing3d(null)} />
+        </Suspense>
+      )}
     </>
   );
 }

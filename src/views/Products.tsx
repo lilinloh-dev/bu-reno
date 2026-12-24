@@ -25,11 +25,11 @@ const placeText = (p: Product, roomName: (id?: string) => string) => {
 };
 /** Best guess at what an item costs in total: the actual price, else the top of the range. */
 export const cost = (p: Product) => (p.price ?? p.priceHigh ?? p.priceLow ?? 0) * qty(p);
-const specLines = (s?: string) => (s || "").split("\n").map((l) => l.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
+export const specLines = (s?: string) => (s || "").split("\n").map((l) => l.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
 const day = (d?: string) => (d ? new Date(d).toLocaleDateString("en-SG", { day: "numeric", month: "short" }) : "");
-const href = (l: string) => (/^https?:/.test(l) ? l : `https://${l}`);
+export const href = (l: string) => (/^https?:/.test(l) ? l : `https://${l}`);
 
-function PriceText({ p }: { p: Product }) {
+export function PriceText({ p }: { p: Product }) {
   const n = qty(p);
   const each = n > 1 ? <small> · {n} × {money(p.price ?? p.priceHigh ?? p.priceLow ?? 0)}</small> : null;
   if (p.price) return <span className="buy-price"><b>{money(p.price * n)}</b>{each}</span>;

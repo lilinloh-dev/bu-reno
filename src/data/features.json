@@ -56,7 +56,7 @@
       "id": "page-room-3d",
       "name": "3D view of the flat",
       "category": "Frontend — Pages & Navigation",
-      "description": "Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, furniture from our marked-up plan, and in the master bedroom the Woosa adjustable king bed (no storage) with its curved headboard, upholstered frame and Mysa mattress, modelled from its photo and Woosa's listed sizes. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size (sofas are modelled as sofas: base, seat and back cushions per seat, bolster arms on wood side frames or padded arms on legs, coloured from the item's colour and specs; the Samsung RS90F65D3FSS fridge is modelled from its product photos, with its screen, water and ice dispenser, brushed black doors and recessed handles, and stands in the kitchen even while still being considered; tap its doors to swing them open and see the shelves, drawers and door bins (a typical inside, not measured); the Samsung WD12BB944DGBSP washer dryer is modelled the same way and stands in the service yard, its round door opening on the drum; other items are boxes), read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you. 📏 Measure: tap one end then the other (on a wall, the floor or furniture) to see the distance, with how much is across and how much up; each end snaps to the nearest visible corner or edge of a wall, frame, fixture or furniture, or straight across from the first end (can be switched off); Shift keeps it straight, and measurements last until you change room or close the view. Walk through: walk around the whole flat at eye level from the room you were in (or the entrance), through the doors, stopped by walls and furniture; drag or Q / E (turn) and R / F (up, down) to look, W A S D / arrow keys / on-screen stick to move, + and − buttons (or pinch, scroll, + / - keys) to zoom, with a plan showing where you are and which way you face (tap a room to jump there).",
+      "description": "Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, furniture from our marked-up plan, and in the master bedroom the Woosa adjustable king bed (no storage) with its curved headboard, upholstered frame and Mysa mattress, modelled from its photo and Woosa's listed sizes. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size (sofas are modelled as sofas: base, seat and back cushions per seat, bolster arms on wood side frames or padded arms on legs, coloured from the item's colour and specs; the Samsung RS90F65D3FSS fridge is modelled from its product photos, with its screen, water and ice dispenser, brushed black doors and recessed handles, and stands in the kitchen even while still being considered; tap its doors to swing them open and see the shelves, drawers and door bins (a typical inside, not measured); the Samsung WD12BB944DGBSP washer dryer is modelled the same way and stands in the service yard, its round door opening on the drum; other items are boxes), read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you. 📏 Measure: tap one end then the other (on a wall, the floor or furniture) to see the distance, with how much is across and how much up; each end snaps to the nearest visible corner or edge of a wall, frame, fixture or furniture, or straight across from the first end (can be switched off); Shift keeps it straight, and measurements last until you change room or close the view. Walk through: walk around the whole flat at eye level from the room you were in (or the entrance), through the doors, stopped by walls and furniture; drag or Q / E (turn) and R / F (up, down) to look, W A S D / arrow keys / on-screen stick to move, + and − buttons (or pinch, scroll, + / - keys) to zoom, with a plan showing where you are and which way you face (tap a room to jump there). 📷 Virtual tour opens the show-flat 360° walk-through at the room you're in, and closing it returns to the 3D view.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -93,7 +93,7 @@
       "id": "room-3d-fitout",
       "name": "3D view: fit-out from the marked-up plan",
       "category": "Frontend — Pages & Navigation",
-      "description": "Around 110 pieces from the marked-up floor plan and the ID meeting, each at real size: window settee, TV wall, dining for 8, island with stools, kitchen run (hob, oven, dishwasher, sink), microwave cabinet, pantry, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, laundry rack, pole wardrobe, dressing table, both bathrooms, aircon, fans, lights and doors. Inside doors, the shelter door and the gate swing when tapped. Pieces the plan places go to its spots; anything moved since is kept.",
+      "description": "Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs unbroken from the entrance to the window settee: over the shelter door (a hollow front whose doors open), round the corner, along the shelter wall and across the TV wall with the TV flush in it. Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -106,6 +106,22 @@
       "notes": "Positions are scaled off the drawing (≈); each piece says whether it's from the plan, the notes or a guess."
     },
     {
+      "id": "room-3d-wind",
+      "name": "3D view: floor fans and their wind",
+      "description": "A Shark TurboBlade TF200SM in the living room and master bedroom, sweeping 90°, with its wind drawn as a blue gradient (strong near, faint far), a line every metre and moving streaks, stopped by walls and tall furniture. Moves with the fan in Arrange; switched off in Layers (reno.3dWind).",
+      "files": [
+        "src/fitout3d.ts",
+        "src/views/Room3D.tsx",
+        "src/walk3d.ts"
+      ],
+      "notes": "Strength is an estimate that fades to nothing at 8.5 m, not a measured airflow.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-24"
+    },
+    {
       "id": "room-3d-layers",
       "name": "3D view: Layers (show and hide)",
       "category": "Frontend — Pages & Navigation",
@@ -115,6 +131,54 @@
       "layer": "frontend",
       "files": [
         "src/views/Room3D.tsx",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-24"
+    },
+    {
+      "id": "room-3d-openable",
+      "name": "3D view: open cabinets, drawers and curtains",
+      "description": "Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it.",
+      "files": [
+        "src/fitout3d.ts",
+        "src/furniture3d.ts",
+        "src/views/Room3D.tsx"
+      ],
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-24"
+    },
+    {
+      "id": "room-3d-sunlight",
+      "name": "3D view: Sunlight",
+      "description": "☀️ Sunlight shows where the sun comes from on any day and time in Singapore, with beams and light patches through the windows it shines into (drawn curtains stop them), the sun's path and compass, a Play the day button, each window's hours of direct sun, and hours a day by month. Uses the north set on the floor plan.",
+      "files": [
+        "src/sun3d.ts",
+        "src/views/Room3D.tsx",
+        "src/walk3d.ts",
+        "src/styles.css"
+      ],
+      "notes": "Counts our own walls and window fins, not nearby blocks or clouds.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-24"
+    },
+    {
+      "id": "room-3d-details",
+      "name": "3D view: tap a piece for its details",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Tap any piece to see a card with its brand, model, price, status, specs and shop link from the Buy list item it stands for (or a note that it has none yet), its size and where it came from, with a Hide button and Undo. Doors, drawers and curtains still open on the same tap.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Room3D.tsx",
+        "src/furniture3d.ts",
+        "src/views/Products.tsx",
         "src/styles.css"
       ],
       "addedOn": "2026-12-24"
@@ -823,7 +887,7 @@
       "id": "rooms-mood-board",
       "name": "Mood board view",
       "category": "Frontend — UI & Interactions",
-      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing.",
+      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. A card opens the 3D view of the flat or a room (signed-in only, not on the share link); the rest shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2735,6 +2799,34 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: 📷 Virtual tour opens the show-flat 360° walk-through at the same room."
+    },
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: tap any piece to see its brand, price and specs from the Buy list, and hide it from there."
+    },
+    {
+      "date": "2026-12-24",
+      "summary": "Mood board: opens the 3D view of the flat or any room (signed-in only)."
+    },
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: Shark TurboBlade fans in the living room and master bedroom, with their wind shown as a gradient."
+    },
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: ☀️ Sunlight shows which windows the sun shines into, by day and time of year."
+    },
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: kitchen cabinets, drawers, appliances and curtains open when tapped; hob-side cabinets now face the kitchen."
+    },
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: carpentry from the entrance to the settee, a mahjong and gym room, a study with two adjustable desks, no ceiling fans, a kitchen corner fan and hood trunking."
+    },
     {
       "date": "2026-12-24",
       "summary": "3D view: 👁 Layers shows or hides each item, and a CAD file (.dxf) download with a layer for each."

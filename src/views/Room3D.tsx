@@ -6,14 +6,18 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { m } from "../plan";
 import { FLAT, NOTES, openingsFor, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
 import { save, saveHome, useApp } from "../store";
-import { clampPlace, footprint, furnitureOf, gaps, isConfirmed, type Dims, type Part, type Piece } from "../furniture3d";
+import { clampPlace, footprint, furnitureOf, gaps, isConfirmed, itemOf, listName, type Dims, type Part, type Piece } from "../furniture3d";
 import { CLOTH, skinTexture } from "../skins3d";
-import { inside, leadsOut, roomAt, walkStep } from "../walk3d";
+import { airAt, inside, leadsOut, roomAt, walkStep } from "../walk3d";
 import { clippedAt, findSnap, type Snap } from "../snap3d";
 import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
 import FloorPlan from "./FloorPlan";
+import Tour from "./Tour";
+import { hasTour } from "../tour";
+import { href, PriceText, PRODUCT_STATUS, specLines } from "./Products";
 import { CATEGORIES, PLAN_VERSION, type Source } from "../fitout3d";
 import { planDxf } from "../dxf";
+import { clock, dateOf, dayOf, isLit, litShare, spots, sunAt, sunDir, sunnyHours, sunnyTimes, sunWindows, type SunWindow } from "../sun3d";
 import type { Place3D, Product } from "../types";
 
 /**
@@ -262,7 +266,8 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   // The ruler's measurements (drawn from React state) and the one being drawn now.
   const rulers = new THREE.Group(), rulerNow = new THREE.Group();
   scene.add(labels, furniture, ceiling, dims, rulers, rulerNow);
-  scene.add(new THREE.HemisphereLight("#fffaf0", "#8a7560", 1.4), new THREE.AmbientLight("#fff6ea", 0.5));
+  const sky = new THREE.HemisphereLight("#fffaf0", "#8a7560", 1.4), ambient = new THREE.AmbientLight("#fff6ea", 0.5);
+  scene.add(sky, ambient);
   const sun = new THREE.DirectionalLight("#fff4e0", 1.6);
   const reach = size / 2 + 1;
   sun.position.set(-reach * 0.4, 6 + size * 0.3, -reach * 0.8);
@@ -271,6 +276,9 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 20 + size * 2 });
   sun.shadow.bias = -0.0005;
   scene.add(sun);
+  const sunMarks = new THREE.Group(), usual = { at: sun.position.clone(), far: sun.shadow.camera.far };
+  const wind = new THREE.Group();
+  scene.add(sunMarks, wind);
 
   const shapeOf = (poly: Pt[]) => new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x / 1000 - cx, -(y / 1000 - cz))));
   const floors = floorMaterials();
@@ -429,8 +437,39 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
     groups[0].stub.visible = low;
     for (const mat of Object.values(frameMats)) { mat.clippingPlanes = low ? [lowPlane] : []; mat.needsUpdate = true; }
   };
+  // Sunlight: unseen walls, floors above and main door that only cast shadows, so the sun gets in by the windows
+  // alone, even where the walls you see are cut down. Made the first time it's wanted.
+  let shell: THREE.Group | null = null;
+  const makeShell = () => {
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.DoubleSide });
+    const above = new THREE.ExtrudeGeometry(shapeOf(FLAT.outer), { depth: 6, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, H, 0);
+    for (const geo of [grid.geometry(() => true, FLAT.height, P), above]) if (geo) g.add(new THREE.Mesh(geo, mat));
+    for (const o of openings) if (o.kind === "door" && leadsOut(o)) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry((o.x1 - o.x0) / 1000, o.top / 1000, (o.y1 - o.y0) / 1000), mat);
+      door.position.copy(P((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2)).setY(o.top / 2000);
+      g.add(door);
+    }
+    for (const mesh of g.children as THREE.Mesh[]) { mesh.castShadow = true; mesh.raycast = () => {}; mesh.userData.edges = []; }
+    scene.add(g);
+    return g;
+  };
+  /** Lights the scene from the sun's direction (plan x, y, up), or as usual with `null`. */
+  const setSun = (dir: [number, number, number] | null) => {
+    if (dir) shell ??= makeShell();
+    if (shell) shell.visible = !!dir;
+    const up = dir ? Math.max(0, Math.min(1, dir[2] / 0.12)) : 1;
+    sky.intensity = dir ? 0.35 + 0.45 * up : 1.4;
+    ambient.intensity = dir ? 0.2 : 0.5;
+    sun.intensity = dir ? 5 * up : 1.6;
+    sun.color.set(dir ? new THREE.Color("#ff9a4d").lerp(new THREE.Color("#fff1d6"), Math.min(1, Math.max(0, dir[2]) / 0.5)) : "#fff4e0");
+    if (dir) sun.position.set(dir[0], Math.max(0.01, dir[2]), dir[1]).multiplyScalar(40);
+    else sun.position.copy(usual.at);
+    sun.shadow.camera.far = dir ? 90 : usual.far;
+    sun.shadow.camera.updateProjectionMatrix();
+    if (walk) (scene.background as THREE.Color).set(!dir ? "#cfe0ea" : up > 0 ? "#cfe0ea" : "#1c2433");
+  };
   const toPlan = (v: THREE.Vector3): Pt => [(v.x + cx) * 1000, (v.z + cz) * 1000];
-  return { scene, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
+  return { scene, wind, sunMarks, setSun, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
 }
 
 function disposeTree(root: THREE.Object3D) {
@@ -443,8 +482,6 @@ function disposeTree(root: THREE.Object3D) {
     }
   });
 }
-
-const hasDoors = (p: Piece) => p.parts.some((b) => b.door);
 
 type Ruler = { a: THREE.Vector3; b: THREE.Vector3 };
 const RULER = "#ffd23f", SNAPPED = "#ff5a1f";
@@ -528,7 +565,7 @@ function partGeometry(b: Part): THREE.BufferGeometry {
     const g = new THREE.CylinderGeometry(r, r, along, 32);
     return b.shape === "cylY" ? g.rotateX(Math.PI / 2) : g.rotateZ(Math.PI / 2);
   }
-  if (b.shape === "cylZ") return new THREE.CylinderGeometry(0.5, 0.5, h, 32).scale(w, 1, d);
+  if (b.shape === "cylZ") return new THREE.CylinderGeometry(0.5 * (b.taper ?? 1), 0.5, h, 32).scale(w, 1, d);
   if (b.shape === "prismZ") {
     // Drawn with plan y running backwards, then laid flat, so it comes out the right way up.
     const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
@@ -580,12 +617,112 @@ function spreadUv(geo: THREE.BufferGeometry, b: Part, p: Pick<Piece, "w" | "h">)
 
 /** Furniture doors by "piece key/door id": which are open, and how far each is turned right now (0–1). */
 type Doors = { open: Set<string>; at: Map<string, number> };
-/** Turns a door (a group standing on its hinge) to how far it's open. */
-const turnDoor = (g: THREE.Object3D, doors: Doors) => { g.rotation.y = -(((doors.at.get(g.userData.door) ?? 0) * g.userData.swing * Math.PI) / 180); };
+/** Turns a door (a group standing on its hinge), or slides a drawer, to how far it's open. */
+const turnDoor = (g: THREE.Object3D, doors: Doors) => {
+  const k = doors.at.get(g.userData.door) ?? 0, { x, y, swing, slide, tip, draw } = g.userData.hinge as NonNullable<Part["door"]>, turn = (k * swing * Math.PI) / 180;
+  if (slide) g.position.set((x + slide[0] * k) / 1000, 0, (y + slide[1] * k) / 1000);
+  else if (draw) g.scale[draw.axis === "x" ? "x" : "z"] = 1 + k * (draw.by - 1);
+  else if (tip !== undefined) g.rotation.x = turn;
+  else g.rotation.y = -turn;
+};
 /** The door a part of the scene is on, if any. */
 function doorOf(o: THREE.Object3D | null): string | null {
   for (; o; o = o.parent) if (o.userData.door) return o.userData.door;
   return null;
+}
+
+const REST = new THREE.Vector3();
+/** Plain boxes of one finish on the same door (or none) drawn as a single mesh, as there are thousands of them. */
+function mergeBoxes(parts: Part[]): { part: Part; geo?: THREE.BufferGeometry; edges?: THREE.Vector3[] }[] {
+  const same = new Map<string, Part[]>(), out: ReturnType<typeof mergeBoxes> = [];
+  for (const b of parts) {
+    if ((b.shape && b.shape !== "box") || b.skin || b.opacity || b.tilt) { out.push({ part: b }); continue; }
+    const key = [b.color, b.rough, b.metal, b.glow, b.osc, b.door?.id].join();
+    same.set(key, [...(same.get(key) ?? []), b]);
+  }
+  for (const list of same.values()) {
+    if (list.length === 1) { out.push({ part: list[0] }); continue; }
+    const part = { ...list[0] };
+    for (const b of list) for (const [lo, hi] of [["x0", "x1"], ["y0", "y1"], ["z0", "z1"]] as const) { part[lo] = Math.min(part[lo], b[lo]); part[hi] = Math.max(part[hi], b[hi]); }
+    const mid = (b: Part) => [(b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000], [cx, cy, cz] = mid(part), edges: THREE.Vector3[] = [];
+    const boxes = list.map((b) => {
+      const [x, y, z] = mid(b), geo = partGeometry(b).translate(x - cx, y - cy, z - cz), lines = new THREE.EdgesGeometry(geo), at = lines.getAttribute("position");
+      for (let i = 0; i < at.count; i++) edges.push(new THREE.Vector3().fromBufferAttribute(at, i));
+      lines.dispose();
+      return geo;
+    });
+    out.push({ part, geo: mergeGeometries(boxes)!, edges });
+    boxes.forEach((g) => g.dispose());
+  }
+  return out;
+}
+
+const WIND_AT = 950; // height the wind is drawn at, mm: over a bed or seat
+const WIND_FAR = 8500; // how far a reviewer could feel the fan (28 ft), mm
+/** How strong the wind feels, 1 at the fan to 0 at WIND_FAR. */
+const gust = (r: number) => Math.max(0, 1 - r / WIND_FAR) ** 1.6;
+type Breeze = (dt: number, angle: number) => void;
+/**
+ * Each fan's wind: a sheet at seat height, blue where it's strong and fading with distance, with a line every
+ * metre and streaks blowing out of the fan as it sweeps. Walls and tall furniture stop it.
+ */
+function drawWind(room: ReturnType<typeof buildScene>, pieces: Piece[], yardOpen: boolean): Breeze[] {
+  clearGroup(room.wind);
+  // Whatever crosses the sheet: a wardrobe, a cabinet, a headboard (but not the bed below it).
+  const solid = pieces.filter((p) => !p.wind && !p.passable).map((p) => ({ p, a: (p.rot * Math.PI) / 180, parts: p.parts.filter((b) => b.z0 <= WIND_AT && b.z1 > WIND_AT + 50) })).filter((t) => t.parts.length);
+  const stops = ([x, y]: Pt) => !airAt([x, y], yardOpen) || solid.some(({ p, a, parts }) => {
+    const dx = x - p.x, dy = y - p.y, lx = dx * Math.cos(a) + dy * Math.sin(a), ly = dy * Math.cos(a) - dx * Math.sin(a);
+    return Math.abs(lx) <= p.w / 2 && Math.abs(ly) <= p.d / 2 && parts.some((b) => lx > b.x0 - 20 && lx < b.x1 + 20 && ly > b.y0 - 20 && ly < b.y1 + 20);
+  });
+  return pieces.filter((p) => p.wind).map((p): Breeze => {
+    const half = p.wind!.sweep + 10, STEP = 50, START = 180;
+    const way = (deg: number): Pt => { const a = ((p.rot + deg) * Math.PI) / 180; return [-Math.sin(a), Math.cos(a)]; };
+    const spot = (deg: number, r: number, z: number) => { const [dx, dy] = way(deg); return room.P(p.x + dx * r, p.y + dy * r).setY(z / 1000); };
+    const reach = (deg: number) => { const [dx, dy] = way(deg); let r = START; while (r < WIND_FAR && !stops([p.x + dx * r, p.y + dy * r])) r += STEP; return r; };
+    const far = Array.from({ length: 2 * half + 1 }, (_, i) => reach(i - half));
+    const farAt = (deg: number) => far[Math.max(0, Math.min(far.length - 1, Math.round(deg + half)))];
+
+    const pos: number[] = [], col: number[] = [], lines: THREE.Vector3[] = [], strong = new THREE.Color("#0b5fd0"), light = new THREE.Color("#8fdcf5");
+    const corner = (deg: number, r: number) => {
+      const g = gust(r), c = light.clone().lerp(strong, g), edge = Math.min(1, (half - Math.abs(deg)) / 10);
+      pos.push(...spot(deg, r, WIND_AT).toArray()); col.push(c.r, c.g, c.b, 0.75 * g * edge);
+    };
+    for (let deg = -half; deg < half; deg++) {
+      const to = Math.min(farAt(deg), farAt(deg + 1));
+      for (let r = START; r < to; r += 200) {
+        const q = Math.min(to, r + 200);
+        for (const [d, v] of [[deg, r], [deg, q], [deg + 1, q], [deg, r], [deg + 1, q], [deg + 1, r]]) corner(d, v);
+      }
+      for (let r = 1000; r < to; r += 1000) lines.push(spot(deg, r, WIND_AT + 3), spot(deg + 1, r, WIND_AT + 3));
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+    room.wind.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false })));
+    room.wind.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(lines), new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.35, depthWrite: false })));
+
+    const N = 160, puffs = Array.from({ length: N }, () => ({ deg: 0, r: Infinity, z: 0, wait: Math.random() * 2 }));
+    const at = new Float32Array(N * 6), tint = new Float32Array(N * 8).fill(1), flow = new THREE.BufferGeometry();
+    flow.setAttribute("position", new THREE.BufferAttribute(at, 3));
+    flow.setAttribute("color", new THREE.BufferAttribute(tint, 4));
+    const streaks = new THREE.LineSegments(flow, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+    streaks.frustumCulled = false;
+    room.wind.add(streaks);
+    room.wind.traverse((o) => { o.raycast = () => {}; o.userData.edges = []; });
+    return (dt, angle) => {
+      puffs.forEach((u, i) => {
+        if (u.r >= farAt(u.deg)) {
+          if ((u.wait -= dt) > 0) { tint[i * 8 + 3] = tint[i * 8 + 7] = 0; return; }
+          Object.assign(u, { deg: angle + (Math.random() - 0.5) * 20, r: START, z: 380 + Math.random() * 700, wait: Math.random() * 0.6 });
+        }
+        u.r += dt * (900 + 3600 * gust(u.r));
+        const g = gust(u.r), end = Math.min(u.r, farAt(u.deg)), a = spot(u.deg, Math.max(START, end - 120 - 320 * g), u.z), c = spot(u.deg, end, u.z);
+        at.set([a.x, a.y, a.z, c.x, c.y, c.z], i * 6);
+        tint[i * 8 + 3] = 0; tint[i * 8 + 7] = 0.25 + 0.75 * g;
+      });
+      flow.attributes.position.needsUpdate = flow.attributes.color.needsUpdate = true;
+    };
+  });
 }
 
 /** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
@@ -595,7 +732,8 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
     const g = new THREE.Group();
     g.userData.key = p.key;
     const hung = new Map<string, THREE.Group>();
-    for (const b of p.parts) {
+    let head: THREE.Group | null = null;
+    for (const { part: b, geo: merged, edges } of mergeBoxes(p.parts)) {
       const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.85, metalness: b.metal ?? 0 });
       if (b.shape === "lathe") mat.side = THREE.DoubleSide;
       if (b.skin) {
@@ -609,24 +747,30 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
         mat.emissive.set("#ff8a3d"); mat.emissiveMap = null; mat.emissiveIntensity = b.glow ? 0.05 : 0.18;
       }
       if (b.opacity) { mat.transparent = true; mat.opacity = b.opacity; mat.depthWrite = false; }
-      const cloth = b.skin && CLOTH[b.skin], geo = cloth ? clothUv(partGeometry(b), cloth) : partGeometry(b);
+      const cloth = b.skin && CLOTH[b.skin], geo = merged ?? (cloth ? clothUv(partGeometry(b), cloth) : partGeometry(b));
       if (b.skin === "brushed") spreadUv(geo, b, p);
       if (b.skin === "gloss") spreadUv(geo, { ...b, x0: 0, x1: 0, z0: 0, z1: b.z1 - b.z0 }, { w: b.x1 - b.x0, h: b.z1 - b.z0 });
       const mesh = new THREE.Mesh(geo, mat);
+      if (edges) mesh.userData.edges = edges; // for the ruler to snap to
       mesh.position.set((b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000);
       if (b.tilt) mesh.rotation.x = -(b.tilt * Math.PI) / 180;
       mesh.castShadow = !b.opacity;
       mesh.receiveShadow = true;
+      if (b.osc) {
+        if (!head) { head = new THREE.Group(); head.userData.osc = b.osc; g.add(head); }
+        head.add(mesh);
+        continue;
+      }
       if (!b.door) { g.add(mesh); continue; }
       let door = hung.get(b.door.id);
       if (!door) {
         hung.set(b.door.id, (door = new THREE.Group()));
-        door.position.set(b.door.x / 1000, 0, b.door.y / 1000);
-        Object.assign(door.userData, { door: b.door.shared ?? `${p.key}/${b.door.id}`, swing: b.door.swing });
+        door.position.set(b.door.x / 1000, (b.door.tip ?? 0) / 1000, b.door.y / 1000);
+        Object.assign(door.userData, { door: b.door.shared ?? `${p.key}/${b.door.id}`, hinge: b.door });
         turnDoor(door, opts.doors);
         g.add(door);
       }
-      mesh.position.sub(door.position);
+      mesh.position.sub(REST.set(b.door.x / 1000, (b.door.tip ?? 0) / 1000, b.door.y / 1000));
       door.add(mesh);
     }
     if (p.key === opts.selected) {
@@ -645,6 +789,55 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
     g.rotation.y = -(p.rot * Math.PI) / 180;
     into.add(g);
   }
+}
+
+type SunState = { day: number; min: number; north: number; windows: SunWindow[] };
+/** The sun's path for the day, the compass, and beams through each window it's shining into. */
+function drawSun(room: ReturnType<typeof buildScene>, s: SunState | null) {
+  clearGroup(room.sunMarks);
+  const dir = s && sunDir(sunAt(s.day, s.min), s.north);
+  room.setSun(dir);
+  if (!s || !dir) return;
+  const into = room.sunMarks, far = room.walk ? 40 : room.size * 0.85, ink = "#ffb703";
+  const at = (d: [number, number, number], r = far) => new THREE.Vector3(d[0], d[2], d[1]).multiplyScalar(r);
+  const path: THREE.Vector3[] = [];
+  for (let t = 390; t <= 1170; t += 10) { const d = sunDir(sunAt(s.day, t), s.north); if (d[2] >= 0) path.push(at(d)); }
+  into.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(path), new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.7 })));
+  const tagAt = (text: string, v: THREE.Vector3, h: number) => { const t = label(text, h, true); t.material.sizeAttenuation = false; t.position.copy(v); into.add(t); };
+  for (const h of [8, 10, 12, 14, 16, 18]) tagAt(`${((h + 11) % 12) + 1} ${h < 12 ? "am" : "pm"}`, at(sunDir(sunAt(s.day, h * 60), s.north), far * 1.06), 0.022);
+  ["N", "E", "S", "W"].forEach((c, i) => tagAt(c, at(sunDir({ azimuth: i * 90, altitude: 0 }, s.north), far * 0.95).setY(0.2), 0.034));
+  if (dir[2] <= 0) return;
+  const ball = label("☀️", 0.05, true);
+  ball.material.sizeAttenuation = false;
+  ball.position.copy(at(dir));
+  into.add(ball);
+
+  // Beams stop at the first thing they meet: a drawn curtain, furniture or the floor.
+  const down = new THREE.Vector3(-dir[0], -dir[2], -dir[1]), ray = new THREE.Raycaster(), things: THREE.Mesh[] = [], beam = new THREE.MeshBasicMaterial({ color: "#ffcf4d", transparent: true, opacity: 0.55, depthWrite: false });
+  const pane = new THREE.MeshBasicMaterial({ color: "#ffd96b", transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
+  room.scene.updateMatrixWorld(true);
+  if (room.furniture.visible) room.furniture.traverse((o) => { if ((o as THREE.Mesh).isMesh) things.push(o as THREE.Mesh); });
+  for (const w of s.windows) {
+    if (!isLit(litShare(w, dir))) continue;
+    const { o } = w, alongX = w.out[0] === 0, glass = new THREE.Mesh(new THREE.PlaneGeometry((alongX ? o.x1 - o.x0 : o.y1 - o.y0) / 1000, (o.top - o.bottom) / 1000), pane);
+    glass.position.copy(room.P((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2)).setY((o.top + o.bottom) / 2000);
+    if (!alongX) glass.rotation.y = Math.PI / 2;
+    into.add(glass);
+    for (const [x, y, z] of spots(w, 3)) {
+      const mid = room.P(x, y).setY(z / 1000);
+      let len = mid.y / -down.y;
+      // As far as the walls let it go.
+      for (let l = 0.2; l < len; l += 0.1) { const p = mid.clone().addScaledVector(down, l); if (!roomAt(room.toPlan(p))) { len = l; break; } }
+      ray.set(mid, down); ray.far = len;
+      len = ray.intersectObjects(things, false)[0]?.distance ?? len;
+      const from = mid.clone().addScaledVector(down, -1.6), to = mid.clone().addScaledVector(down, len), long = from.distanceTo(to);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, long, 6), beam);
+      rod.position.copy(from).add(to).multiplyScalar(0.5);
+      rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), down);
+      into.add(rod);
+    }
+  }
+  into.traverse((o) => { o.raycast = () => {}; o.userData.edges = []; });
 }
 
 export default function Room3D({ roomId, onClose }: { roomId: string; onClose: () => void }) {
@@ -677,9 +870,21 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   /** Layers: the pieces switched off (on this device), and whether the wall to the yard is taken out as marked on our plan. */
   const [layers, setLayers] = useState(false);
   const [off, setOff] = useState<Set<string>>(readOff);
+  /** The floor fans' wind, and what keeps it blowing. */
+  const [showWind, setShowWind] = useState(() => localStorage.getItem("reno.3dWind") !== "off");
+  useEffect(() => { localStorage.setItem("reno.3dWind", showWind ? "on" : "off"); }, [showWind]);
+  const breezes = useRef<{ heads: THREE.Object3D[]; blow: Breeze[] }>({ heads: [], blow: [] });
   const [yardOpen, setYardOpen] = useState(() => localStorage.getItem("reno.3dYardWall") !== "keep");
   useEffect(() => { localStorage.setItem("reno.3dOff", JSON.stringify([...off])); }, [off]);
   useEffect(() => { localStorage.setItem("reno.3dYardWall", yardOpen ? "open" : "keep"); }, [yardOpen]);
+  /** Sunlight: on or off, and the day of the year and time (Singapore) it's showing. */
+  const [sunOn, setSunOn] = useState(false);
+  const [sunDay, setSunDay] = useState(today);
+  const [sunMin, setSunMin] = useState(17 * 60);
+  const north = home.northDeg ?? 0;
+  const windows = useMemo(() => sunWindows(yardOpen, names), [yardOpen, names]);
+  const sunNow = useRef<SunState | null>(null);
+  sunNow.current = sunOn ? { day: sunDay, min: sunMin, north, windows: flat || walk ? windows : windows.filter((w) => w.room === focus) } : null;
   const [arrange, setArrange] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   /** Where the piece being dragged is right now (saved when it's let go). */
@@ -693,8 +898,13 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   useEffect(() => { localStorage.setItem("reno.3dSnap", snap ? "on" : "off"); }, [snap]);
   const inView = useMemo(() => furniture.placed.filter((p) => flat || walk || p.room === focus), [furniture, flat, walk, focus]);
   const shown = useMemo(() => inView.filter((p) => !off.has(p.key)), [inView, off]);
-  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen });
-  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen };
+  /** The piece tapped, and where on the view: its card opens there. And the one just hidden from its card. */
+  const [picked, setPicked] = useState<{ key: string; x: number; y: number } | null>(null);
+  const [justHid, setJustHid] = useState<Piece | null>(null);
+  /** The room the photo tour of the show flat is open at, over the 3D view. */
+  const [touring, setTouring] = useState<string | null>(null);
+  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring });
+  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
   const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; zoom: (k: number) => void } | null>(null);
   const close = useRef(onClose);
@@ -702,9 +912,18 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
 
   useEffect(() => { localStorage.setItem("reno.3dFurniture", showFurniture ? "on" : "off"); if (api.current) api.current.room.furniture.visible = showFurniture; }, [showFurniture]);
   useEffect(() => { localStorage.setItem("reno.3dLabels", showLabels ? "on" : "off"); if (api.current) api.current.room.labels.visible = showLabels; }, [showLabels]);
-  useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); setMeasure(false); setLayers(false); } else setSelected(null); }, [arrange]);
-  useEffect(() => { if (measure) { setArrange(false); setLayers(false); setShowInfo(true); } else api.current?.cancelRuler(); }, [measure]);
-  useEffect(() => { if (layers) { setArrange(false); setMeasure(false); setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [layers]);
+  useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); setMeasure(false); setLayers(false); setSunOn(false); } else setSelected(null); }, [arrange]);
+  useEffect(() => { if (measure) { setArrange(false); setLayers(false); setSunOn(false); setShowInfo(true); } else api.current?.cancelRuler(); }, [measure]);
+  useEffect(() => { if (layers) { setArrange(false); setMeasure(false); setSunOn(false); setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [layers]);
+  useEffect(() => { if (sunOn) { setArrange(false); setMeasure(false); setLayers(false); setShowInfo(true); } }, [sunOn]);
+  // (Closed a moment later, so the Esc that closes the tour doesn't close this view too.) The page stays still under both.
+  useEffect(() => { if (!touring) document.body.style.overflow = "hidden"; }, [touring]);
+  useEffect(() => { setPicked(null); }, [arrange, measure, sceneId]);
+  useEffect(() => {
+    if (!justHid) return;
+    const t = setTimeout(() => setJustHid(null), 8000);
+    return () => clearTimeout(t);
+  }, [justHid]);
   useEffect(() => { setSelected(null); setArrange((a) => a && !flat && !walk); setRulers([]); setPending(false); }, [sceneId]);
   useEffect(() => { localStorage.setItem("reno.3dWalls", low ? "low" : "full"); api.current?.room.setLow(low); }, [low]);
   useEffect(() => { api.current?.setView(viewNow); }, [viewNow]);
@@ -932,11 +1151,16 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     window.addEventListener("pointerup", onMeasureUp);
     window.addEventListener("pointercancel", onMeasureUp);
 
-    // Doors: a tap or click (not a drag) on a furniture door opens or shuts it. Not while arranging or measuring.
-    const doorAt = (e: { clientX: number; clientY: number }) => {
-      if (live.current.arrange || live.current.measure || !live.current.showFurniture || !live.current.shown.some(hasDoors)) return null;
+    // A tap or click (not a drag) on a piece shows its card, and opens or shuts the door or drawer it's on.
+    // Not while arranging or measuring.
+    const pieceAt = (e: { clientX: number; clientY: number }) => {
+      if (live.current.arrange || live.current.measure || !live.current.showFurniture) return null;
       aim(e);
-      return doorOf(ray.intersectObject(room.scene, true).find((h) => (h.object as THREE.Mesh).isMesh && seen(h.object))?.object ?? null);
+      const hit = ray.intersectObject(room.scene, true).find((h) => (h.object as THREE.Mesh).isMesh && seen(h.object) && !clippedAt(h.object as THREE.Mesh, h.point));
+      let o: THREE.Object3D | null = hit?.object ?? null;
+      const door = doorOf(o);
+      while (o && !o.userData.key) o = o.parent;
+      return o ? { key: o.userData.key as string, door } : null;
     };
     let press: { id: number; x: number; y: number } | null = null;
     const onDoorDown = (e: PointerEvent) => {
@@ -947,15 +1171,16 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       const from = press;
       if (e.pointerId !== from?.id) return;
       press = null;
-      const door = e.type === "pointerup" && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6 ? doorAt(e) : null;
-      if (!door) return;
+      if (e.type !== "pointerup" || Math.hypot(e.clientX - from.x, e.clientY - from.y) >= 6) return;
+      const hit = pieceAt(e), r = el.getBoundingClientRect();
+      setPicked(hit && { key: hit.key, x: e.clientX - r.left, y: e.clientY - r.top });
       const { open } = doors.current;
-      if (!open.delete(door)) open.add(door);
+      if (hit?.door && !open.delete(hit.door)) open.add(hit.door);
     };
     const onDoorMove = (e: PointerEvent) => {
       // Moved: it's a drag, even if it comes back to where it started.
       if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 6) press = null;
-      if (e.pointerType === "mouse" && !e.buttons) renderer.domElement.style.cursor = e.target === renderer.domElement && doorAt(e) ? "pointer" : "";
+      if (e.pointerType === "mouse" && !e.buttons) renderer.domElement.style.cursor = e.target === renderer.domElement && pieceAt(e) ? "pointer" : "";
     };
     el.addEventListener("pointerdown", onDoorDown);
     el.addEventListener("pointermove", onDoorMove);
@@ -971,7 +1196,9 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
         at.set(id, Math.abs(to - next) < 0.002 ? to : next);
         moved.add(id);
       }
-      if (moved.size) room.furniture.traverse((o) => { if (moved.has(o.userData.door)) turnDoor(o, doors.current); });
+      if (!moved.size) return;
+      room.furniture.traverse((o) => { if (moved.has(o.userData.door)) turnDoor(o, doors.current); });
+      if (sunNow.current) drawSun(room, sunNow.current); // a curtain may have cut off the beams
     };
 
     // Walking: drag to look around (the view follows your finger), pinch or scroll to zoom, keys to move.
@@ -1010,7 +1237,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       zoom(Math.exp(e.deltaY * 0.001));
     };
     const onWalkKey = (e: KeyboardEvent) => {
-      if (!walk || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("input, select, textarea")) return;
+      if (!walk || live.current.touring || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("input, select, textarea")) return;
       if (zoomKey(e)) return zoom(zoomKey(e) > 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
       if (!/^(Key[WASDQERF]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) return;
       if (e.code.startsWith("Arrow")) e.preventDefault();
@@ -1037,14 +1264,22 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     setView(viewNow);
     window.addEventListener("resize", resize);
 
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0, last = performance.now();
     const tick = () => {
       frame = requestAnimationFrame(tick);
+      if (live.current.touring) return; // out of sight
       const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (walk) walkOn(dt);
       else controls.update();
       swingDoors(dt);
+      if (!still) {
+        // Fans sweep side to side in 12 seconds, their wind with them.
+        const swing = Math.sin((now / 12000) * 2 * Math.PI);
+        for (const h of breezes.current.heads) h.rotation.y = (-swing * h.userData.osc * Math.PI) / 180;
+        for (const blow of breezes.current.blow) blow(dt, swing * 45);
+      }
       // Doll's house: cut down the walls between the camera and the room, unless you're standing in it.
       const inRoom = room.isInside(camera.position);
       if (!room.flat) {
@@ -1060,7 +1295,8 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     tick();
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || live.current.touring) return;
+      if (live.current.picked) return setPicked(null);
       // Esc first lets go of a half-drawn measurement, then closes the view.
       if (!(live.current.measure && cancelRuler())) close.current();
     };
@@ -1102,6 +1338,30 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     const a = api.current;
     if (a) addPieces(a.room.furniture, shown, a.room.P, { labels: !flat || walk, showLabels, selected, doors: doors.current });
   }, [shown, selected, showLabels, sceneId, yardOpen]);
+
+  useEffect(() => {
+    const a = api.current;
+    if (!a) return;
+    const heads: THREE.Object3D[] = [];
+    a.room.furniture.traverse((o) => { if (o.userData.osc) heads.push(o); });
+    breezes.current = { heads, blow: showWind && showFurniture ? drawWind(a.room, shown, yardOpen) : [] };
+    if (!breezes.current.blow.length) clearGroup(a.room.wind);
+  }, [shown, selected, showLabels, showWind, showFurniture, sceneId, yardOpen]);
+
+  // An outline round the piece whose card is open.
+  useEffect(() => {
+    const p = picked && shown.find((q) => q.key === picked.key), g = p && api.current?.room.furniture.children.find((c) => c.userData.key === p.key);
+    if (!p || !g) return;
+    const z0 = p.z0 ?? 0, box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(p.w / 1000 + 0.02, (p.h - z0) / 1000 + 0.02, p.d / 1000 + 0.02)), new THREE.LineBasicMaterial({ color: "#ff8a3d" }));
+    box.position.y = (p.h + z0) / 2000;
+    g.add(box);
+    return () => { g.remove(box); box.geometry.dispose(); box.material.dispose(); };
+  }, [picked, shown, selected, showLabels, sceneId, yardOpen]);
+
+  // Sunlight, drawn again when the time, the furniture or the scene changes.
+  useEffect(() => {
+    if (api.current) drawSun(api.current.room, sunNow.current);
+  }, [sunOn, sunDay, sunMin, north, windows, shown, showFurniture, sceneId, yardOpen]);
 
   // The ruler's measurements, drawn again whenever one is added or taken away.
   useEffect(() => {
@@ -1157,11 +1417,12 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const size = at === WHOLE_FLAT ? null : roomSize(at);
   const room = flat ? null : ROOMS3D[focus];
   const hasFurniture = inView.length > 0 || !flat;
+  const pickedPiece = (picked && shown.find((p) => p.key === picked.key)) ?? null;
   const sel = shown.find((p) => p.key === selected) ?? null;
   const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
   const ids = Object.keys(ROOMS3D);
   const title = at === WHOLE_FLAT ? "Whole flat" : names(at);
-  return (
+  return (<>
     <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
       <div ref={host} className="room3d-host" />
       <header className="tour-bar">
@@ -1184,7 +1445,9 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
           </div>
         )}
         <span className="grow" />
+        <button className="tour-plan-btn" onClick={() => setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining")}>📷 Virtual tour</button>
         <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => setMeasure(!measure)} aria-pressed={measure}>📏 Measure</button>
+        <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => setSunOn(!sunOn)} aria-pressed={sunOn}>☀️ Sunlight</button>
         <button className={`tour-plan-btn${layers ? " on" : ""}`} onClick={() => setLayers(!layers)} aria-pressed={layers}>👁 Layers</button>
         {!flat && !walk && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => setArrange(!arrange)} aria-pressed={arrange}>✋ Arrange</button>}
         {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
@@ -1196,12 +1459,14 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       {showInfo && (
         <aside className="tour-plan room3d-info" aria-label="About this model">
           <div className="tour-plan-head">
-            <b>{layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : walk ? "You are here" : flat ? "Rooms" : "How this is built"}</b>
+            <b>{sunOn ? "Sunlight" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : walk ? "You are here" : flat ? "Rooms" : "How this is built"}</b>
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
-          {layers ? (
-            <LayersPanel pieces={inView} off={off} onOff={setOff} sel={selected} onSelect={setSelected} yardOpen={yardOpen} onYardOpen={setYardOpen} onDxf={downloadDxf} />
+          {sunOn ? (
+            <SunPanel day={sunDay} min={sunMin} north={north} northSet={home.northDeg !== undefined} windows={windows} onDay={setSunDay} onMin={setSunMin} />
+          ) : layers ? (
+            <LayersPanel pieces={inView} off={off} onOff={setOff} sel={selected} onSelect={setSelected} yardOpen={yardOpen} onYardOpen={setYardOpen} wind={showWind} onWind={setShowWind} onDxf={downloadDxf} />
           ) : measure ? (
             <MeasurePanel snap={snap} onSnap={setSnap} rulers={rulers} pending={pending} onRemove={(i) => setRulers(rulers.filter((_, k) => k !== i))} onClear={() => setRulers([])} />
           ) : arrange && !flat ? (
@@ -1233,15 +1498,24 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
         </aside>
       )}
 
+      {pickedPiece && (
+        <PieceCard key={pickedPiece.key} piece={pickedPiece} product={itemOf(pickedPiece, products)} room={names(pickedPiece.room)} at={picked!} host={host.current}
+          onClose={() => setPicked(null)} onHide={() => { setOff(new Set([...off, pickedPiece.key])); setPicked(null); setJustHid(pickedPiece); }} />
+      )}
+      {justHid && off.has(justHid.key) && (
+        <div className="piece-hid" role="status">{justHid.label} is hidden. <button className="link" onClick={() => { const next = new Set(off); next.delete(justHid.key); setOff(next); setJustHid(null); }}>Undo</button> <span>Or bring it back in 👁 Layers.</span></div>
+      )}
+
       <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.some(hasDoors) ? " · tap an appliance's door to open or close it" : ""}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap anything for its details · doors, drawers and curtains open" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}
       {walk && !error && <Stick to={stick.current} />}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>
-  );
+    {touring && <Tour startRoom={touring} onClose={() => setTimeout(() => setTouring(null))} />}
+  </>);
 }
 
 /** An on-screen joystick: writes how far it's pushed (-1..1 each way, y down) into `to`. */
@@ -1264,6 +1538,98 @@ function Stick({ to }: { to: { x: number; y: number } }) {
   );
 }
 
+const today = () => { const d = new Date(); return Math.min(365, dayOf(d.getMonth(), d.getDate())); };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const SUN_DAYS: [string, number][] = [["21 Mar", dayOf(2, 21)], ["21 Jun", dayOf(5, 21)], ["21 Sep", dayOf(8, 21)], ["21 Dec", dayOf(11, 21)]];
+const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+
+/** Picks the day and time, and lists which windows the sun shines into: now, through the day and over the year. */
+function SunPanel({ day, min, north, northSet, windows, onDay, onMin }: {
+  day: number; min: number; north: number; northSet: boolean; windows: SunWindow[]; onDay: (d: number) => void; onMin: (m: number) => void;
+}) {
+  const [play, setPlay] = useState(false);
+  const now = useRef(min);
+  now.current = min;
+  useEffect(() => {
+    if (!play) return;
+    const t = setInterval(() => onMin(now.current >= 1155 ? 405 : now.current + 5), 120);
+    return () => clearInterval(t);
+  }, [play]);
+  const sun = sunAt(day, min), dir = sunDir(sun, north);
+  const times = useMemo(() => windows.map((w) => sunnyTimes(w, day, north)), [windows, day, north]);
+  const year = useMemo(() => windows.map((w) => MONTHS.map((_, i) => sunnyHours(w, dayOf(i, 21), north, 15))), [windows, north]);
+  const jump = (t: number) => { setPlay(false); onMin(t); };
+  return (
+    <div className="arr sunp">
+      <label>Day <b>{dateOf(day)}</b><input type="range" min={1} max={365} value={day} onChange={(e) => onDay(+e.target.value)} /></label>
+      <div className="arr-actions">
+        <button className={day === today() ? "on" : ""} onClick={() => onDay(today())}>Today</button>
+        {SUN_DAYS.map(([name, d]) => <button key={name} className={day === d ? "on" : ""} onClick={() => onDay(d)}>{name}</button>)}
+      </div>
+      <label>Time <b>{clock(min)}</b><input type="range" min={405} max={1155} step={5} value={min} onChange={(e) => jump(+e.target.value)} /></label>
+      <div className="arr-actions"><button onClick={() => setPlay(!play)}>{play ? "⏸ Pause" : "▶ Play the day"}</button></div>
+      <p>{sun.altitude > 0 ? <>Sun in the <b>{COMPASS[Math.round(sun.azimuth / 45) % 8]}</b>, {Math.round(sun.altitude)}° up</> : "The sun is down"}</p>
+
+      <h4>Direct sun on {dateOf(day)}</h4>
+      <ul>
+        {windows.map((w, i) => {
+          const on = isLit(litShare(w, dir));
+          return (
+            <li key={i} className={on ? "lit" : ""}>
+              <span aria-hidden="true">{on ? "☀️" : "·"}</span>
+              <div>{w.name}{on && <b> (now)</b>}<br />
+                {times[i].length ? times[i].map(([a, b]) => <button key={a} className="link" onClick={() => jump(Math.round((a + b) / 10) * 5)}>{clock(a)} – {clock(b)}</button>) : <span className="muted">none</span>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <h4>Hours of sun a day, over the year</h4>
+      <div className="sunp-year">
+        <table>
+          <thead><tr><th>Window</th>{MONTHS.map((mo, i) => <th key={mo}><button className="link" onClick={() => onDay(dayOf(i, 21))} aria-label={`Show 21 ${mo}`}>{mo}</button></th>)}</tr></thead>
+          <tbody>
+            {windows.map((w, i) => (
+              <tr key={i}><th>{w.name}</th>{year[i].map((h, k) => (
+                <td key={k} title={`${w.name}, 21 ${MONTHS[k]}: about ${h.toFixed(1)} h`} style={{ background: h ? `rgba(242, 153, 0, ${(0.12 + Math.min(1, h / 6) * 0.55).toFixed(2)})` : undefined }}>{h ? h.toFixed(h < 1 ? 1 : 0) : "–"}</td>
+              ))}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">Clear sky, on the 21st of each month. Our own walls and window fins are counted; nearby blocks aren't, so real hours may be shorter.</p>
+      <p className="muted">{northSet ? "Uses the north you set on the floor plan. Check it with a compass on key day." : "North isn't set yet, so this takes it as the top of the plan. Set it on the floor plan (Feng shui)."}</p>
+    </div>
+  );
+}
+
+/** A piece's details, by where it was tapped: what the Buy list says about it, its size, and a button to hide it. */
+function PieceCard({ piece, product: p, room, at, host, onClose, onHide }: {
+  piece: Piece; product?: Product; room: string; at: { x: number; y: number }; host: HTMLElement | null; onClose: () => void; onHide: () => void;
+}) {
+  const W = host?.clientWidth ?? innerWidth, H = host?.clientHeight ?? innerHeight, wide = Math.min(300, W - 24);
+  const left = at.x + 16 + wide < W - 12 ? at.x + 16 : Math.max(12, at.x - 16 - wide), low = at.y > H / 2;
+  const rows: [string, React.ReactNode][] = [
+    ["Brand", p?.brand], ["Model", p?.model], ["Price", p && <PriceText p={p} />], ["Status", p && PRODUCT_STATUS[p.status]],
+    ["Size in 3D", `${cm(piece.w)} × ${cm(piece.d)} × ${cm(piece.h - (piece.z0 ?? 0))} cm${piece.approx ? " (≈)" : ""}`], ["Colour", p?.colour], ["Supplier", p?.supplier], ["Warranty", p?.warranty], ["Room", room],
+  ];
+  const specs = specLines(p?.specs), source = piece.src && SOURCE[piece.src];
+  return (
+    <div className="piece-card" role="dialog" aria-label={`Details: ${piece.label}`} style={{ left, width: wide, ...(low ? { bottom: Math.max(12, H - at.y - 40) } : { top: Math.max(12, at.y - 40) }), maxHeight: low ? at.y : H - at.y }}>
+      <div className="tour-plan-head"><b>{piece.label}</b><span className="grow" /><button className="icon" onClick={onClose} aria-label="Close details">✕</button></div>
+      <dl>{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {specs.length > 0 && <ul>{specs.map((l) => <li key={l}>{l}</li>)}</ul>}
+      {(piece.note && piece.note !== p?.size || source) && <p className="muted">{[piece.note !== p?.size && piece.note, source && `Placed: ${source}`].filter(Boolean).join(" · ")}</p>}
+      {!p && <p className="muted">No brand or price yet. Add “{listName(piece)}” to the Buy list and they'll show here.</p>}
+      <div className="arr-actions">
+        <button className="primary" onClick={onHide}>Hide</button>
+        {p?.link && <a className="button-like" href={href(p.link)} target="_blank" rel="noreferrer">Shop page ↗</a>}
+      </div>
+    </div>
+  );
+}
+
 const cm = (mm: number) => Math.round(mm) / 10;
 
 function readOff(): Set<string> {
@@ -1273,9 +1639,9 @@ function readOff(): Set<string> {
 const SOURCE: Record<Source, string> = { plan: "on our plan", meeting: "from our notes", guess: "a guess" };
 
 /** Everything in the room (or the flat) by kind, each with a tick to show or hide it; its name lights it up. */
-function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, onDxf }: {
+function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, wind, onWind, onDxf }: {
   pieces: Piece[]; off: Set<string>; onOff: (off: Set<string>) => void; sel: string | null; onSelect: (key: string | null) => void;
-  yardOpen: boolean; onYardOpen: (open: boolean) => void; onDxf: () => void;
+  yardOpen: boolean; onYardOpen: (open: boolean) => void; wind: boolean; onWind: (on: boolean) => void; onDxf: () => void;
 }) {
   const show = (list: Piece[], on: boolean) => {
     const next = new Set(off);
@@ -1291,6 +1657,8 @@ function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, 
         <button onClick={onDxf}>⬇ CAD file (.dxf)</button>
       </div>
       <label className="ruler-snap"><input type="checkbox" checked={yardOpen} onChange={(e) => onYardOpen(e.target.checked)} /> Yard wall taken out (as marked; needs HDB's approval)</label>
+      <label className="ruler-snap"><input type="checkbox" checked={wind} onChange={(e) => onWind(e.target.checked)} /> Wind from the floor fans</label>
+      {wind && <p className="wind-key"><span aria-hidden="true" />Strong at the fan, faint at 8.5 m; a line every metre (an estimate)</p>}
       {groups.map(({ cat, items }) => {
         const on = items.filter((p) => !off.has(p.key)).length;
         return (

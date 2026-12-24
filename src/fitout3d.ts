@@ -46,29 +46,74 @@ function piece(room: string, label: string, info: Info, x: number, y: number, ro
 }
 
 type Face = "up" | "down" | "left" | "right";
-/** Cabinets filling a box: carcass, a set-back plinth if they stand on the floor, and `cols` × `rows` flat doors on one side. */
-function cabinet(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, face: Face, cols: number, o: { rows?: number; color?: string; glass?: boolean; body?: string } = {}): Part[] {
-  const { rows = 1, color = OAK, glass, body = OAK_DARK } = o, T = 20, GAP = 4, out: Part[] = [];
-  const foot = z0 === 0 ? 90 : 0, set = 50;
-  const cut = (d: number): [number, number, number, number] => [x0 + (face === "left" ? d : 0), x1 - (face === "right" ? d : 0), y0 + (face === "up" ? d : 0), y1 - (face === "down" ? d : 0)];
-  if (foot) out.push(b(...cut(set), 0, foot, BLACK));
-  if (glass) {
-    // Open at the front, with lit shelves behind the glass.
-    const [a, c, e, f] = cut(T), side = 18, back = (d: number): [number, number, number, number] => [face === "right" ? a : face === "left" ? c - d : a, face === "right" ? a + d : c, face === "down" ? e : face === "up" ? f - d : e, face === "down" ? e + d : f];
-    out.push(b(...back(18), foot || z0, z1, body), b(a, c, e, f, foot || z0, (foot || z0) + side, body), b(a, c, e, f, z1 - side, z1, body));
-    const across = face === "left" || face === "right";
-    out.push(across ? b(a, c, e, e + side, foot || z0, z1, body) : b(a, a + side, e, f, foot || z0, z1, body), across ? b(a, c, f - side, f, foot || z0, z1, body) : b(c - side, c, e, f, foot || z0, z1, body));
-    const n = Math.max(1, Math.round((z1 - z0) / 400));
-    for (let i = 1; i < n; i++) { const z = z0 + ((z1 - z0) * i) / n; out.push(b(a, c, e, f, z - 9, z + 9, body), b(a + 20, c - 20, e + 20, f - 20, z - 13, z - 9, WARM, { glow: 1 })); }
-  } else out.push(b(...cut(T), foot || z0, z1, body));
-  const along = face === "up" || face === "down", L0 = along ? x0 : y0, L = ((along ? x1 : y1) - L0) / cols, H = (z1 - (foot || z0)) / rows;
+/** Which way a door on each side turns to open outwards, hinged at its low end (the other end is the opposite). */
+const OUTWARDS: Record<Face, 1 | -1> = { down: 1, up: -1, right: -1, left: 1 };
+type CabinetLook = {
+  rows?: number; color?: string; body?: string;
+  /** Glass doors, with lit shelves. */ glass?: boolean;
+  /** Drawers instead of doors. */ drawers?: boolean;
+  /** One tall pull-out for each column, with trays. */ pull?: boolean;
+  /** No shelves inside (for a sink bowl or bin). */ empty?: boolean;
+};
+/**
+ * Hollow cabinets filling a box, with a set-back plinth if they stand on the floor, and `cols` × `rows` handleless
+ * fronts on one side. The fronts open when tapped: doors swing (in pairs), drawers and pull-outs slide.
+ */
+function cabinet(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, face: Face, cols: number, o: CabinetLook = {}): Part[] {
+  const { rows = 1, color = OAK, body = OAK_DARK } = o, T = 20, S = 18, GAP = 4, out: Part[] = [];
+  const along = face === "up" || face === "down", l0 = along ? x0 : y0, l1 = along ? x1 : y1, D = along ? y1 - y0 : x1 - x0;
+  // l runs along the front, p from the back (0) to the front (D).
+  const put = (a: number, c: number, p0: number, p1: number, h0: number, h1: number, col: string, more: More = {}) => out.push(
+    face === "down" ? b(a, c, y0 + p0, y0 + p1, h0, h1, col, more) : face === "up" ? b(a, c, y1 - p1, y1 - p0, h0, h1, col, more)
+      : face === "right" ? b(x0 + p0, x0 + p1, a, c, h0, h1, col, more) : b(x1 - p1, x1 - p0, a, c, h0, h1, col, more));
+  const base = z0 === 0 ? 90 : z0, L = (l1 - l0) / cols, H = (z1 - base) / rows;
+  if (z0 === 0) put(l0, l1, 0, D - 50, 0, base, BLACK);
+  put(l0, l1, 0, 8, base, z1, body);
+  for (let i = 0; i <= cols; i++) { const l = Math.min(l1 - S, Math.max(l0, l0 + i * L - S / 2)); put(l, l + S, 8, D - T, base, z1, body); }
+  put(l0 + S, l1 - S, 8, D - T, base, base + S, body); put(l0 + S, l1 - S, 8, D - T, z1 - S, z1, body);
+  const slides = o.drawers || o.pull;
+  if (!slides && !o.empty) {
+    const n = Math.max(rows, Math.round((z1 - base) / 400));
+    for (let i = 1; i < n; i++) {
+      const z = base + ((z1 - base) * i) / n;
+      put(l0 + S, l1 - S, 8, D - T - 10, z - 9, z + 9, body);
+      if (o.glass) put(l0 + 30, l1 - 30, 30, D - 50, z - 13, z - 9, WARM, { glow: 1 });
+    }
+  }
+  const front: More = o.glass ? { opacity: 0.35, rough: 0.1 } : { rough: 0.6 }, reach = Math.min(480, D - 60);
   for (let i = 0; i < cols; i++) for (let r = 0; r < rows; r++) {
-    const l0 = L0 + i * L + GAP / 2, l1 = L0 + (i + 1) * L - GAP / 2, h0 = (foot || z0) + r * H + GAP / 2, h1 = (foot || z0) + (r + 1) * H - GAP / 2;
-    const m: More = glass ? { opacity: 0.35, rough: 0.1 } : { rough: 0.6 }, c = glass ? GLASS : color;
-    out.push(along ? b(l0, l1, face === "up" ? y0 : y1 - T, face === "up" ? y0 + T : y1, h0, h1, c, m) : b(face === "left" ? x0 : x1 - T, face === "left" ? x0 + T : x1, l0, l1, h0, h1, c, m));
+    const a = l0 + i * L + GAP / 2, c = l0 + (i + 1) * L - GAP / 2, h0 = base + r * H + GAP / 2, h1 = base + (r + 1) * H - GAP / 2;
+    const id = `${x0},${y0},${z0},${i},${r}`, at = along ? { x: 0, y: face === "down" ? y1 : y0 } : { x: face === "right" ? x1 : x0, y: 0 };
+    if (slides) {
+      const way: [number, number] = face === "down" ? [0, reach] : face === "up" ? [0, -reach] : face === "right" ? [reach, 0] : [-reach, 0];
+      const door = { id, ...at, swing: 0, slide: way }, m = { rough: 0.7, door };
+      put(a, c, D - T, D, h0, h1, color, { ...front, door });
+      const trays = o.pull ? Math.max(2, Math.round((h1 - h0) / 380)) : 1;
+      for (let t = 0; t < trays; t++) {
+        const z = h0 + 22 + (t * (h1 - h0 - 40)) / trays, up = o.pull ? 70 : Math.min(160, (h1 - h0) * 0.6);
+        put(a + 24, c - 24, 24, D - T, z, z + 10, "#e4d6bf", m); put(a + 24, c - 24, 24, 36, z + 10, z + up, "#e4d6bf", m);
+        put(a + 24, a + 36, 36, D - T, z + 10, z + up, "#e4d6bf", m); put(c - 36, c - 24, 36, D - T, z + 10, z + up, "#e4d6bf", m);
+      }
+    } else {
+      // In pairs, hinged on the outer sides.
+      const low = i % 2 === 0, l = low ? a : c;
+      put(a, c, D - T, D, h0, h1, color, { ...front, door: { id, ...(along ? { ...at, x: l } : { ...at, y: l }), swing: OUTWARDS[face] * (low ? 100 : -100) } });
+    }
   }
   return out;
 }
+/** A hollow box open towards +y, or towards -y with `up`: an oven's or dishwasher's inside. */
+const hollow = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, t: number, color: string, more: More = {}, up = false): Part[] => {
+  const [a, c] = up ? [y0, y1 - t] : [y0 + t, y1];
+  return [
+    up ? b(x0, x1, c, y1, z0, z1, color, more) : b(x0, x1, y0, a, z0, z1, color, more), b(x0, x0 + t, a, c, z0, z1, color, more), b(x1 - t, x1, a, c, z0, z1, color, more),
+    b(x0 + t, x1 - t, a, c, z0, z0 + t, color, more), b(x0 + t, x1 - t, a, c, z1 - t, z1, color, more),
+  ];
+};
+/** A wire rack: bars from front to back. */
+const rack = (x0: number, x1: number, y0: number, y1: number, z: number, n = 9): Part[] => [
+  b(x0, x1, y0, y0 + 6, z, z + 6, STEEL), b(x0, x1, y1 - 6, y1, z, z + 6, STEEL), ...Array.from({ length: n }, (_, i) => { const x = x0 + ((x1 - x0 - 5) * i) / (n - 1); return b(x, x + 5, y0, y1, z, z + 6, STEEL); }),
+];
 
 /** A worktop with a rectangle cut out of it (for a sink or hob). */
 const topWith = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, h: [number, number, number, number], color = STONE): Part[] => [
@@ -86,12 +131,19 @@ const tap = (x: number, y: number, z: number, dx: number, dy: number, h = 300, c
   return b(Math.min(x, x + dx) - 11, Math.max(x, x + dx) + 11, Math.min(y, y + dy) - 11, Math.max(y, y + dy) + 11, z, z + h, color, { shape: "tube", r: 11, path, rough: 0.4 });
 };
 
-/** Curtains across a wall's window: soft folds on a track, hung along x at y. */
-const curtain = (x0: number, x1: number, y: number, z0: number, z1: number, color: string, bunch = 0.2): Part[] => {
-  // Drawn open: a bunch at each end.
-  const out: Part[] = [b(x0, x1, y - 15, y + 15, z1, z1 + 25, WHITE)], w = (x1 - x0) * bunch, n = Math.max(3, Math.round(w / 90));
-  for (const from of [x0, x1 - w]) for (let i = 0; i < n; i++) out.push(b(from + (w * i) / n, from + (w * (i + 1)) / n + 6, y - 40, y + 40, z0, z1, color, { shape: "cylZ", rough: 1 }));
-  return out;
+/** One side of a curtain, drawn open: soft folds bunched from `from` towards `to`, which it reaches when tapped. */
+function drape(axis: "x" | "y", from: number, to: number, bunch: number, mid: number, z0: number, z1: number, color: string, name: string): Part[] {
+  const w = Math.abs(to - from) * bunch, s = Math.sign(to - from), n = Math.max(6, Math.round(w / 45));
+  const door = { id: `${from}`, shared: `curtain:${name}`, x: axis === "x" ? from : mid, y: axis === "x" ? mid : from, swing: 0, draw: { axis, by: 1 / bunch } };
+  return Array.from({ length: n }, (_, i) => {
+    const p = from + (s * w * i) / n, q = from + (s * w * Math.min(n, i + 1.25)) / n, a = Math.min(p, q), c = Math.max(p, q), k = 40 - (i % 2) * 10;
+    return axis === "x" ? b(a, c, mid - k, mid + k, z0, z1, color, { shape: "cylZ", rough: 1, door }) : b(mid - k, mid + k, a, c, z0, z1, color, { shape: "cylZ", rough: 1, door });
+  });
+}
+/** A pair of curtains on a track along x at y, bunched at each end; a tap draws them to the middle. */
+const curtain = (x0: number, x1: number, y: number, z0: number, z1: number, color: string): Part[] => {
+  const mid = (x0 + x1) / 2, name = `${x0},${y}`;
+  return [b(x0, x1, y - 15, y + 15, z1, z1 + 25, WHITE), ...drape("x", x0, mid, 0.36, y, z0, z1, color, name), ...drape("x", x1, mid, 0.36, y, z0, z1, color, name)];
 };
 
 /** A wall aircon unit (about 990 × 235 × 295 mm). */
@@ -99,17 +151,25 @@ const fcu = (z = 2195): Part[] => [
   b(-495, 495, -117, 117, z, z + 295, WHITE, { shape: "round", r: 40, rough: 0.5 }),
   b(-440, 440, 60, 114, z - 2, z + 20, "#8d8f91"), b(400, 430, 112, 119, z + 60, z + 68, "#78c28a", { glow: 0.8 }),
 ];
-/** A ceiling fan with a light, `span` across. */
-const ceilingFan = (span = 1200): Part[] => {
-  const r = span / 2;
+/** Shark TurboBlade TF200SM, blade upright: 299 mm foot, 802 mm blade blowing from its front edge. */
+const turboBlade = (): Part[] => {
+  const osc = 45, BRASS = "#b3a08a", PEARL = "#f4f4f2";
   return [
-    b(-70, 70, -70, 70, 2540, 2600, BLACK, { shape: "cylZ" }), b(-14, 14, -14, 14, 2330, 2540, BLACK, { shape: "cylZ" }),
-    b(-110, 110, -110, 110, 2240, 2330, BLACK, { shape: "cylZ" }), b(-100, 100, -100, 100, 2205, 2240, WARM, { shape: "cylZ", glow: 1 }),
-    ...[0, 120, 240].map((deg): Part => {
-      const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), at = (l: number, w: number): [number, number] => [l * c - w * s, l * s + w * c];
-      const outline = [at(90, -45), at(r * 0.97, -65), at(r * 0.99, 40), at(90, 45)], xs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
-      return b(Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), 2280, 2292, OAK_DARK, { shape: "prismZ", outline });
-    }),
+    b(-149, 149, -149, 149, 0, 16, PEARL, { shape: "cylZ", rough: 0.35 }), b(-118, 118, -118, 118, 16, 70, PEARL, { shape: "cylZ", rough: 0.35, taper: 0.97 }), b(-115, 115, -115, 115, 70, 76, BRASS, { shape: "cylZ", metal: 0.4 }),
+    b(-114, 114, -114, 114, 76, 330, PEARL, { shape: "cylZ", rough: 0.35, taper: 0.72 }), b(-46, 46, -46, 46, 330, 765, BRASS, { shape: "cylZ", metal: 0.45, rough: 0.35, osc }),
+    b(-52, 52, -52, 52, 745, 830, PEARL, { shape: "cylZ", rough: 0.35, osc }), b(-40, 40, 0, 70, 745, 825, PEARL, { shape: "cylY", rough: 0.35, osc }),
+    b(-34, 34, 50, 146, 326, 1128, PEARL, { shape: "round", r: 30, rough: 0.35, osc }), b(-35, 35, 49, 142, 724, 728, "#c9c9c6", { osc }),
+    ...[[350, 700], [752, 1104]].flatMap(([z0, z1]) => [b(-22, -16, 142, 148, z0, z1, BRASS, { osc }), b(16, 22, 142, 148, z0, z1, BRASS, { osc }), b(-10, 10, 143, 147, z0, z1, "#4a4a4a", { osc })]),
+  ];
+};
+/** A 16" (40 cm) caged fan hung in a ceiling corner, tilted down into the room. */
+const cornerFan = (): Part[] => {
+  const ring = (r: number, y: number): Part => b(-r, r, y - 4, y + 4, 2300 - r, 2300 + r, BLACK, { shape: "tube", r: 4, tilt: -25, path: Array.from({ length: 25 }, (_, i): [number, number, number] => { const a = (i / 24) * 2 * Math.PI; return [r * Math.cos(a), y, 2300 + r * Math.sin(a)]; }) });
+  return [
+    b(-55, 55, -190, -80, 2560, 2600, BLACK, { shape: "cylZ" }), b(-14, 14, -149, -121, 2330, 2560, BLACK, { shape: "cylZ" }), b(-60, 60, -170, -20, 2240, 2360, BLACK, { shape: "cylY", tilt: -25 }),
+    ring(205, 20), ring(205, 70), ring(140, 85), ring(75, 92), ring(140, 5),
+    ...[0, 60, 120].map((deg): Part => { const a = (deg * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a), at = (l: number, w: number): [number, number] => [l * c - w * n, 2300 + l * n + w * c]; const outline = [at(-185, -28), at(-60, -16), at(60, -28), at(185, -16), at(185, 28), at(60, 16), at(-60, 28), at(-185, 16)], xs = outline.map((q) => q[0]), zs = outline.map((q) => q[1]); return b(Math.min(...xs), Math.max(...xs), 42 + deg / 60, 46 + deg / 60, Math.min(...zs), Math.max(...zs), "#8d8f91", { shape: "prismY", outline, tilt: -25 }); }),
+    b(-32, 32, 40, 96, 2268, 2332, BLACK, { shape: "cylY", tilt: -25 }),
   ];
 };
 
@@ -139,7 +199,7 @@ const toilet = (): Part[] => [
 const vanity = (w: number, d: number): Part[] => {
   const hole: [number, number, number, number] = [-w / 2 + 110, w / 2 - 110, -d / 2 + 110, d / 2 - 50];
   return [
-    ...cabinet(-w / 2, w / 2, -d / 2, d / 2 - 10, 450, 688, "down", 2),
+    ...cabinet(-w / 2, w / 2, -d / 2, d / 2 - 10, 450, 688, "down", 2, { empty: true }),
     // Hollow round the bowl.
     b(-w / 2, w / 2, d / 2 - 30, d / 2 - 10, 690, 800, OAK, { rough: 0.6 }), ...[-w / 2, w / 2 - 18].map((x) => b(x, x + 18, -d / 2, d / 2 - 30, 688, 800, OAK_DARK)),
     ...topWith(-w / 2, w / 2, -d / 2, d / 2, 800, 850, hole, WHITE), ...bowl(hole, 800, 110, WHITE), tap(0, -d / 2 + 60, 850, 0, 130, 200),
@@ -176,12 +236,6 @@ const leaf = (hx: number, hy: number, w: number, open: Face, swing: number): Par
 const TOP = 900, TH = 30; // worktop height and thickness
 const L = "r_living_dining", K = "r_kitchen", Y = "r_service_yard", E = "r_entrance", M = "r_master_bedroom", MB = "r_master_bathroom", CB = "r_common_bathroom", B2 = "r_bedroom_2", B3 = "r_bedroom_3", C = "r_corridor", S = "r_household_shelter";
 
-/** A quarter-round shelf end, radius r, on the corner (x, y) with its curve towards +x, -y. */
-const roundEnd = (x: number, y: number, r: number, z0: number, z1: number, color: string): Part => ({
-  ...b(x, x + r, y - r, y, z0, z1, color, { rough: 0.6 }), shape: "prismZ",
-  outline: [[x, y], ...Array.from({ length: 13 }, (_, i): [number, number] => { const a = (i / 12) * (Math.PI / 2); return [x + r * Math.cos(a), y - r * Math.sin(a)]; })],
-});
-
 function build(): Piece[] {
   const out: Piece[] = [];
   const plan = (room: string, label: string, info: Info, parts: Part[]) => { out.push(onPlan(room, label, info, parts)); };
@@ -189,19 +243,27 @@ function build(): Piece[] {
 
   // ── Living and dining ──────────────────────────────────────────────────────
   plan(L, "Window settee with storage", { cat: "Carpentry", src: "plan", note: "600 deep (from the meeting), wall to wall under the windows; the seat stays below the 550 sill" }, [
-    ...cabinet(255, 5650, 1870, 2470, 0, 420, "down", 8), b(260, 5645, 1950, 2465, 420, 480, FABRIC, { shape: "round", r: 22, rough: 0.95 }),
+    ...cabinet(255, 5650, 1870, 2470, 0, 420, "down", 8, { drawers: true }), b(260, 5645, 1950, 2465, 420, 480, FABRIC, { shape: "round", r: 22, rough: 0.95 }),
     ...[700, 1500, 3000, 4200].map((x, i) => b(x, x + 420, 1955, 2075, 480, 840, i % 2 ? "#b9ab93" : LINEN, { shape: "round", r: 50, rough: 1, tilt: 10 })),
   ]);
-  plan(L, "Limewash TV wall", { cat: "Carpentry", src: "meeting", quiet: true }, [b(255, 263, 2470, 6540, 0, 2600, "#bdb2a2", { rough: 1 })]);
-  plan(L, "TV console (floating)", { cat: "Carpentry", src: "plan", note: "2.6 m long, 300 deep" }, [...cabinet(255, 555, 2470, 5070, 200, 470, "right", 4), b(255, 560, 2468, 5072, 470, 490, OAK)]);
-  plan(L, "65\" TV", { cat: "Appliances", src: "plan", note: "1449 × 830 mm, flush to the wall; about 2.3 m from your eyes on the sofa" }, [
-    b(263, 300, 3045, 4495, 640, 1470, BLACK, { rough: 0.3 }), b(300, 303, 3057, 4483, 655, 1460, "#1f2b33", { rough: 0.15, glow: 0.3 }),
+  // Carpentry runs unbroken from the settee, down the TV wall, along the shelter wall and round to the main door.
+  plan(L, "TV wall: low drawers", { cat: "Carpentry", src: "plan", note: "2.6 m long, 300 deep" }, [...cabinet(255, 555, 2470, 5070, 0, 450, "right", 4, { drawers: true }), b(255, 560, 2470, 5070, 450, 480, OAK)]);
+  plan(L, "TV wall: limewash panel round the TV", { cat: "Carpentry", src: "plan", note: "Built out so the TV sits flush with the cabinets" }, [
+    b(255, 505, 2470, 5070, 480, 2000, "#bdb2a2", { rough: 1 }), ...([[2470, 3035, 480, 2000], [4505, 5070, 480, 2000], [3035, 4505, 480, 630], [3035, 4505, 1480, 2000]] as const).map(([y0, y1, z0, z1]) => b(505, 551, y0, y1, z0, z1, "#bdb2a2", { rough: 1 })),
   ]);
-  plan(L, "Full-height storage by the shelter wall", { cat: "Carpentry", src: "plan", note: "300 deep" }, cabinet(255, 1950, 6540, 6840, 0, 2400, "up", 4, { color: CREAM }));
-  plan(L, "Shoe bench with rounded end", { cat: "Carpentry", src: "meeting", note: "300 deep perch at the entrance, cupboards above" }, [
-    ...cabinet(1950, 2300, 6540, 6840, 0, 420, "up", 1), roundEnd(2300, 6840, 300, 0, 420, OAK), b(1950, 2300, 6540, 6840, 420, 460, FABRIC, { rough: 0.95 }), roundEnd(2300, 6840, 300, 420, 460, FABRIC),
-    ...cabinet(1950, 2300, 6540, 6840, 1500, 2400, "up", 1, { color: CREAM }), roundEnd(2300, 6840, 300, 1500, 2400, CREAM),
+  plan(L, "TV wall: upper cabinets", { cat: "Carpentry", src: "plan" }, cabinet(255, 555, 2470, 5070, 2000, 2400, "right", 4));
+  plan(L, "Full-height cabinets beside the TV", { cat: "Carpentry", src: "plan", note: "300 deep, up to the corner" }, cabinet(255, 555, 5070, 6536, 0, 2400, "right", 4, { color: CREAM }));
+  plan(L, "65\" TV", { cat: "Appliances", src: "plan", note: "1449 × 830 mm, flush in the carpentry; about 2 m from your eyes on the sofa" }, [
+    b(510, 548, 3045, 4495, 640, 1470, BLACK, { rough: 0.3 }), b(548, 551, 3057, 4483, 655, 1460, "#1f2b33", { rough: 0.15, glow: 0.3 }),
   ]);
+  plan(L, "Full-height storage by the shelter wall", { cat: "Carpentry", src: "plan", note: "300 deep" }, [b(255, 575, 6540, 6840, 0, 2400, CREAM, { rough: 0.6 }), ...cabinet(575, 1950, 6540, 6840, 0, 2400, "up", 3, { color: CREAM })]);
+  plan(L, "Shoe bench niche", { cat: "Carpentry", src: "meeting", note: "A 300 deep perch in the run, with a drawer below and cupboards above" }, [
+    ...cabinet(1950, 2600, 6540, 6840, 0, 420, "up", 1, { drawers: true }), b(1955, 2595, 6542, 6830, 420, 460, FABRIC, { shape: "round", r: 15, rough: 0.95 }), b(1950, 2600, 6830, 6840, 420, 1500, OAK), ...cabinet(1950, 2600, 6540, 6840, 1500, 2400, "up", 2, { color: CREAM }),
+  ]);
+  plan(L, "Rounded corner to the entrance", { cat: "Carpentry", src: "plan", note: "270 radius" }, [{
+    ...b(2600, 2870, 6540, 6840, 0, 2400, CREAM, { rough: 0.6 }), shape: "prismZ",
+    outline: [[2600, 6840], ...Array.from({ length: 13 }, (_, i): [number, number] => { const a = (i / 12) * (Math.PI / 2); return [2600 + 270 * Math.sin(a), 6810 - 270 * Math.cos(a)]; }), [2870, 6840]],
+  }]);
   plan(L, "Display and storage cabinet", { cat: "Carpentry", src: "plan", note: "300 deep, on the wall behind the fridge" }, [
     ...cabinet(4175, 5470, 6540, 6840, 0, 900, "up", 3), ...cabinet(4175, 5470, 6540, 6840, 1300, 2400, "up", 3, { glass: true }), b(4175, 5470, 6820, 6840, 900, 1300, OAK), b(4175, 4193, 6540, 6840, 900, 1300, OAK), b(5452, 5470, 6540, 6840, 900, 1300, OAK),
   ]);
@@ -215,10 +277,12 @@ function build(): Piece[] {
   at(L, "Coffee table", { cat: "Furniture", src: "guess", quiet: true }, 1230, 3770, 0, [b(-300, 300, -300, 300, 340, 375, OAK, { shape: "cylZ", rough: 0.5 }), b(-150, 150, -150, 150, 0, 340, OAK_DARK, { shape: "cylZ" })]);
   at(L, "Jute rug", { cat: "Curtains & rugs", src: "meeting", quiet: true }, 1500, 3770, 0, [b(-850, 850, -1250, 1250, 0, 10, "#c2a57a", { skin: "weave", rough: 1 })]);
   plan(L, "Living room curtains", { cat: "Curtains & rugs", src: "guess", quiet: true }, [...curtain(420, 2060, 1920, 490, 2400, LINEN), ...curtain(2540, 4420, 1920, 490, 2400, LINEN)]);
+  const shark = { cat: "Aircon & fans" as const, src: "plan" as const, wind: { sweep: 45 }, note: "TF200SM, 299 mm foot, 802 mm blade, sweeping 90°; 1.5 m cord" };
+  at(L, "Shark TurboBlade fan: living room", shark, 2650, 5450, 185, turboBlade());
+  at(M, "Shark TurboBlade fan: master bedroom", shark, 11880, 3620, 225, turboBlade());
   at(L, "Aircon: dining wall", { cat: "Aircon & fans", src: "plan" }, 5533, 3180, 90, fcu());
   at(C, "Aircon: corridor wall", { cat: "Aircon & fans", src: "plan" }, 6250, 4102, 0, fcu());
   plan(C, "Aircon trunking (route is a guess)", { cat: "Aircon & fans", src: "guess", quiet: true, note: "The aircon vendor decides the real route" }, [b(5650, 10200, 3985, 4085, 2500, 2600, WHITE), b(5550, 5650, 2700, 4085, 2500, 2600, WHITE)]);
-  at(L, "Ceiling fan: living", { cat: "Aircon & fans", src: "meeting" }, 1900, 4300, 0, ceilingFan(1400));
   at(L, "Dining pendant", { cat: "Ceiling & lights", src: "guess", quiet: true }, 4400, 3550, 0, [b(-6, 6, -6, 6, 1800, 2600, BLACK, { shape: "cylZ" }), b(-230, 230, -230, 230, 1560, 1800, LINEN, { shape: "round", r: 110, glow: 0.5 })]);
   plan(L, "Living downlights", { cat: "Ceiling & lights", src: "guess", quiet: true }, [900, 2100, 3300].flatMap((x) => [2900, 5600].map((y) => b(x - 45, x + 45, y - 45, y + 45, 2592, 2600, WARM, { shape: "cylZ", glow: 1 }))));
   plan(C, "Corridor downlights", { cat: "Ceiling & lights", src: "guess", quiet: true }, [7200, 8600, 9900].map((x) => b(x - 45, x + 45, 4515, 4605, 2592, 2600, WARM, { shape: "cylZ", glow: 1 })));
@@ -228,10 +292,16 @@ function build(): Piece[] {
   // ── Entrance and shelter ───────────────────────────────────────────────────
   plan(E, "Shoe cabinet (living end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out, so the main door clears it" }, cabinet(4175, 4405, 6840, 7510, 0, 2400, "left", 1, { rows: 4, color: CREAM }));
   plan(E, "Shoe cabinet (door end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out; the wall juts out between the two" }, cabinet(4175, 4405, 7625, 8320, 0, 2400, "left", 1, { rows: 4, color: CREAM }));
+  plan(E, "Shoe cupboard beside the shelter door", { cat: "Carpentry", src: "plan", note: "270 deep, clear of the main door" }, cabinet(2600, 2870, 6840, 7166, 0, 2400, "right", 1, { color: CREAM }));
+  const cover = (id: string, y: number, swing: number) => ({ id, shared: "shelter-cover", x: 2870, y, swing });
+  plan(E, "Carpentry over the shelter door", { cat: "Carpentry", src: "plan", passable: true, note: "A hollow front, no shelves: tap its two doors to open them, then the steel door swings out through. Slats above for air. Must be removable; check with HDB and SCDF" }, [
+    b(2850, 2870, 7170, 7678, 20, 2150, CREAM, { rough: 0.6, door: cover("a", 7170, -100) }), b(2850, 2870, 7682, 8190, 20, 2150, CREAM, { rough: 0.6, door: cover("b", 8190, 100) }),
+    b(2600, 2870, 8192, 8318, 0, 2400, CREAM, { rough: 0.6 }), b(2600, 2870, 7166, 8192, 2385, 2400, OAK_DARK), ...Array.from({ length: 6 }, (_, i) => b(2850, 2868, 7170, 8190, 2165 + i * 37, 2183 + i * 37, CREAM, { rough: 0.6 })),
+  ]);
   const hs = { id: "shelter", shared: "shelter", x: 2600, y: 7228, swing: -95 };
-  plan(E, "Shelter door", { cat: "Doors & screens", src: "plan", passable: true, quiet: true, note: "HDB's own steel door, opening outwards; tap to open" }, [b(2560, 2600, 7238, 8121, 20, 2080, "#cfd1cf", { rough: 0.5, door: hs }), b(2600, 2625, 8020, 8050, 950, 1150, STEEL, { door: hs })]);
-  plan(E, "Storage on the shelter door", { cat: "Carpentry", src: "plan", passable: true, note: "120 deep and magnetic: no drilling, and the door notice, bolts and seal stay clear" }, [350, 750, 1150, 1550].flatMap((z) => [
-    b(2604, 2724, 7330, 7960, z, z + 12, OAK, { door: hs }), b(2712, 2724, 7330, 7960, z + 12, z + 80, OAK, { door: hs }), ...[7360, 7520, 7680, 7830].map((y, i) => b(2612, 2700, y, y + 100, z + 12, z + 130 + ((i * 41 + z) % 90), ["#d8cdbb", "#8b8f86", "#a65f3f", "#f0ece3"][(i + z) % 4], { door: hs })),
+  plan(S, "Shelter door", { cat: "Doors & screens", src: "plan", passable: true, quiet: true, note: "HDB's own steel door, opening outwards; tap to open" }, [b(2560, 2600, 7238, 8121, 20, 2080, "#cfd1cf", { rough: 0.5, door: hs }), b(2600, 2625, 8020, 8050, 950, 1150, STEEL, { door: hs })]);
+  plan(S, "Storage inside the shelter door", { cat: "Carpentry", src: "plan", passable: true, note: "120 deep, on the side facing into the shelter; magnetic, so no drilling, with the notice, bolts and seal left clear" }, [350, 750, 1150, 1550].flatMap((z) => [
+    b(2436, 2556, 7340, 7950, z, z + 12, OAK, { door: hs }), b(2436, 2448, 7340, 7950, z + 12, z + 80, OAK, { door: hs }), ...[7365, 7520, 7675, 7825].map((y, i) => b(2456, 2548, y, y + 100, z + 12, z + 130 + ((i * 41 + z) % 90), ["#d8cdbb", "#8b8f86", "#a65f3f", "#f0ece3"][(i + z) % 4], { door: hs })),
   ]));
   plan(S, "Shelter storage racks", { cat: "Carpentry", src: "guess", note: "Free-standing: nothing drilled into shelter walls" }, [100, 700, 1300, 1900].flatMap((z) => [b(300, 1900, 7100, 7550, z, z + 25, STEEL), ...(z < 1900 ? [360, 860, 1360].map((x, i) => b(x, x + 420, 7140, 7520, z + 25, z + 330 + i * 30, ["#c9a77c", "#e6e6e3", "#8f9aa0"][(i + z / 100) % 3])) : [])]).concat([[300, 7100], [1865, 7100], [300, 7515], [1865, 7515]].map(([x, y]) => b(x, x + 35, y, y + 35, 0, 1925, "#7d8083"))));
   const gate = { id: "gate", x: 2905, y: 8735, swing: 90 };
@@ -240,24 +310,36 @@ function build(): Piece[] {
   ]);
 
   // ── Kitchen ────────────────────────────────────────────────────────────────
-  plan(K, "Side pull-out by the fridge", { cat: "Kitchen", src: "meeting", note: "200 wide; helps the fridge door open" }, cabinet(4647, 5297, 8120, 8320, 0, 2100, "right", 1, { rows: 2, color: CREAM }));
-  plan(K, "Corner base cabinets", { cat: "Kitchen", src: "plan" }, [...cabinet(4647, 5247, 8324, 9032, 0, TOP - TH, "right", 1, { rows: 3 }), b(4647, 5227, 9032, 9652, 90, TOP - TH, OAK_DARK), b(4647, 5267, 8324, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
-  plan(K, "Drawers beside the hob", { cat: "Kitchen", src: "plan" }, [...cabinet(5270, 6100, 9052, 9652, 0, TOP - TH, "down", 1).slice(0, 2).map((p) => ({ ...p, y0: 9072, y1: 9652 })), ...[0, 1, 2].map((r) => b(5272, 6098, 9052, 9072, 92 + r * 259, 347 + r * 259, OAK, { rough: 0.6 })), b(5267, 6100, 9032, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
+  plan(K, "Side pull-out by the fridge", { cat: "Kitchen", src: "meeting", note: "200 wide; helps the fridge door open" }, cabinet(4647, 5297, 8120, 8320, 0, 2100, "right", 1, { pull: true, color: CREAM }));
+  plan(K, "Corner base cabinets", { cat: "Kitchen", src: "plan" }, [...cabinet(4647, 5247, 8324, 9032, 0, TOP - TH, "right", 1, { rows: 3, drawers: true }), b(4647, 5227, 9032, 9652, 90, TOP - TH, OAK_DARK), b(4647, 5267, 8324, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
+  plan(K, "Drawers beside the hob", { cat: "Kitchen", src: "plan" }, [...cabinet(5270, 6100, 9052, 9652, 0, TOP - TH, "up", 1, { rows: 3, drawers: true }), b(5267, 6100, 9032, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
   plan(K, "Hob", { cat: "Appliances", src: "plan", note: "780 wide, over the oven" }, [
     b(6160, 6940, 9100, 9550, TOP, TOP + 8, BLACK, { rough: 0.15 }), ...[[6330, 9225], [6770, 9225], [6330, 9430], [6770, 9430]].map(([x, y], i) => b(x - (i % 3 ? 85 : 105), x + (i % 3 ? 85 : 105), y - (i % 3 ? 85 : 105), y + (i % 3 ? 85 : 105), TOP + 8, TOP + 10, "#55565a", { shape: "cylZ" })),
   ]);
   plan(K, "Oven cabinet", { cat: "Kitchen", src: "plan" }, [b(6100, 7000, 9102, 9652, 0, 90, BLACK), b(6100, 6245, 9052, 9652, 90, TOP - TH, OAK), b(6855, 7000, 9052, 9652, 90, TOP - TH, OAK), b(6245, 6855, 9070, 9652, 90, 250, OAK), b(6100, 7000, 9032, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
-  plan(K, "Built-in oven", { cat: "Appliances", src: "plan", note: "595 × 595, under the hob" }, [b(6252, 6848, 9075, 9620, 256, 852, "#2d2d30"), b(6252, 6848, 9050, 9072, 256, 750, BLACK, { rough: 0.15 }), b(6300, 6800, 9025, 9040, 700, 715, STEEL, { shape: "cylX", metal: 0.4 }), b(6252, 6848, 9050, 9075, 755, 852, "#3a3a3d", { rough: 0.3 }), b(6480, 6620, 9047, 9050, 785, 825, "#8fd0e0", { glow: 0.8 })]);
-  plan(K, "Spice pull-out", { cat: "Kitchen", src: "meeting", quiet: true, note: "Keeps the dishwasher clear of the hob" }, [...cabinet(7000, 7150, 9052, 9652, 0, TOP - TH, "down", 1), b(7000, 7150, 9032, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
-  plan(K, "Dishwasher", { cat: "Appliances", src: "plan", note: "600 wide, between the hob and sink" }, [b(7152, 7748, 9075, 9640, 60, 865, STEEL, { metal: 0.3, rough: 0.4 }), b(7152, 7748, 9050, 9075, 100, 865, "#5b5d61", { metal: 0.3, rough: 0.35 }), b(7220, 7680, 9025, 9040, 790, 805, STEEL, { shape: "cylX", metal: 0.4 })]);
+  const ovenDoor = { id: "oven", x: 0, y: 9072, swing: -85, tip: 256 };
+  plan(K, "Built-in oven", { cat: "Appliances", src: "plan", note: "595 × 595, under the hob; tap its door" }, [
+    ...hollow(6252, 6848, 9075, 9620, 256, 752, 30, "#2d2d30", {}, true), ...rack(6290, 6810, 9085, 9560, 470), b(6310, 6790, 9100, 9540, 380, 390, "#18181a"), b(6252, 6848, 9075, 9620, 752, 852, "#2d2d30"),
+    b(6252, 6848, 9050, 9072, 256, 750, BLACK, { rough: 0.15, door: ovenDoor }), b(6300, 6800, 9025, 9040, 700, 715, STEEL, { shape: "cylX", metal: 0.4, door: ovenDoor }), b(6252, 6848, 9050, 9075, 755, 852, "#3a3a3d", { rough: 0.3 }), b(6480, 6620, 9047, 9050, 785, 825, "#8fd0e0", { glow: 0.8 }),
+  ]);
+  plan(K, "Spice pull-out", { cat: "Kitchen", src: "meeting", quiet: true, note: "Keeps the dishwasher clear of the hob" }, [...cabinet(7000, 7150, 9052, 9652, 0, TOP - TH, "up", 1, { pull: true }), b(7000, 7150, 9032, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
+  const washDoor = { id: "dishwasher", x: 0, y: 9075, swing: -85, tip: 100 };
+  plan(K, "Dishwasher", { cat: "Appliances", src: "plan", note: "600 wide, between the hob and sink; tap its door" }, [
+    ...hollow(7152, 7748, 9075, 9640, 90, 865, 25, STEEL, { metal: 0.3, rough: 0.4 }, true), b(7170, 7730, 9120, 9640, 10, 90, BLACK), ...rack(7190, 7710, 9085, 9600, 230), ...rack(7190, 7710, 9085, 9600, 520), ...[0, 1, 2, 3, 4, 5].map((i) => b(7240 + i * 60, 7248 + i * 60, 9200, 9440, 240, 460, WHITE, { shape: "cylX" })),
+    b(7152, 7748, 9050, 9075, 100, 865, "#5b5d61", { metal: 0.3, rough: 0.35, door: washDoor }), b(7220, 7680, 9025, 9040, 790, 805, STEEL, { shape: "cylX", metal: 0.4, door: washDoor }),
+  ]);
   plan(K, "Worktop over the dishwasher", { cat: "Kitchen", src: "plan", quiet: true }, [b(7150, 7750, 9032, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
   const kSink: [number, number, number, number] = [7820, 8520, 9130, 9530];
-  plan(K, "Kitchen sink and cabinet", { cat: "Kitchen", src: "plan", note: "700 × 400 bowl" }, [...cabinet(7750, 8600, 9052, 9652, 0, 640, "down", 2), b(7750, 8600, 9052, 9072, 640, TOP - TH, OAK), ...topWith(7750, 8600, 9032, 9652, TOP - TH, TOP, kSink), ...bowl(kSink, TOP - TH, 200), tap(8170, 9585, TOP, 0, -210, 360)]);
+  plan(K, "Kitchen sink and cabinet", { cat: "Kitchen", src: "plan", note: "700 × 400 bowl" }, [...cabinet(7750, 8600, 9052, 9652, 0, 640, "up", 2, { empty: true }), b(7750, 8600, 9052, 9072, 640, TOP - TH, OAK), ...topWith(7750, 8600, 9032, 9652, TOP - TH, TOP, kSink), ...bowl(kSink, TOP - TH, 200), tap(8170, 9585, TOP, 0, -210, 360)]);
   plan(K, "Hot and cold water tap", { cat: "Appliances", src: "meeting", quiet: true, note: "Heater and filter in the cabinet below" }, [tap(7850, 9590, TOP, 0, -130, 280, STEEL), b(8230, 8480, 9400, 9640, 110, 480, WHITE, { shape: "round", r: 16 })]);
-  plan(K, "Upper cabinets left of the hood", { cat: "Kitchen", src: "meeting" }, cabinet(4647, 6050, 9302, 9652, 1500, 2350, "down", 3, { color: CREAM }));
-  plan(K, "Upper cabinets over the sink", { cat: "Kitchen", src: "meeting" }, [...cabinet(6950, 8600, 9302, 9652, 1500, 1940, "down", 4, { color: CREAM }), b(6960, 8590, 9320, 9340, 1492, 1500, WARM, { glow: 1 })]);
-  plan(K, "Cooker hood", { cat: "Appliances", src: "meeting", note: "900 wide, ducted outside" }, [b(6052, 6948, 9170, 9650, 1600, 1680, "#3a3a3d", { rough: 0.3 }), b(6300, 6700, 9350, 9650, 1680, 2350, "#3a3a3d", { rough: 0.3 }), b(6150, 6850, 9230, 9560, 1594, 1600, STEEL, { metal: 0.4 })]);
-  plan(K, "Hood duct to the yard window", { cat: "Aircon & fans", src: "meeting", quiet: true, note: "Boxed above the cabinets and under the beam, then out at the top of the louvred window" }, [b(6700, 8700, 9302, 9652, 1944, 2126, CREAM), b(8700, 10110, 9310, 9470, 1960, 2120, STEEL, { shape: "cylX", metal: 0.4, rough: 0.4 })]);
+  plan(K, "Upper cabinets left of the hood", { cat: "Kitchen", src: "meeting" }, cabinet(4647, 6050, 9302, 9652, 1500, 2350, "up", 3, { color: CREAM }));
+  plan(K, "Upper cabinets over the sink", { cat: "Kitchen", src: "meeting" }, [...cabinet(6950, 8600, 9302, 9652, 1500, 1940, "up", 4, { color: CREAM }), b(6960, 8590, 9320, 9340, 1492, 1500, WARM, { glow: 1 })]);
+  plan(K, "Cooker hood", { cat: "Appliances", src: "meeting", note: "900 wide, ducted outside" }, [b(6052, 6948, 9170, 9650, 1600, 1680, "#3a3a3d", { rough: 0.3 }), b(6300, 6700, 9320, 9650, 1680, 2140, "#3a3a3d", { rough: 0.3 }), b(6150, 6850, 9230, 9560, 1594, 1600, STEEL, { metal: 0.4 })]);
+  plan(K, "Exhaust trunking from the hood", { cat: "Aircon & fans", src: "plan", note: "170 × 180, out of the hood's side, over the sink cabinets, under the beam and out at the top of the yard window" }, [
+    b(6700, 10072, 9320, 9500, 1950, 2120, "#d9dadb", { metal: 0.25, rough: 0.45 }), ...[6700, 7550, 8400, 9250, 10040].map((x) => b(x, x + 32, 9310, 9508, 1942, 2128, "#a9acaf", { metal: 0.3, rough: 0.4 })),
+    b(10072, 10200, 9320, 9500, 1950, 2120, "#a9acaf"), ...[0, 1, 2, 3].map((i) => b(10200, 10235, 9310, 9505, 1955 + i * 42, 1965 + i * 42, "#8d8f91")),
+  ]);
+  at(K, "Corner fan", { cat: "Aircon & fans", src: "plan", note: "16 inch, in the ceiling corner over the fridge, blowing across the kitchen" }, 4895, 7338, 315, cornerFan());
 
   // The island: 1.5 m, 800 deep, rounded at the free end, with a 250 overhang for the stools.
   const isl = (x0: number, r: number, y0: number, y1: number): [number, number][] => [
@@ -266,16 +348,19 @@ function build(): Piece[] {
   ];
   plan(K, "Kitchen island (1.5 × 0.8 m)", { cat: "Kitchen", src: "plan", note: "250 overhang on the stool side" }, [
     { ...b(6490, 7990, 7090, 7890, TOP - 40, TOP, STONE, { rough: 0.3 }), shape: "prismZ", outline: isl(6490, 250, 7090, 7890) },
-    ...cabinet(6760, 7990, 7340, 7870, 0, TOP - 40, "down", 3), { ...b(6530, 6760, 7340, 7870, 0, TOP - 40, OAK, { rough: 0.6 }), shape: "prismZ", outline: [[6760, 7340], [6760, 7870], ...Array.from({ length: 9 }, (_, i): [number, number] => { const a = (i / 8) * Math.PI; return [6760 - 230 * Math.sin(a), 7605 + 265 * Math.cos(a)]; })] },
+    ...cabinet(6760, 7990, 7340, 7870, 0, TOP - 40, "down", 3, { rows: 3, drawers: true }), { ...b(6530, 6760, 7340, 7870, 0, TOP - 40, OAK, { rough: 0.6 }), shape: "prismZ", outline: [[6760, 7340], [6760, 7870], ...Array.from({ length: 9 }, (_, i): [number, number] => { const a = (i / 8) * Math.PI; return [6760 - 230 * Math.sin(a), 7605 + 265 * Math.cos(a)]; })] },
     b(7900, 7985, 7336, 7340, 700, 785, WHITE),
   ]);
   for (const [i, x] of [6950, 7520].entries()) at(K, `Island stool ${i + 1}`, { cat: "Furniture", src: "plan", quiet: true }, x, 6900, 0, [b(-180, 180, -180, 180, 620, 660, OAK, { shape: "cylZ", rough: 0.5 }), b(-20, 20, -20, 20, 20, 620, BLACK, { shape: "cylZ" }), b(-190, 190, -190, 190, 0, 20, BLACK, { shape: "cylZ" }), b(-140, 140, -140, 140, 250, 265, BLACK, { shape: "cylZ" })]);
   plan(K, "Island pendants", { cat: "Ceiling & lights", src: "guess", quiet: true }, [6950, 7520].flatMap((x) => [b(x - 5, x + 5, 7485, 7495, 1850, 2600, BLACK, { shape: "cylZ" }), b(x - 90, x + 90, 7400, 7580, 1680, 1850, WARM, { shape: "round", r: 80, glow: 0.8 })]));
   plan(K, "Tall cabinet for the microwave", { cat: "Kitchen", src: "plan", note: "610 wide, 800 deep, up to the beam" }, [
-    b(7994, 8600, 7090, 7840, 0, 90, BLACK), ...[7994, 8582].map((x) => b(x, x + 18, 7090, 7890, 90, 2126, OAK)), b(8012, 8582, 7090, 7108, 90, 2126, OAK), ...[90, 760, 1140, 1560, 2108].map((z) => b(8012, 8582, 7108, 7888, z, z + 18, OAK)),
-    b(8014, 8580, 7870, 7890, 110, 430, OAK, { rough: 0.6 }), b(8014, 8580, 7870, 7890, 434, 758, OAK, { rough: 0.6 }), b(8014, 8580, 7870, 7890, 1580, 2106, OAK, { rough: 0.6 }),
+    ...cabinet(7994, 8600, 7090, 7890, 0, 760, "down", 1, { rows: 2, drawers: true }), ...[7994, 8582].map((x) => b(x, x + 18, 7090, 7890, 760, 1560, OAK)), b(8012, 8582, 7090, 7108, 760, 1560, OAK), ...[760, 1140].map((z) => b(8012, 8582, 7108, 7888, z, z + 18, OAK)),
+    ...cabinet(7994, 8600, 7090, 7890, 1560, 2126, "down", 2),
   ]);
-  plan(K, "Microwave", { cat: "Appliances", src: "plan" }, [b(8040, 8555, 7480, 7870, 1158, 1450, "#2b2b2e", { rough: 0.3 }), b(8050, 8420, 7870, 7876, 1175, 1435, "#101113", { rough: 0.1 }), b(8435, 8545, 7870, 7874, 1380, 1425, "#8fd0e0", { glow: 0.8 })]);
+  const micro = { id: "microwave", x: 8042, y: 7870, swing: 100 };
+  plan(K, "Microwave", { cat: "Appliances", src: "plan" }, [
+    ...hollow(8040, 8440, 7480, 7868, 1158, 1450, 14, "#c9cacb"), b(8440, 8555, 7480, 7870, 1158, 1450, "#2b2b2e", { rough: 0.3 }), b(8150, 8330, 7600, 7780, 1174, 1180, "#e8eef0", { shape: "cylZ" }), b(8042, 8436, 7870, 7884, 1162, 1446, "#101113", { rough: 0.1, door: micro }), b(8450, 8545, 7870, 7874, 1380, 1425, "#8fd0e0", { glow: 0.8 }),
+  ]);
   plan(K, "Air fryer", { cat: "Appliances", src: "meeting", quiet: true }, [b(8130, 8460, 7480, 7850, 778, 1090, "#333336", { shape: "round", r: 50, rough: 0.4 }), b(8240, 8350, 7845, 7900, 880, 910, STEEL)]);
   plan(L, "Pantry and coffee counter", { cat: "Carpentry", src: "plan", note: "600 deep along the bathroom wall" }, [...cabinet(8000, 8600, 5185, 7050, 0, TOP - TH, "left", 4), b(7980, 8600, 5183, 7052, TOP - TH, TOP, STONE, { rough: 0.3 }), b(8592, 8600, 5185, 7050, TOP, 1450, "#d9d2c4", { rough: 0.2 })]);
   plan(L, "Pantry fluted-glass cabinets", { cat: "Carpentry", src: "plan", note: "350 deep, lit inside" }, cabinet(8250, 8600, 5185, 7050, 1450, 2400, "left", 4, { glass: true }));
@@ -286,7 +371,7 @@ function build(): Piece[] {
   plan(Y, "Tall utility cabinet", { cat: "Carpentry", src: "plan", note: "Backs onto the microwave cabinet, through the opened wall" }, cabinet(8604, 9190, 7094, 7890, 0, 2126, "down", 1, { rows: 2, color: CREAM }));
   const ySink: [number, number, number, number] = [8760, 9200, 9110, 9440];
   plan(Y, "Yard sink above the robot dock", { cat: "Carpentry", src: "plan", note: "Dock bay 600 wide × 480 high under a deep sink for shoes" }, [
-    b(8604, 8674, 9052, 9508, 0, TOP - TH, OAK), b(9276, 9294, 9052, 9508, 0, TOP - TH, OAK), b(8674, 9276, 9072, 9508, 480, 498, OAK), b(8674, 9276, 9052, 9072, 480, TOP - TH, OAK), ...cabinet(9294, 9450, 9052, 9508, 0, TOP - TH, "down", 1),
+    b(8604, 8674, 9052, 9508, 0, TOP - TH, OAK), b(9276, 9294, 9052, 9508, 0, TOP - TH, OAK), b(8674, 9276, 9072, 9508, 480, 498, OAK), b(8674, 9276, 9052, 9072, 480, TOP - TH, OAK), ...cabinet(9294, 9450, 9052, 9508, 0, TOP - TH, "down", 1, { pull: true }),
     ...topWith(8604, 9450, 9032, 9508, TOP - TH, TOP, ySink), ...bowl(ySink, TOP - TH, 300, WHITE), tap(8980, 9470, TOP, 0, -190, 300),
   ]);
   // Dreame X60 Master: the tankless one, plumbed in. Listed sizes 415–416 wide, 443–445 deep, 249–250 high.
@@ -308,9 +393,9 @@ function build(): Piece[] {
     ...clothesDown(14080, 14520, 3100, 3730, 2040, 850), ...clothesDown(14080, 14520, 3790, 4480, 1040, 650), ...clothesDown(14080, 14520, 3790, 4480, 2040, 750), b(14040, 14560, 4530, 5125, 700, 725, OAK), b(14040, 14560, 4530, 5125, 1400, 1425, OAK),
   ]);
   plan(M, "Pole-system wardrobe (bath wall)", { cat: "Carpentry", src: "plan", note: "560 deep, turning the corner" }, [
-    ...[13130, 13960].map((x) => b(x, x + 30, 4600, 4630, 0, 2600, BLACK)), b(13120, 14010, 4580, 5130, 2150, 2175, OAK), ...cabinet(13120, 14010, 4590, 5130, 0, 760, "up", 2, { rows: 3 }), b(13130, 14000, 4850, 4875, 2050, 2075, BLACK, { shape: "cylX" }), ...clothes(13180, 13950, 4640, 5090, 2060, 1100),
+    ...[13130, 13960].map((x) => b(x, x + 30, 4600, 4630, 0, 2600, BLACK)), b(13120, 14010, 4580, 5130, 2150, 2175, OAK), ...cabinet(13120, 14010, 4590, 5130, 0, 760, "up", 2, { rows: 3, drawers: true }), b(13130, 14000, 4850, 4875, 2050, 2075, BLACK, { shape: "cylX" }), ...clothes(13180, 13950, 4640, 5090, 2060, 1100),
   ]);
-  plan(M, "Wardrobe curtain", { cat: "Curtains & rugs", src: "meeting", quiet: true, note: "A curtain instead of wardrobe doors" }, [b(13970, 14000, 3060, 4560, 2560, 2585, WHITE), ...Array.from({ length: 6 }, (_, i) => b(13945, 14025, 3060 + i * 70, 3136 + i * 70, 20, 2560, LINEN, { shape: "cylZ", rough: 1 }))]);
+  plan(M, "Wardrobe curtain", { cat: "Curtains & rugs", src: "meeting", quiet: true, note: "A curtain instead of wardrobe doors" }, [b(13970, 14000, 3060, 4560, 2560, 2585, WHITE), ...drape("y", 3060, 4560, 0.28, 13985, 20, 2560, LINEN, "wardrobe")]);
   plan(M, "Dressing table (0.7 m)", { cat: "Furniture", src: "plan", note: "Beside the bathroom door, 450 deep" }, [
     b(12410, 13110, 4685, 5135, 720, 750, OAK, { rough: 0.5 }), b(12420, 13100, 4695, 5130, 600, 720, CREAM), b(12420, 12450, 4695, 4725, 0, 600, OAK), b(13070, 13100, 4695, 4725, 0, 600, OAK), b(12420, 12450, 5100, 5130, 0, 600, OAK), b(13070, 13100, 5100, 5130, 0, 600, OAK),
   ]);
@@ -327,32 +412,49 @@ function build(): Piece[] {
   at(MB, "Master rain shower", { cat: "Bathroom", src: "meeting" }, 13180, 6420, 90, shower());
   at(MB, "Master water heater", { cat: "Appliances", src: "meeting", quiet: true }, 13195, 5950, 90, heater());
   at(MB, "Master soap dispensers", { cat: "Bathroom", src: "meeting", quiet: true }, 13195, 6750, 90, dispensers(4));
-  at(MB, "Master bath fan", { cat: "Aircon & fans", src: "plan", note: "In the top of the window" }, 11760, 6975, 180, windowFan());
+  at(MB, "Exhaust fan: master bathroom window", { cat: "Aircon & fans", src: "plan", note: "300 × 300, in the top of the window" }, 11760, 6975, 180, windowFan());
   at(MB, "Master shower floor trap", { cat: "Bathroom", src: "guess", quiet: true, passable: true }, 12980, 6800, 0, trap());
 
   at(CB, "Common vanity with integrated sink", { cat: "Bathroom", src: "plan", note: "800 × 450" }, 9300, 6754, 180, vanity(800, 450));
   at(CB, "Common bath mirror", { cat: "Bathroom", src: "meeting", quiet: true }, 9300, 6958, 180, mirror(330));
   at(CB, "Common toilet", { cat: "Bathroom", src: "plan", note: "Kept at HDB's position" }, 10555, 5650, 90, toilet());
   plan(CB, "Common shower screen and kerb", { cat: "Doors & screens", src: "plan", passable: true, note: "The shower is about 740 wide, with its floor trap inside the glass" }, [b(10145, 10155, 6060, 6979, 60, 2060, GLASS, { opacity: 0.35, rough: 0.05 }), b(10140, 10160, 6050, 6065, 60, 2060, BLACK), b(10140, 10160, 6060, 6979, 2060, 2075, BLACK), b(10115, 10185, 6060, 6979, 0, 60, "#c4c3bf"), b(10185, 10900, 6060, 6130, 0, 60, "#c4c3bf")]);
+  at(CB, "Exhaust fan: common bathroom window", { cat: "Aircon & fans", src: "plan", note: "300 × 300, in the high window over the shower" }, 10500, 6975, 180, windowFan());
   at(CB, "Common rain shower", { cat: "Bathroom", src: "meeting" }, 10840, 6600, 90, shower());
   at(CB, "Common water heater", { cat: "Appliances", src: "meeting", quiet: true }, 10855, 6250, 90, heater());
   at(CB, "Common soap dispensers", { cat: "Bathroom", src: "meeting", quiet: true }, 10855, 6850, 90, dispensers(2));
   at(CB, "Shower floor trap", { cat: "Bathroom", src: "plan", quiet: true, passable: true }, 10630, 6750, 0, trap());
   at(CB, "Floor trap by the sink", { cat: "Bathroom", src: "plan", quiet: true, passable: true }, 9840, 6730, 0, trap());
 
-  // ── Spare bedrooms: loose furniture and standing desks for now ─────────────
-  at(B2, "Standing desk (bedroom 2)", { cat: "Furniture", src: "meeting", note: "1.4 × 0.7 m, height-adjustable, facing the window" }, 7190, 830, 0, desk());
-  at(B2, "Desk chair (bedroom 2)", { cat: "Furniture", src: "meeting", quiet: true }, 7190, 1400, 180, deskChair());
-  plan(B2, "Wardrobe (bedroom 2)", { cat: "Furniture", src: "meeting", note: "6 ft, swing doors" }, cabinet(5755, 6355, 2050, 3880, 0, 2400, "right", 4, { color: CREAM }));
+  // ── Bedroom 2: mahjong by the window, gym by the left wall, a clear way in ──
+  at(B2, "Mahjong table", { cat: "Furniture", src: "meeting", note: "0.9 × 0.9 m, slim automatic; about 55 cm behind each chair on the window side" }, 7350, 1660, 0, [
+    b(-450, 450, -450, 450, 700, 745, OAK, { shape: "round", r: 20, rough: 0.5 }), b(-400, 400, -400, 400, 745, 749, "#3f6b57", { rough: 1 }), b(-90, 90, -90, 90, 749, 756, BLACK, { shape: "cylZ" }),
+    b(-300, 300, -300, 300, 560, 700, "#3a3a3d", { shape: "round", r: 30 }), b(-70, 70, -70, 70, 40, 560, "#3a3a3d"), b(-280, 280, -50, 50, 0, 40, "#3a3a3d"), b(-50, 50, -280, 280, 0, 40, "#3a3a3d"),
+    ...[-1, 1].flatMap((s) => [b(-220, 220, s * 270 - 14, s * 270 + 14, 749, 767, "#f4f1e6"), b(-220, 220, s * 270 - 14, s * 270 + 14, 767, 785, "#4f8a6b"), b(s * 270 - 14, s * 270 + 14, -220, 220, 749, 767, "#f4f1e6"), b(s * 270 - 14, s * 270 + 14, -220, 220, 767, 785, "#4f8a6b")]),
+  ]);
+  ([[7350, 1040, 0], [7970, 1660, 90], [7350, 2280, 180], [6730, 1660, 270]] as const).forEach(([x, y, rot], i) => at(B2, `Mahjong chair ${i + 1}`, { cat: "Furniture", src: "guess", quiet: true }, x, y, rot, chair()));
+  plan(B2, "Mahjong tile shelf", { cat: "Furniture", src: "guess", quiet: true }, [...[1300, 1650].map((z) => b(8380, 8600, 1000, 2200, z, z + 25, OAK)), ...[1080, 1420, 1780].map((y, i) => b(8410, 8590, y, y + 260, 1325, 1440 + i * 20, ["#4f8a6b", "#8a5a33", "#d8cdbb"][i]))]);
+  plan(B2, "Gym floor mat", { cat: "Curtains & rugs", src: "guess", quiet: true, note: "Rubber, 12 mm, to protect the vinyl floor" }, [b(5760, 7450, 2560, 3880, 0, 12, "#3b3d40", { rough: 1 }), b(5760, 6420, 2080, 2560, 0, 12, "#3b3d40", { rough: 1 })]);
+  plan(B2, "Wall-mounted gym rack and barbell", { cat: "Furniture", src: "meeting", note: "Folding type, 1.2 m wide, with a short 1.7 m bar; check the wall can take the fixings" }, [
+    ...[2350, 3480].flatMap((y) => [b(6310, 6380, y, y + 70, 12, 2150, BLACK), b(5757, 5790, y, y + 70, 12, 2150, BLACK), b(5790, 6310, y + 10, y + 60, 2050, 2110, BLACK), b(5790, 6310, y + 10, y + 60, 700, 760, BLACK), b(6380, 6470, y + 10, y + 60, 1010, 1040, "#c0392b")]),
+    b(6330, 6362, 2420, 3480, 2085, 2117, STEEL, { shape: "cylY" }), b(6410, 6438, 2100, 3800, 1040, 1068, STEEL, { shape: "cylY", metal: 0.4 }), ...[2150, 3710].map((y) => b(6199, 6649, y, y + 40, 829, 1279, "#2b2b2e", { shape: "cylY" })),
+  ]);
+  plan(B2, "Weight bench", { cat: "Furniture", src: "meeting", quiet: true }, [b(6120, 7320, 2810, 3090, 390, 450, "#2b2b2e", { shape: "round", r: 20 }), b(6150, 7290, 2925, 2975, 330, 390, "#6f7274"), ...[6200, 7200].flatMap((x) => [b(x, x + 50, 2925, 2975, 40, 330, "#6f7274"), b(x, x + 50, 2760, 3140, 12, 40, "#6f7274")])]);
+  plan(B2, "Dumbbell rack", { cat: "Furniture", src: "guess", quiet: true }, [
+    ...[950, 1960].map((y) => b(5760, 6120, y, y + 40, 0, 800, BLACK)), ...[300, 680].flatMap((z, k) => [b(5780, 6100, 990, 1960, z, z + 30, "#4b4b4d"), ...Array.from({ length: 5 }, (_, i) => { const y = 1020 + i * 190, r = 75 - k * 15; return [b(5840, 5910, y, y + 2 * r, z + 30, z + 30 + 2 * r, "#2b2b2e", { shape: "cylX" as const }), b(5910, 5990, y + r - 14, y + r + 14, z + 16 + r, z + 44 + r, STEEL, { shape: "cylX" as const }), b(5990, 6060, y, y + 2 * r, z + 30, z + 30 + 2 * r, "#2b2b2e", { shape: "cylX" as const })]; }).flat()]),
+  ]);
+  plan(B2, "Gym wall mirror", { cat: "Furniture", src: "guess", quiet: true }, [b(5900, 7400, 3877, 3885, 250, 2050, "#c9d6da", { metal: 0.6, rough: 0.05 })]);
   plan(B2, "Curtains (bedroom 2)", { cat: "Curtains & rugs", src: "guess", quiet: true }, curtain(6270, 8105, 396, 20, 2450, LINEN));
   at(B2, "Aircon: bedroom 2", { cat: "Aircon & fans", src: "meeting" }, 8483, 2000, 90, fcu());
-  at(B2, "Ceiling fan: bedroom 2", { cat: "Aircon & fans", src: "meeting", quiet: true }, 7180, 2150, 0, ceilingFan());
-  at(B3, "Standing desk (bedroom 3)", { cat: "Furniture", src: "meeting", note: "1.4 × 0.7 m, height-adjustable, facing the window" }, 9900, 830, 0, desk());
-  at(B3, "Desk chair (bedroom 3)", { cat: "Furniture", src: "meeting", quiet: true }, 9900, 1400, 180, deskChair());
-  plan(B3, "Wardrobe with lit display (bedroom 3)", { cat: "Furniture", src: "meeting", note: "5 ft of doors and 3 ft of lit glass" }, [...cabinet(10965, 11565, 1440, 2960, 0, 2400, "left", 3, { color: CREAM }), ...cabinet(10965, 11565, 2960, 3880, 0, 2400, "left", 2, { glass: true })]);
+
+  // ── Bedroom 3: the study, two standing desks flush to the right wall ───────
+  [1300, 2920].forEach((y, i) => {
+    at(B3, `Adjustable desk ${i + 1}`, { cat: "Furniture", src: "plan", note: "1.6 × 0.7 m, height-adjustable, flush to the right wall" }, 11215, y, 90, desk(1600));
+    at(B3, `Desk chair ${i + 1}`, { cat: "Furniture", src: "plan", quiet: true }, 10620, y, 270, deskChair());
+  });
+  plan(B3, "Study shelves with lit display", { cat: "Furniture", src: "meeting", note: "300 deep, clear of the door: cupboards below, glass above" }, [...cabinet(8711, 9011, 500, 2800, 0, 800, "right", 4, { color: CREAM }), ...cabinet(8711, 9011, 500, 2800, 800, 2300, "right", 4, { glass: true })]);
   plan(B3, "Curtains (bedroom 3)", { cat: "Curtains & rugs", src: "guess", quiet: true }, curtain(9550, 11310, 396, 20, 2450, LINEN));
-  at(B3, "Aircon: bedroom 3", { cat: "Aircon & fans", src: "meeting" }, 11448, 900, 90, fcu());
-  at(B3, "Ceiling fan: bedroom 3", { cat: "Aircon & fans", src: "meeting", quiet: true }, 9850, 2150, 0, ceilingFan());
+  at(B3, "Aircon: bedroom 3", { cat: "Aircon & fans", src: "meeting" }, 11448, 2100, 90, fcu());
 
   // ── Inside doors, as HDB draws them, and the ledge ─────────────────────────
   const door: Info = { cat: "Doors & screens", src: "plan", passable: true, quiet: true, note: "Drawn open; tap to swing it" };

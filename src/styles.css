@@ -833,7 +833,33 @@ small.due { color: var(--red); font-weight: 650; }
 .ruler-list li { margin: .15rem 0; }
 .ruler-list .icon { font-size: .7rem; padding: 0 .3rem; margin-left: .2rem; }
 .room3d-title { font-size: 1rem; }
+@media (min-width: 601px) { .room3d-info { max-height: calc(100% - 10rem); } }
 .room3d-info ul { margin: .2rem 0 .3rem; padding-left: 1.1rem; font-size: .82rem; line-height: 1.4; }
+.piece-card { position: absolute; z-index: 3; overflow: auto; background: rgba(255, 253, 249, .97); color: #2a211a; border-radius: 14px; padding: .6rem .75rem .65rem; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); font-size: .85rem; }
+.piece-card dl { margin: .35rem 0; }
+.piece-card dl div { display: flex; gap: .6rem; padding: .12rem 0; }
+.piece-card dt { flex: 0 0 5.2rem; opacity: .7; }
+.piece-card dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.piece-card .buy-price { font-size: inherit; }
+.piece-card ul { margin: .3rem 0; padding-left: 1.1rem; }
+.piece-card p { margin: .3rem 0; font-size: .8rem; }
+.piece-hid { position: absolute; z-index: 3; left: 50%; bottom: 3.4rem; transform: translateX(-50%); max-width: calc(100% - 1.6rem); background: rgba(255, 253, 249, .97); color: #2a211a; border-radius: 12px; padding: .5rem .8rem; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); font-size: .85rem; }
+.wind-key span { display: block; height: .5rem; border-radius: 4px; margin-bottom: .2rem; background: linear-gradient(90deg, #0b5fd0, rgba(143,220,245,.15)); }
+.mb-3d { margin-bottom: 1rem; }
+.mb-3d-rooms { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.sunp label { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .45rem; margin-top: .4rem; font-size: .88rem; }
+.sunp input[type="range"] { flex: 1 0 100%; min-width: 0; min-height: 0; padding: 0; accent-color: #f29900; }
+.sunp .arr-actions .on { border-color: #f29900; background: rgba(242,153,0,.2); }
+.sunp ul { list-style: none; padding: 0; }
+.sunp li { display: flex; gap: .4rem; padding: .2rem .3rem; border-radius: 8px; }
+.sunp li > span { width: 1.2rem; text-align: center; flex: none; }
+.sunp li.lit { background: rgba(242,153,0,.18); }
+.sunp li .link { padding-left: 0; }
+.sunp-year { overflow-x: auto; }
+.sunp-year table { border-collapse: separate; border-spacing: 2px; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.sunp-year th { font-weight: 500; text-align: left; white-space: nowrap; }
+.sunp-year td { text-align: center; min-width: 1.6rem; padding: .2rem; border-radius: 3px; }
+.sunp-year .link { font-size: .72rem; padding: 0; }
 .layers details { border-top: 1px solid rgba(128,128,128,.2); }
 .layers summary { display: flex; align-items: center; gap: .45rem; padding: .4rem 0; cursor: pointer; font-size: .88rem; }
 .layers summary::after { content: "▸"; margin-left: auto; opacity: .6; }
