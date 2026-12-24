@@ -139,6 +139,22 @@
       "addedOn": "2026-12-24"
     },
     {
+      "id": "room-3d-details",
+      "name": "3D view: hold on a piece for its details",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Hold on any piece (about half a second) to see a card with its brand, model, price, status, specs and shop link from the Buy list item it stands for (or a note that it has none yet), its size and where it came from, with a Hide button and Undo. A tap only opens or closes doors, drawers and curtains, and closes an open card.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Room3D.tsx",
+        "src/furniture3d.ts",
+        "src/views/Products.tsx",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-24"
+    },
+    {
       "id": "room-3d-layers",
       "name": "3D view: Layers (show and hide)",
       "category": "Frontend — Pages & Navigation",
@@ -182,22 +198,6 @@
       "audience": "user",
       "status": "live",
       "layer": "frontend",
-      "addedOn": "2026-12-24"
-    },
-    {
-      "id": "room-3d-details",
-      "name": "3D view: tap a piece for its details",
-      "category": "Frontend — Pages & Navigation",
-      "description": "Tap any piece to see a card with its brand, model, price, status, specs and shop link from the Buy list item it stands for (or a note that it has none yet), its size and where it came from, with a Hide button and Undo. Doors, drawers and curtains still open on the same tap.",
-      "audience": "user",
-      "status": "live",
-      "layer": "frontend",
-      "files": [
-        "src/views/Room3D.tsx",
-        "src/furniture3d.ts",
-        "src/views/Products.tsx",
-        "src/styles.css"
-      ],
       "addedOn": "2026-12-24"
     },
     {
@@ -2875,6 +2875,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: hold on a piece for its details; a tap now only opens doors, drawers and curtains."
+    },
     {
       "date": "2026-12-24",
       "summary": "3D view: the top buttons tuck away behind Tools », hidden to begin with on a phone."

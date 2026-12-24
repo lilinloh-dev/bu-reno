@@ -849,6 +849,9 @@ function drawSun(room: ReturnType<typeof buildScene>, s: SunState | null) {
   into.traverse((o) => { o.raycast = () => {}; o.userData.edges = []; });
 }
 
+/** How long to hold on a piece for its details. */
+const HOLD_MS = 450;
+
 /** Where the tools drop down over the model instead of sitting in the bar (matches styles.css). */
 const SMALL_VIEW = "(max-width: 700px), (max-height: 500px)";
 
@@ -916,7 +919,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   useEffect(() => { localStorage.setItem("reno.3dSnap", snap ? "on" : "off"); }, [snap]);
   const inView = useMemo(() => furniture.placed.filter((p) => flat || walk || p.room === focus), [furniture, flat, walk, focus]);
   const shown = useMemo(() => inView.filter((p) => !off.has(p.key)), [inView, off]);
-  /** The piece tapped, and where on the view: its card opens there. And the one just hidden from its card. */
+  /** The piece held on, and where on the view: its card opens there. And the one just hidden from its card. */
   const [picked, setPicked] = useState<{ key: string; x: number; y: number } | null>(null);
   const [justHid, setJustHid] = useState<Piece | null>(null);
   /** The room the photo tour of the show flat is open at, over the 3D view. */
@@ -1172,7 +1175,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     window.addEventListener("pointerup", onMeasureUp);
     window.addEventListener("pointercancel", onMeasureUp);
 
-    // A tap or click (not a drag) on a piece shows its card, and opens or shuts the door or drawer it's on.
+    // A tap or click (not a drag) opens or shuts the door or drawer it's on; holding on a piece shows its card.
     // Not while arranging or measuring.
     const pieceAt = (e: { clientX: number; clientY: number }) => {
       if (live.current.arrange || live.current.measure || !live.current.showFurniture) return null;
@@ -1183,26 +1186,41 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       while (o && !o.userData.key) o = o.parent;
       return o ? { key: o.userData.key as string, door } : null;
     };
-    let press: { id: number; x: number; y: number } | null = null;
+    let press: { id: number; x: number; y: number; hold: number } | null = null;
+    const dropPress = () => { clearTimeout(press?.hold); press = null; };
+    /** Still down in the same place: shows the card, and letting go then does nothing more. */
+    const onHold = () => {
+      const at = press;
+      press = null;
+      const hit = at && pieceAt({ clientX: at.x, clientY: at.y });
+      if (!hit) return;
+      const r = el.getBoundingClientRect();
+      setPicked({ key: hit.key, x: at.x - r.left, y: at.y - r.top });
+      navigator.vibrate?.(15);
+    };
     const onDoorDown = (e: PointerEvent) => {
       // A second finger means pinching, not tapping.
-      press = !press && e.isPrimary && e.button === 0 && e.target === renderer.domElement ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+      const first = !press && e.isPrimary && e.button === 0 && e.target === renderer.domElement;
+      dropPress();
+      if (first) press = { id: e.pointerId, x: e.clientX, y: e.clientY, hold: window.setTimeout(onHold, HOLD_MS) };
     };
     const onDoorUp = (e: PointerEvent) => {
       const from = press;
       if (e.pointerId !== from?.id) return;
-      press = null;
+      dropPress();
       if (e.type !== "pointerup" || Math.hypot(e.clientX - from.x, e.clientY - from.y) >= 6) return;
-      const hit = pieceAt(e), r = el.getBoundingClientRect();
-      setPicked(hit && { key: hit.key, x: e.clientX - r.left, y: e.clientY - r.top });
-      const { open } = doors.current;
+      setPicked(null);
+      const hit = pieceAt(e), { open } = doors.current;
       if (hit?.door && !open.delete(hit.door)) open.add(hit.door);
     };
+    // A long press mustn't bring up the browser's own menu.
+    const noMenu = (e: Event) => e.preventDefault();
     const onDoorMove = (e: PointerEvent) => {
       // Moved: it's a drag, even if it comes back to where it started.
-      if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 6) press = null;
+      if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 6) dropPress();
       if (e.pointerType === "mouse" && !e.buttons) renderer.domElement.style.cursor = e.target === renderer.domElement && pieceAt(e) ? "pointer" : "";
     };
+    el.addEventListener("contextmenu", noMenu);
     el.addEventListener("pointerdown", onDoorDown);
     el.addEventListener("pointermove", onDoorMove);
     window.addEventListener("pointerup", onDoorUp);
@@ -1329,6 +1347,8 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       window.removeEventListener("keydown", onKey);
       el.removeEventListener("pointerdown", onDown, true);
       el.removeEventListener("pointerdown", onLookDown);
+      dropPress();
+      el.removeEventListener("contextmenu", noMenu);
       el.removeEventListener("pointerdown", onDoorDown);
       el.removeEventListener("pointermove", onDoorMove);
       window.removeEventListener("pointerup", onDoorUp);
@@ -1537,7 +1557,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       )}
 
       <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap anything for its details · doors, drawers and curtains open" : ""}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · hold on anything for its details" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}
@@ -1635,7 +1655,7 @@ function SunPanel({ day, min, north, northSet, windows, onDay, onMin }: {
   );
 }
 
-/** A piece's details, by where it was tapped: what the Buy list says about it, its size, and a button to hide it. */
+/** A piece's details, by where it was held: what the Buy list says about it, its size, and a button to hide it. */
 function PieceCard({ piece, product: p, room, at, host, onClose, onHide }: {
   piece: Piece; product?: Product; room: string; at: { x: number; y: number }; host: HTMLElement | null; onClose: () => void; onHide: () => void;
 }) {

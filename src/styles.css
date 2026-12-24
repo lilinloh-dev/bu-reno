@@ -839,6 +839,8 @@ small.due { color: var(--red); font-weight: 650; }
 
 /* 3D room view (src/views/Room3D.tsx), on top of the tour's full-screen styles. */
 .room3d-host { position: absolute; inset: 0; }
+/* Holding on a piece shows its details, so iOS mustn't start selecting text or show its own menu. */
+.room3d { -webkit-user-select: none; -webkit-touch-callout: none; }
 .room3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .room3d-canvas:active { cursor: grabbing; }
 .room3d.measuring .room3d-canvas, .room3d.measuring .room3d-canvas:active { cursor: crosshair; }

@@ -53,14 +53,14 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/model3d.ts` · Added 2026-12-24
 - **3D view: floor fans and their wind** (`live`, user) — A Shark TurboBlade TF200SM in the living room and master bedroom, sweeping 90°, with its wind drawn as a blue gradient (strong near, faint far), a line every metre and moving streaks, stopped by walls and tall furniture. Moves with the fan in Arrange; switched off in Layers (reno.3dWind). _Strength is an estimate that fades to nothing at 8.5 m, not a measured airflow._
   Files: `src/fitout3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts` · Added 2026-12-24
+- **3D view: hold on a piece for its details** (`live`, user) — Hold on any piece (about half a second) to see a card with its brand, model, price, status, specs and shop link from the Buy list item it stands for (or a note that it has none yet), its size and where it came from, with a Hide button and Undo. A tap only opens or closes doors, drawers and curtains, and closes an open card.
+  Files: `src/views/Room3D.tsx`, `src/furniture3d.ts`, `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: Layers (show and hide)** (`live`, user) — 👁 Layers lists everything in the room or flat by kind; tick to show or hide a single item or a whole kind, tap a name to light it up with its size. A switch puts back the kitchen–service yard wall. Remembered on the device (reno.3dOff, reno.3dYardWall).
   Files: `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: open cabinets, drawers and curtains** (`live`, user) — Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it.
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/views/Room3D.tsx` · Added 2026-12-24
 - **3D view: Sunlight** (`live`, user) — ☀️ Sunlight shows where the sun comes from on any day and time in Singapore, with beams and light patches through the windows it shines into (drawn curtains stop them), the sun's path and compass, a Play the day button, each window's hours of direct sun, and hours a day by month. Uses the north set on the floor plan. _Counts our own walls and window fins, not nearby blocks or clouds._
   Files: `src/sun3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts`, `src/styles.css` · Added 2026-12-24
-- **3D view: tap a piece for its details** (`live`, user) — Tap any piece to see a card with its brand, model, price, status, specs and shop link from the Buy list item it stands for (or a note that it has none yet), its size and where it came from, with a Hide button and Undo. Doors, drawers and curtains still open on the same tap.
-  Files: `src/views/Room3D.tsx`, `src/furniture3d.ts`, `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-24
 - **App shell with tab navigation** (`live`, user) — Six tabs (Home, Rooms, To-do, IDs, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px. Furniture & appliances live in the Rooms tab.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
 - **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #todos…) via history.replaceState, so reloads and bookmarks land on the same tab. #buy (the old Buy list tab) opens Rooms → Furniture.
@@ -459,6 +459,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-24 — 3D view: hold on a piece for its details; a tap now only opens doors, drawers and curtains.
 - 2026-12-24 — 3D view: the top buttons tuck away behind Tools », hidden to begin with on a phone.
 - 2026-12-24 — Mood board: removed the Our flat in 3D card; Open 3D view on Layout versions does the same.
 - 2026-12-24 — Mood board share link: put your own name in the link; links already sent keep working.
