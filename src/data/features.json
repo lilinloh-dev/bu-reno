@@ -93,7 +93,7 @@
       "id": "room-3d-fitout",
       "name": "3D view: fit-out from the marked-up plan",
       "category": "Frontend — Pages & Navigation",
-      "description": "Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs unbroken from the entrance to the window settee: over the shelter door (a hollow front whose doors open), round the corner, along the shelter wall and across the TV wall with the TV flush in it. Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept.",
+      "description": "Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs unbroken from the entrance to the window settee: over the shelter door (a hollow front whose doors open), round the corner, along the shelter wall and across the TV wall with the TV flush in it. Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans, a floating sitting ledge in the master shower, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2817,6 +2817,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: a sitting ledge at the far end of the master shower."
+    },
     {
       "date": "2026-12-24",
       "summary": "Mood board: layout versions, saved from the 3D view, each with its changes listed and drawn on the plan."

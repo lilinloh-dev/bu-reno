@@ -410,6 +410,10 @@ function build(): Piece[] {
   at(MB, "Master smart toilet", { cat: "Bathroom", src: "plan", note: "About 460 from its middle to the wall, 460 to the vanity" }, 11336, 6520, 270, toilet());
   plan(MB, "Master shower screen and kerb", { cat: "Doors & screens", src: "plan", passable: true, note: "Fixed 1.1 m glass; the shower is about 840 wide" }, [b(12395, 12405, 5880, 6979, 60, 2060, GLASS, { opacity: 0.35, rough: 0.05 }), b(12390, 12410, 5870, 5885, 60, 2060, BLACK), b(12390, 12410, 5880, 6979, 2060, 2075, BLACK), b(12365, 12435, 5240, 6979, 0, 60, "#c4c3bf")]);
   at(MB, "Master rain shower", { cat: "Bathroom", src: "meeting" }, 13180, 6420, 90, shower());
+  // Open underneath: HDB's floor trap is in this corner (it's in the tour photos).
+  plan(MB, "Shower sitting ledge", { cat: "Bathroom", src: "guess", note: "830 wide, 350 deep, seat 450 high, at the far end where the hand shower reaches. Open below so the floor trap still drains and can be cleaned; slope the top slightly to the front" }, [
+    b(12410, 13240, 6629, 6979, 400, 450, "#cfcac0", { shape: "round", r: 10, rough: 0.5 }), b(12435, 12475, 6650, 6979, 0, 400, "#cfcac0", { rough: 0.5 }), b(13215, 13240, 6660, 6979, 360, 400, BLACK),
+  ]);
   at(MB, "Master water heater", { cat: "Appliances", src: "meeting", quiet: true }, 13195, 5950, 90, heater());
   at(MB, "Master soap dispensers", { cat: "Bathroom", src: "meeting", quiet: true }, 13195, 6750, 90, dispensers(4));
   at(MB, "Exhaust fan: master bathroom window", { cat: "Aircon & fans", src: "plan", note: "300 × 300, in the top of the window" }, 11760, 6975, 180, windowFan());
