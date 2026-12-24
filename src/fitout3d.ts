@@ -257,13 +257,15 @@ function build(): Piece[] {
     b(510, 548, 3045, 4495, 640, 1470, BLACK, { rough: 0.3 }), b(548, 551, 3057, 4483, 655, 1460, "#1f2b33", { rough: 0.15, glow: 0.3 }),
   ]);
   plan(L, "Full-height storage by the shelter wall", { cat: "Carpentry", src: "plan", note: "300 deep" }, [b(255, 575, 6540, 6840, 0, 2400, CREAM, { rough: 0.6 }), ...cabinet(575, 1950, 6540, 6840, 0, 2400, "up", 3, { color: CREAM })]);
-  plan(L, "Shoe bench niche", { cat: "Carpentry", src: "meeting", note: "A 300 deep perch in the run, with a drawer below and cupboards above" }, [
-    ...cabinet(1950, 2600, 6540, 6840, 0, 420, "up", 1, { drawers: true }), b(1955, 2595, 6542, 6830, 420, 460, FABRIC, { shape: "round", r: 15, rough: 0.95 }), b(1950, 2600, 6830, 6840, 420, 1500, OAK), ...cabinet(1950, 2600, 6540, 6840, 1500, 2400, "up", 2, { color: CREAM }),
+  // The run's rounded end (270 radius), in line with the front over the shelter door.
+  const end = (x0: number, z0: number, z1: number, color: string, more: More = {}): Part => ({
+    ...b(x0, 2870, 6540, 6840, z0, z1, color, { rough: 0.6, ...more }), shape: "prismZ",
+    outline: [[x0, 6840], [x0, 6540], ...Array.from({ length: 13 }, (_, i): [number, number] => { const a = (i / 12) * (Math.PI / 2); return [2600 + 270 * Math.sin(a), 6810 - 270 * Math.cos(a)]; }), [2870, 6840]],
+  });
+  plan(L, "Shoe bench niche", { cat: "Carpentry", src: "meeting", note: "On the shelter wall, at the corner by the shelter door, facing the living room: 920 wide, 300 deep, open on the entrance side, with a drawer below and cupboards above" }, [
+    ...cabinet(1950, 2600, 6540, 6840, 0, 420, "up", 1, { drawers: true }), end(2600, 0, 420, OAK), end(1955, 420, 460, FABRIC, { rough: 0.95 }),
+    b(1950, 2870, 6830, 6840, 460, 1500, OAK), ...cabinet(1950, 2600, 6540, 6840, 1500, 2400, "up", 2, { color: CREAM }), end(2600, 1500, 2400, CREAM),
   ]);
-  plan(L, "Rounded corner to the entrance", { cat: "Carpentry", src: "plan", note: "270 radius" }, [{
-    ...b(2600, 2870, 6540, 6840, 0, 2400, CREAM, { rough: 0.6 }), shape: "prismZ",
-    outline: [[2600, 6840], ...Array.from({ length: 13 }, (_, i): [number, number] => { const a = (i / 12) * (Math.PI / 2); return [2600 + 270 * Math.sin(a), 6810 - 270 * Math.cos(a)]; }), [2870, 6840]],
-  }]);
   plan(L, "Display and storage cabinet", { cat: "Carpentry", src: "plan", note: "300 deep, on the wall behind the fridge" }, [
     ...cabinet(4175, 5470, 6540, 6840, 0, 900, "up", 3), ...cabinet(4175, 5470, 6540, 6840, 1300, 2400, "up", 3, { glass: true }), b(4175, 5470, 6820, 6840, 900, 1300, OAK), b(4175, 4193, 6540, 6840, 900, 1300, OAK), b(5452, 5470, 6540, 6840, 900, 1300, OAK),
   ]);
@@ -293,13 +295,13 @@ function build(): Piece[] {
   plan(E, "Shoe cabinet (living end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out, so the main door clears it" }, cabinet(4175, 4405, 6840, 7510, 0, 2400, "left", 1, { rows: 4, color: CREAM }));
   plan(E, "Shoe cabinet (door end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out; the wall juts out between the two" }, cabinet(4175, 4405, 7625, 8320, 0, 2400, "left", 1, { rows: 4, color: CREAM }));
   plan(E, "Shoe cupboard beside the shelter door", { cat: "Carpentry", src: "plan", note: "270 deep, clear of the main door" }, cabinet(2600, 2870, 6840, 7166, 0, 2400, "right", 1, { color: CREAM }));
-  const cover = (id: string, y: number, swing: number) => ({ id, shared: "shelter-cover", x: 2870, y, swing });
-  plan(E, "Carpentry over the shelter door", { cat: "Carpentry", src: "plan", passable: true, note: "A hollow front, no shelves: tap its two doors to open them, then the steel door swings out through. Slats above for air. Must be removable; check with HDB and SCDF" }, [
-    b(2850, 2870, 7170, 7678, 20, 2150, CREAM, { rough: 0.6, door: cover("a", 7170, -100) }), b(2850, 2870, 7682, 8190, 20, 2150, CREAM, { rough: 0.6, door: cover("b", 8190, 100) }),
+  // Hinged in line with its own front but turning by the same angle as the steel door, so the two never touch (past 90° the handle would).
+  const hs = { id: "shelter", shared: "shelter", x: 2600, y: 7228, swing: -90 }, cover = { ...hs, id: "cover", x: 2870, y: 7170 };
+  plan(E, "Carpentry over the shelter door", { cat: "Carpentry", src: "plan", passable: true, note: "One 1020 wide leaf linked to the steel door: tap either and both open together. Hollow, no shelves; slats above for air. Must be removable, with nothing drilled into the steel door; check the link with HDB and SCDF" }, [
+    b(2850, 2870, 7170, 8190, 20, 2150, CREAM, { rough: 0.6, door: cover }), b(2870, 2888, 8130, 8150, 900, 1200, OAK_DARK, { door: cover }),
     b(2600, 2870, 8192, 8318, 0, 2400, CREAM, { rough: 0.6 }), b(2600, 2870, 7166, 8192, 2385, 2400, OAK_DARK), ...Array.from({ length: 6 }, (_, i) => b(2850, 2868, 7170, 8190, 2165 + i * 37, 2183 + i * 37, CREAM, { rough: 0.6 })),
   ]);
-  const hs = { id: "shelter", shared: "shelter", x: 2600, y: 7228, swing: -95 };
-  plan(S, "Shelter door", { cat: "Doors & screens", src: "plan", passable: true, quiet: true, note: "HDB's own steel door, opening outwards; tap to open" }, [b(2560, 2600, 7238, 8121, 20, 2080, "#cfd1cf", { rough: 0.5, door: hs }), b(2600, 2625, 8020, 8050, 950, 1150, STEEL, { door: hs })]);
+  plan(S, "Shelter door", { cat: "Doors & screens", src: "plan", passable: true, quiet: true, note: "HDB's own steel door, opening outwards together with the carpentry over it; tap to open" }, [b(2560, 2600, 7238, 8121, 20, 2080, "#cfd1cf", { rough: 0.5, door: hs }), b(2600, 2625, 8020, 8050, 950, 1150, STEEL, { door: hs })]);
   plan(S, "Storage inside the shelter door", { cat: "Carpentry", src: "plan", passable: true, note: "120 deep, on the side facing into the shelter; magnetic, so no drilling, with the notice, bolts and seal left clear" }, [350, 750, 1150, 1550].flatMap((z) => [
     b(2436, 2556, 7340, 7950, z, z + 12, OAK, { door: hs }), b(2436, 2448, 7340, 7950, z + 12, z + 80, OAK, { door: hs }), ...[7365, 7520, 7675, 7825].map((y, i) => b(2456, 2548, y, y + 100, z + 12, z + 130 + ((i * 41 + z) % 90), ["#d8cdbb", "#8b8f86", "#a65f3f", "#f0ece3"][(i + z) % 4], { door: hs })),
   ]));
