@@ -171,7 +171,7 @@
     {
       "id": "room-3d-openable",
       "name": "3D view: open cabinets, drawers and curtains",
-      "description": "Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it.",
+      "description": "Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it. Both bathrooms have HDB's two-panel folding door from the virtual tour, which folds and unfolds when tapped.",
       "files": [
         "src/fitout3d.ts",
         "src/furniture3d.ts",
@@ -2875,6 +2875,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: both bathroom doors are now HDB's folding door from the virtual tour."
+    },
     {
       "date": "2026-12-24",
       "summary": "3D view: hold on a piece for its details; a tap now only opens doors, drawers and curtains."

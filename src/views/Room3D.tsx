@@ -620,11 +620,16 @@ function spreadUv(geo: THREE.BufferGeometry, b: Part, p: Pick<Piece, "w" | "h">)
 type Doors = { open: Set<string>; at: Map<string, number> };
 /** Turns a door (a group standing on its hinge), or slides a drawer, to how far it's open. */
 const turnDoor = (g: THREE.Object3D, doors: Doors) => {
-  const k = doors.at.get(g.userData.door) ?? 0, { x, y, swing, slide, tip, draw } = g.userData.hinge as NonNullable<Part["door"]>, turn = (k * swing * Math.PI) / 180;
+  const k = doors.at.get(g.userData.door) ?? 0, { x, y, swing, slide, tip, draw, on } = g.userData.hinge as NonNullable<Part["door"]>, turn = (k * swing * Math.PI) / 180;
   if (slide) g.position.set((x + slide[0] * k) / 1000, 0, (y + slide[1] * k) / 1000);
   else if (draw) g.scale[draw.axis === "x" ? "x" : "z"] = 1 + k * (draw.by - 1);
   else if (tip !== undefined) g.rotation.x = turn;
   else g.rotation.y = -turn;
+  if (on) {
+    // Its hinge rides on the other panel's far edge.
+    const a = (k * on.swing * Math.PI) / 180, dx = x - on.x, dy = y - on.y;
+    g.position.set((on.x + dx * Math.cos(a) - dy * Math.sin(a)) / 1000, 0, (on.y + dx * Math.sin(a) + dy * Math.cos(a)) / 1000);
+  }
 };
 /** The door a part of the scene is on, if any. */
 function doorOf(o: THREE.Object3D | null): string | null {

@@ -33,7 +33,7 @@ function onPlan(room: string, label: string, info: Info, parts: Part[]): Piece {
   return piece(room, label, info, x, y, 0, parts.map((p) => ({
     ...p, x0: p.x0 - x, x1: p.x1 - x, y0: p.y0 - y, y1: p.y1 - y,
     outline: p.shape === "prismZ" ? p.outline?.map(([a, c]): [number, number] => [a - x, c - y]) : p.outline,
-    door: p.door && { ...p.door, x: p.door.x - x, y: p.door.y - y },
+    door: p.door && { ...p.door, x: p.door.x - x, y: p.door.y - y, on: p.door.on && { ...p.door.on, x: p.door.on.x - x, y: p.door.on.y - y } },
   })));
 }
 /** A piece from parts round its own centre (back along -y, front facing +y), standing at x, y and turned. */
@@ -238,6 +238,28 @@ const leaf = (hx: number, hy: number, w: number, open: Face, swing: number): Par
   const r: [number, number, number, number] = open === "up" ? [hx - T / 2, hx + T / 2, hy - w, hy] : open === "down" ? [hx - T / 2, hx + T / 2, hy, hy + w] : open === "right" ? [hx, hx + w, hy - T / 2, hy + T / 2] : [hx - w, hx, hy - T / 2, hy + T / 2];
   const far = open === "up" ? [hx, hy - w + 60] : open === "down" ? [hx, hy + w - 60] : open === "right" ? [hx + w - 60, hy] : [hx - w + 60, hy];
   return [b(...r, 10, 2080, "#a87c52", { rough: 0.6, door: d }), b(far[0] - 45, far[0] + 45, far[1] - 45, far[1] + 45, 990, 1010, BLACK, { shape: "round", r: 8, door: d })];
+};
+
+/**
+ * HDB's folding bathroom door, as in the virtual tour, drawn folded open into the room; tap it and it unfolds shut.
+ * Two equal panels fill the doorway x0–x1 in a wall whose room side is at y: one hangs on the frame at the `hinge` side,
+ * the other folds back flat against it, with the lever by its free edge and a recessed pull by the fold.
+ */
+const bifold = (name: string, x0: number, x1: number, y: number, hinge: "left" | "right"): Part[] => {
+  const FRAME = 50, T = 36, GAP = 8, w = (x1 - x0) / 2 - FRAME - 2, wood = "#b4926c";
+  const s = hinge === "left" ? 1 : -1, hx = hinge === "left" ? x0 + FRAME : x1 - FRAME, swing = -90 * s;
+  const first = { id: "hung", shared: `bifold:${name}`, x: hx, y, swing };
+  const second = { id: "folded", shared: first.shared, x: hx + s * (T + GAP / 2), y: y + w, swing: -swing, on: { x: hx, y, swing } };
+  /** A part from how far it is off the hinge side (a–c) and into the room (d–e). */
+  const p = (a: number, c: number, d: number, e: number, z0: number, z1: number, color: string, more: More) => b(Math.min(hx + s * a, hx + s * c), Math.max(hx + s * a, hx + s * c), y + d, y + e, z0, z1, color, more);
+  const back = T + GAP, face = back + T, steel = { metal: 0.4, rough: 0.35, door: second };
+  return [
+    p(0, T, 0, w, 15, 2075, wood, { rough: 0.6, door: first }), p(back, face, 0, w, 15, 2075, wood, { rough: 0.6, door: second }),
+    ...[250, 1050, 1850].map((z) => p(T - 2, back + 2, w - 3, w + 5, z, z + 100, STEEL, { metal: 0.4, rough: 0.35, door: first })),
+    p(face, face + 6, 45, 95, 960, 1060, STEEL, steel), p(face + 6, face + 45, 62, 78, 1002, 1018, STEEL, steel), p(face + 37, face + 47, 62, 190, 1000, 1020, STEEL, steel),
+    p(face, face + 3, w - 85, w - 35, 940, 1060, STEEL, steel), p(face + 3, face + 4, w - 74, w - 46, 955, 1045, BLACK, { door: second }),
+    p(back - 3, back, 45, 95, 940, 1060, STEEL, steel), p(back - 4, back - 3, 56, 84, 955, 1045, BLACK, { door: second }),
+  ];
 };
 
 const TOP = 900, TH = 30; // worktop height and thickness
@@ -475,8 +497,9 @@ function build(): Piece[] {
   plan(B2, "Bedroom 2 door", door, leaf(8485, 3900, 930, "up", -90));
   plan(B3, "Bedroom 3 door", door, leaf(8832, 3900, 930, "up", 90));
   plan(M, "Master bedroom door", door, leaf(10305, 4075, 930, "right", 90));
-  plan(MB, "Master bath door", door, leaf(11515, 5220, 840, "down", -90));
-  plan(CB, "Common bath door", door, leaf(8937, 5220, 930, "down", -90));
+  const folding: Info = { ...door, note: "HDB's two-panel folding door, as in the virtual tour. Drawn folded open; tap to close it" };
+  plan(MB, "Master bath door", { ...folding, note: `${folding.note}. It folds to the shower side, so it covers part of the way into the shower while open` }, bifold("master", 11490, 12402, 5235, "right"));
+  plan(CB, "Common bath door", folding, bifold("common", 8912, 9907, 5235, "left"));
   plan("outside", "Aircon ledge", { cat: "Aircon & fans", src: "meeting", quiet: true }, [b(10920, 13500, 7100, 7900, -120, -20, "#b9b5ad")]);
   ([["System 3", "living, corridor and bedroom 3", 11050, 880, 310, 638], ["System 2", "master bedroom and bedroom 2", 12330, 790, 285, 548]] as const).forEach(([name, serves, x, w, d, h]) =>
     plan("outside", `Aircon compressor: ${name}`, { cat: "Aircon & fans", src: "guess", note: `For the ${serves}. The installer decides if the two sit side by side or stack` }, [

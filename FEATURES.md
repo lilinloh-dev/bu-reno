@@ -57,7 +57,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `src/views/Room3D.tsx`, `src/furniture3d.ts`, `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: Layers (show and hide)** (`live`, user) — 👁 Layers lists everything in the room or flat by kind; tick to show or hide a single item or a whole kind, tap a name to light it up with its size. A switch puts back the kitchen–service yard wall. Remembered on the device (reno.3dOff, reno.3dYardWall).
   Files: `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
-- **3D view: open cabinets, drawers and curtains** (`live`, user) — Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it.
+- **3D view: open cabinets, drawers and curtains** (`live`, user) — Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it. Both bathrooms have HDB's two-panel folding door from the virtual tour, which folds and unfolds when tapped.
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/views/Room3D.tsx` · Added 2026-12-24
 - **3D view: Sunlight** (`live`, user) — ☀️ Sunlight shows where the sun comes from on any day and time in Singapore, with beams and light patches through the windows it shines into (drawn curtains stop them), the sun's path and compass, a Play the day button, each window's hours of direct sun, and hours a day by month. Uses the north set on the floor plan. _Counts our own walls and window fins, not nearby blocks or clouds._
   Files: `src/sun3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts`, `src/styles.css` · Added 2026-12-24
@@ -459,6 +459,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-24 — 3D view: both bathroom doors are now HDB's folding door from the virtual tour.
 - 2026-12-24 — 3D view: hold on a piece for its details; a tap now only opens doors, drawers and curtains.
 - 2026-12-24 — 3D view: the top buttons tuck away behind Tools », hidden to begin with on a phone.
 - 2026-12-24 — Mood board: removed the Our flat in 3D card; Open 3D view on Layout versions does the same.
