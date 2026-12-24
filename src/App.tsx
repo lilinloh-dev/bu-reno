@@ -7,6 +7,7 @@ import LiveDemo from "./views/LiveDemo";
 import Spend from "./views/Spend";
 import Inbox, { addLink } from "./views/Inbox";
 import Designers from "./views/Designers";
+import { tokenIn } from "./board";
 import { PublicBoard } from "./views/MoodBoard";
 
 type Config = { googleClientId: string; devLogin: boolean; configured: boolean };
@@ -119,8 +120,8 @@ function Shell() {
   );
 }
 
-/** The mood board shared with IDs (/board/<token>) needs no sign-in. */
-const boardToken = location.pathname.match(/^\/board\/([A-Za-z0-9_-]+)\/?$/)?.[1];
+/** The mood board shared with IDs (/board/<name>-<token>) needs no sign-in. */
+const boardToken = tokenIn(location.pathname);
 
 export default function App() {
   return boardToken ? <PublicBoard token={boardToken} /> : <Private />;

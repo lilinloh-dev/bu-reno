@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, HttpError, imgUrl, openAsGuest, reportError, saveHome, useApp } from "../store";
-import { buildBoard, cleanPalette, DEFAULT_BOARD, inkOn, type Board, type BoardIdea, type BoardShare } from "../board";
+import { boardPath, buildBoard, cleanPalette, DEFAULT_BOARD, inkOn, linkName, type Board, type BoardIdea, type BoardShare } from "../board";
 import type { SharedFlat } from "../sharedFlat";
 import type { Idea, IdeaStatus, Swatch } from "../types";
 import HomeMap, { SharedMap } from "./HomeMap";
@@ -167,12 +167,14 @@ function StyleForm({ onClose }: { onClose: () => void }) {
   );
 }
 
-const shareUrl = (s: BoardShare) => `${location.origin}/board/${s.token}`;
+const shareUrl = (s: BoardShare) => `${location.origin}${boardPath(s)}`;
 
 /** The share link's controls, shown above the board in the app. */
 function ShareBar({ share, setShare }: { share: BoardShare | null | undefined; setShare: (s: BoardShare | null) => void }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [name, setName] = useState("");
+  useEffect(() => setName(share?.name || ""), [share?.name]);
   const call = async (method: string, body?: object) => {
     setBusy(true);
     try {
@@ -201,6 +203,12 @@ function ShareBar({ share, setShare }: { share: BoardShare | null | undefined; s
         <button onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
         <a className="button-like" href={url} target="_blank" rel="noreferrer">Open ↗</a>
       </div>
+      <form className="mb-share-link" onSubmit={(e) => { e.preventDefault(); call("PUT", { name }); }}>
+        <label htmlFor="mb-link-name">Name in the link</label>
+        <input id="mb-link-name" value={name} maxLength={40} placeholder="e.g. our-reno" onChange={(e) => setName(e.target.value)} />
+        <button disabled={busy || linkName(name) === (share.name || "")}>Save name</button>
+        <small className="muted">Links you've already sent keep working. The random part stays, so nobody can guess the link.</small>
+      </form>
       <div className="mb-share-opts">
         <label className="check"><input type="checkbox" checked={share.hidePrices} disabled={busy} onChange={(e) => call("PUT", { hidePrices: e.target.checked })} />Hide prices</label>
         <label className="check"><input type="checkbox" checked={share.showDropped} disabled={busy} onChange={(e) => call("PUT", { showDropped: e.target.checked })} />Show dropped ideas</label>

@@ -96,7 +96,7 @@ export default async (req: Request) => {
 
     if (parts[0] === "board-share" && parts.length === 1) {
       if (req.method === "GET") return json({ share: await board.getShare() });
-      if (req.method === "PUT") return json({ share: await board.saveShare((await req.json()) as Record<string, boolean>, user.name) });
+      if (req.method === "PUT") return json({ share: await board.saveShare((await req.json()) as Parameters<typeof board.saveShare>[0], user.name) });
       if (req.method === "DELETE") { await board.stopShare(); return json({ share: null }); }
     }
 

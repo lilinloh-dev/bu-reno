@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import * as db from "./store.mts";
-import { buildBoard, DEFAULT_BOARD, stamp, type Board, type BoardOptions, type BoardShare } from "../../src/board.ts";
+import { buildBoard, DEFAULT_BOARD, linkName, stamp, type Board, type BoardOptions, type BoardShare } from "../../src/board.ts";
 import { buildFlat, sharedTours, type SharedFlat } from "../../src/sharedFlat.ts";
 import type { Home, Idea, LayoutVersion, Product, Render, Room } from "../../src/types.ts";
 
@@ -12,11 +12,12 @@ const KEY = "board";
 export const getShare = () => db.getMeta<BoardShare>(KEY);
 
 /** Turns sharing on (or changes its settings); `renew` swaps in a new link so the old one stops working. */
-export async function saveShare(patch: Partial<BoardOptions> & { renew?: boolean }, by: string) {
+export async function saveShare(patch: Partial<BoardOptions> & { renew?: boolean; name?: string }, by: string) {
   const now = await getShare();
   const pick = (k: keyof BoardOptions) => (typeof patch[k] === "boolean" ? patch[k]! : now ? !!now[k] : !!DEFAULT_BOARD[k]);
   const next: BoardShare = {
     token: now && !patch.renew ? now.token : Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString("base64url"),
+    name: (typeof patch.name === "string" ? linkName(patch.name) : now?.name) || undefined,
     hidePrices: pick("hidePrices"), showDropped: pick("showDropped"), hideMap: pick("hideMap"),
     createdAt: now && !patch.renew ? now.createdAt : Date.now(), by: now && !patch.renew ? now.by : by,
   };

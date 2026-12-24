@@ -9,7 +9,7 @@ import type { Home, Idea, Room, Swatch } from "./types";
 
 export type BoardOptions = { hidePrices: boolean; showDropped: boolean; /** Leaves the map and block address off the share link. */ hideMap?: boolean };
 /** The share link's settings, kept by the Worker (meta key "board"). */
-export type BoardShare = BoardOptions & { token: string; createdAt: number; by?: string };
+export type BoardShare = BoardOptions & { token: string; /** Readable words before the token in the link; only for show. */ name?: string; createdAt: number; by?: string };
 export type BoardIdea = Pick<Idea, "id" | "roomId" | "title" | "details" | "motivation" | "worries" | "pending" | "status" | "images">;
 export type Board = {
   home: { name?: string; type?: string; area?: string; style?: string; palette: Swatch[]; place?: { lat: number; lng: number; address: string } };
@@ -46,6 +46,14 @@ export const cleanPalette = (p?: unknown): Swatch[] => (Array.isArray(p) ? p : [
   .filter((x): x is Swatch => !!x && typeof x.name === "string" && typeof x.hex === "string" && /^#[0-9a-f]{6}$/i.test(x.hex))
   .slice(0, 24)
   .map((x) => ({ name: x.name.slice(0, 40), hex: x.hex.toLowerCase(), use: typeof x.use === "string" && x.use ? x.use.slice(0, 60) : undefined }));
+
+/** Words as they appear in the link: "Our Reno!" becomes "our-reno". */
+export const linkName = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "");
+
+/** The random part: 18 bytes in base64url. It alone opens the board, so the name can change without breaking links already sent. */
+const TOKEN_LENGTH = 24;
+export const boardPath = (s: Pick<BoardShare, "token" | "name">) => `/board/${s.name ? `${s.name}-` : ""}${s.token}`;
+export const tokenIn = (path: string) => path.match(/^\/board\/([A-Za-z0-9_-]+)\/?$/)?.[1].slice(-TOKEN_LENGTH);
 
 /** Dark or light text on a swatch, whichever reads better. */
 export function inkOn(hex: string) {

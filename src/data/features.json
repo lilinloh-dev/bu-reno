@@ -318,12 +318,13 @@
       "id": "page-shared-board",
       "name": "Mood board share link for IDs",
       "category": "Frontend — Pages & Navigation",
-      "description": "A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map and block address (shown by default); an idea can be kept off it from its edit form.",
+      "description": "A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map and block address (shown by default); an idea can be kept off it from its edit form. A name of your choice can go in the link (/board/our-reno-<random part>); changing it doesn't break links already sent.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
       "files": [
         "src/views/MoodBoard.tsx",
+        "src/board.ts",
         "src/App.tsx",
         "server/lib/board.mts",
         "server/api.mts",
@@ -2431,7 +2432,7 @@
       "id": "sec-board-share",
       "name": "Mood board share link limits",
       "category": "Security & Privacy",
-      "description": "The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size, the 3D layout and its versions, finished 360° designs, and the shown details of Buy list items standing in the 3D view, without their notes) with prices stripped by default, and serve only photos of ideas on the board and of the 360° designs. Responses carry noindex. Everything else still needs a signed-in session. The block's location is included unless the map is hidden; the unit number never is.",
+      "description": "The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size, the 3D layout and its versions, finished 360° designs, and the shown details of Buy list items standing in the 3D view, without their notes) with prices stripped by default, and serve only photos of ideas on the board and of the 360° designs. Responses carry noindex. Everything else still needs a signed-in session. The block's location is included unless the map is hidden; the unit number never is. A name in the link is only for show: the random part alone is checked.",
       "audience": "developer",
       "status": "live",
       "layer": "backend",
@@ -2874,6 +2875,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "Mood board share link: put your own name in the link; links already sent keep working."
+    },
     {
       "date": "2026-12-24",
       "summary": "3D view: the carpentry over the shelter door opens together with the steel door; the shoe bench moves to the corner beside it, facing the living room."

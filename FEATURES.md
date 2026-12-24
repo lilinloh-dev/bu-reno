@@ -77,8 +77,8 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `src/views/Inbox.tsx` · Added 2026-11-16
 - **Interior designers (IDs) tab** (`live`, user) — Log of every interior designer contacted: summary tiles (incl. front-runner), status filter, cards or table view and a quote comparison table.
   Files: `src/views/Designers.tsx` · Added 2026-12-04
-- **Mood board share link for IDs** (`live`, user) — A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map and block address (shown by default); an idea can be kept off it from its edit form.
-  Files: `src/views/MoodBoard.tsx`, `src/App.tsx`, `server/lib/board.mts`, `server/api.mts`, `src/sharedFlat.ts`, `src/store.ts`, `src/views/Room3D.tsx`, `src/views/LayoutHistory.tsx` · Added 2026-12-15
+- **Mood board share link for IDs** (`live`, user) — A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map and block address (shown by default); an idea can be kept off it from its edit form. A name of your choice can go in the link (/board/our-reno-<random part>); changing it doesn't break links already sent.
+  Files: `src/views/MoodBoard.tsx`, `src/board.ts`, `src/App.tsx`, `server/lib/board.mts`, `server/api.mts`, `src/sharedFlat.ts`, `src/store.ts`, `src/views/Room3D.tsx`, `src/views/LayoutHistory.tsx` · Added 2026-12-15
 - **Rooms & ideas tab** (`live`, user) — The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries). A switch at the top flips between this and the mood board.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Settings section** (`live`, user) — Settings on the Home tab: account, render status, sign out, backup, and the Feature Log. Reachable from the user's name in the sidebar.
@@ -385,7 +385,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `server/mcp.mts` · Added 2026-12-04
 - **Input validation** (`live`, internal) — Ids match ^[A-Za-z0-9_-]{1,64}$, collections are allow-listed, upload types and sizes are checked, and text fields are length-capped.
   Files: `server/lib/store.mts`, `server/api.mts`, `server/lib/inbox.mts` · Added 2026-11-16
-- **Mood board share link limits** (`live`, developer) — The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size, the 3D layout and its versions, finished 360° designs, and the shown details of Buy list items standing in the 3D view, without their notes) with prices stripped by default, and serve only photos of ideas on the board and of the 360° designs. Responses carry noindex. Everything else still needs a signed-in session. The block's location is included unless the map is hidden; the unit number never is.
+- **Mood board share link limits** (`live`, developer) — The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size, the 3D layout and its versions, finished 360° designs, and the shown details of Buy list items standing in the 3D view, without their notes) with prices stripped by default, and serve only photos of ideas on the board and of the 360° designs. Responses carry noindex. Everything else still needs a signed-in session. The block's location is included unless the map is hidden; the unit number never is. A name in the link is only for show: the random part alone is checked.
   Files: `server/lib/board.mts`, `src/board.ts`, `server/lib/store.mts`, `src/sharedFlat.ts`, `server/api.mts` · Added 2026-12-15
 - **No personal data in the repo** (`live`, developer) — .gitignore excludes .dev.vars, .env, backups and import files; all data lives in the Cloudflare account.
   Files: `.gitignore` · Added 2026-11-16
@@ -459,6 +459,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-24 — Mood board share link: put your own name in the link; links already sent keep working.
 - 2026-12-24 — 3D view: the carpentry over the shelter door opens together with the steel door; the shoe bench moves to the corner beside it, facing the living room.
 - 2026-12-24 — 3D view: cold air from the aircon units, and two compressors on the ledge (System 3 + System 2).
 - 2026-12-24 — Mood board share link: shows everything the board does (3D flat, virtual tour, layout versions, map), view-only.
