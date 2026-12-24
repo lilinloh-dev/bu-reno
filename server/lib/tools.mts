@@ -348,7 +348,9 @@ export const TOOLS: Tool[] = [
       if (a.palette !== undefined) patch.palette = cleanPalette(a.palette);
       if (a.northDeg !== undefined) patch.northDeg = ((Math.round(Number(a.northDeg)) % 360) + 360) % 360;
       if (a.pin !== undefined) {
-        const p = a.pin as { lat?: unknown; lng?: unknown };
+        // Some clients send it as text: JSON, or "1.23, 103.4" as copied from Google Maps.
+        const nums = typeof a.pin === "string" ? a.pin.match(/-?\d+(?:\.\d+)?/g) || [] : null;
+        const p = nums ? { lat: nums[0], lng: nums[1] } : (a.pin as { lat?: unknown; lng?: unknown });
         const pin = { lat: Number(p?.lat), lng: Number(p?.lng), for: pinKey(String(a.address ?? (await db.getHome()).address ?? "")) };
         need(validPin(pin), "The pin needs a latitude and longitude in degrees");
         patch.pin = pin;
