@@ -1010,3 +1010,14 @@ h2.editable { margin: 0 -.2rem; }
 .ck-body { padding-left: calc(64px + 1.75rem); }
 @media (hover: none) { .ck-handle { display: none; } }
 @media (max-width: 760px) { .ck-sub { margin-left: .6rem; } .ck-body { padding-left: .2rem; } }
+
+/* where the home is */
+.home-map .bar { align-items: start; margin-bottom: .7rem; flex-wrap: wrap; }
+.home-map .bar p { margin: 0; }
+.home-map .bar > a { font-size: .88rem; font-weight: 550; padding: .2rem .3rem; }
+.pin-map { height: clamp(260px, 42vh, 420px); border-radius: 12px; overflow: hidden; isolation: isolate; background: var(--accent-soft); font: inherit; }
+.pin-map.wait { display: grid; place-items: center; }
+.pin-map.placing { cursor: crosshair; box-shadow: 0 0 0 2px var(--accent); }
+.pin-icon svg { display: block; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
+.pin-label { font-weight: 650; font-size: .85rem; color: var(--ink); border: 0; border-radius: 8px; }
+.home-map .bar .grow { min-width: min(100%, 260px); }

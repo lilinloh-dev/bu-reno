@@ -16,18 +16,19 @@ Version 0.1.0 · Last updated 2026-12-24
 - AI: Google Gemini (Interactions API)
 - Styling: Plain CSS with custom properties (src/styles.css)
 - 3D: three.js (loaded only when the 3D view opens)
+- Maps: Leaflet + OneMap tiles (loaded only when a map shows)
 
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 24 | 24 | 0 |
-| Frontend — UI & Interactions | 58 | 58 | 0 |
+| Frontend — UI & Interactions | 59 | 59 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
 | Backend — MCP / Agent Tools | 20 | 20 | 0 |
 | Data & Database | 9 | 9 | 0 |
-| Integrations & Third-party Services | 8 | 8 | 0 |
+| Integrations & Third-party Services | 9 | 9 | 0 |
 | AI / ML | 4 | 4 | 0 |
 | Notifications & Messaging | 4 | 4 | 0 |
 | Security & Privacy | 10 | 10 | 0 |
@@ -37,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-24
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **189** | **188** | **1** |
+| **Total** | **191** | **190** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -66,7 +67,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `src/views/IdTimeline.tsx`, `src/views/Gantt.tsx`, `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-12
 - **Furniture tab (in Rooms)** (`live`, user) — Rooms → Furniture (beside Plan & ideas and Mood board), formerly the Buy list tab: furniture and appliances being bought, with summary tiles (decided, bought, still considering, necessities to decide), status chips with counts, a filter panel, cards or a sortable table. Old #buy links open it.
   Files: `src/views/Products.tsx`, `src/views/Rooms.tsx`, `src/App.tsx` · Added 2026-12-11
-- **Home tab** (`live`, user) — Home details hero (name, type, address with Google Maps link, area), summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.
+- **Home tab** (`live`, user) — Home details hero (name, type, address with Google Maps link, area), a map of where the home is, summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.
   Files: `src/views/Home.tsx` · Added 2026-11-16
 - **ID confidence, offers and meeting notes** (`live`, user) — Each ID gets a 'how sure are we' rating out of 10 (shown as a badge, a Front-runner tile and a column in the cards, table and quote comparison), an offer/promo with a commit-by date and days left, and meeting notes in the contact log that keep their headings and bullet points, folding long notes behind 'Show all'.
   Files: `src/views/Designers.tsx`, `src/types.ts`, `server/lib/tools.mts`, `src/styles.css` · Added 2026-12-12
@@ -74,7 +75,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `src/views/Inbox.tsx` · Added 2026-11-16
 - **Interior designers (IDs) tab** (`live`, user) — Log of every interior designer contacted: summary tiles (incl. front-runner), status filter, cards or table view and a quote comparison table.
   Files: `src/views/Designers.tsx` · Added 2026-12-04
-- **Mood board share link for IDs** (`live`, user) — A read-only page at /board/<link> that interior designers open with no sign-in: the live mood board with photos and floor plan, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices and show dropped ideas; an idea can be kept off it from its edit form.
+- **Mood board share link for IDs** (`live`, user) — A read-only page at /board/<link> that interior designers open with no sign-in: the live mood board with photos and floor plan, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices and show dropped ideas, and to show the map and block address (off by default); an idea can be kept off it from its edit form.
   Files: `src/views/MoodBoard.tsx`, `src/App.tsx`, `server/lib/board.mts`, `server/api.mts` · Added 2026-12-15
 - **Rooms & ideas tab** (`live`, user) — The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries). A switch at the top flips between this and the mood board.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
@@ -158,9 +159,11 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `src/layouts.ts`, `src/views/LayoutHistory.tsx`, `src/views/MoodBoard.tsx`, `src/views/Room3D.tsx`, `server/lib/store.mts`, `src/types.ts` · Added 2026-12-24
 - **Live demo (guided tour)** (`live`, user) — Settings → Live demo plays a 25-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.
   Files: `src/views/LiveDemo.tsx`, `src/views/Home.tsx`, `src/App.tsx`, `src/styles.css` · Added 2026-12-12
+- **Map with our home pinned** (`live`, user) — On the Home tab and the mood board: a street map with a pin on our block, labelled with block and unit, plus Google Maps and Directions links. Move pin sets the exact spot by tapping the map or dragging. The pin is kept with the home details (or set by Claude) and asked for again if the postal code changes. The mood board's share link shows it only if turned on, without the unit number.
+  Files: `src/views/HomeMap.tsx`, `src/views/PinMap.tsx`, `src/place.ts`, `src/views/Home.tsx`, `src/views/MoodBoard.tsx`, `server/lib/tools.mts` · Added 2026-12-24
 - **Modal dialogs** (`live`, user) — Shared modal with Escape to close, click-outside to close, body scroll lock, and a bottom sheet layout on narrow screens.
   Files: `src/ui.tsx`, `src/styles.css` · Added 2026-11-16
-- **Mood board view** (`live`, user) — Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. A card opens the 3D view of the flat or a room (signed-in only, not on the share link); the rest shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing.
+- **Mood board view** (`live`, user) — Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. A card opens the 3D view of the flat or a room (signed-in only, not on the share link); the rest shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing. A map under the style band shows where the home is.
   Files: `src/board.ts`, `src/styles.css`, `src/views/MoodBoard.tsx`, `src/views/RoomExplorer.tsx`, `src/views/Rooms.tsx` · Added 2026-12-15
 - **Nest and reorder checklist items** (`live`, user) — Drag a checklist item by its ⠿ handle onto the middle of another item to put it inside (e.g. Sofa material under Sofa), or onto the top or bottom edge of a row to move it above or below that item, which also takes a sub-item back out. Sub-items show indented under their item, always visible, and a closed item says how many are inside. On phones (no dragging) each open item has a Put under… picker. Removing an item moves its sub-items up a level. The connector's save_checklist_item takes under (an item's title, or "" for the top).
   Files: `src/views/Checklist.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts` · Added 2026-12-18
@@ -306,7 +309,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `server/lib/tools.mts` · Added 2026-12-04
 - **Tool: save_worry** (`live`, user) — Add or update a worry about part of a room. Inputs: id?, room, part, worry, answer, status, idea, sourceUrl.
   Files: `server/lib/tools.mts` · Added 2026-12-10
-- **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used), and where north is on the floor plan (northDeg).
+- **Tool: update_home** (`live`, user) — Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used), and where north is on the floor plan (northDeg). And the home's pin on the map (pin: lat, lng).
   Files: `server/lib/tools.mts`, `src/board.ts` · Added 2026-12-04
 - **Upload links for pictures from Claude** (`live`, user) — Pictures pasted into a Claude chat can't reach the connector, so its upload_link tool returns a signed link, valid for an hour, that adds pictures straight to one place: an ID's floor plan (ticking its checklist), meeting photos or quotation, an idea's or buy-list item's photos, or the inbox. Opening the link shows a small page to choose, drag or paste pictures; large screenshots and HEIC photos are converted to JPEG in the browser. Claude can also POST a picture file it can read to the same link.
   Files: `server/lib/upload.mts`, `server/api.mts`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-13
@@ -346,6 +349,8 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `README.md`, `server/api.mts` · Added 2026-11-16
 - **Link previews for TikTok and YouTube** (`live`, user) — oEmbed lookups fill in caption, author and cover image (downloaded into storage) for TikTok and YouTube links; platform detected for Instagram, Xiaohongshu and other links. _Instagram publishes neither caption nor image, so Instagram links arrive bare. 6 s timeout._
   Files: `server/lib/inbox.mts` · Services: TikTok oEmbed, YouTube oEmbed · Added 2026-11-16
+- **OneMap street map** (`live`, developer) — Map tiles from OneMap, Singapore's official map, which draws each HDB block with its number. Drawn with Leaflet, which loads only when a map is shown. No API key; the address is never sent.
+  Files: `src/views/PinMap.tsx` · Services: OneMap · Added 2026-12-24
 - **PDF previews (pdf.js)** (`live`, user) — First page of an uploaded PDF rendered to a JPEG in the browser for its card, and so a PDF floor plan can feed renders.
   Files: `src/pdf.ts` · Services: pdfjs-dist · Added 2026-12-10
 
@@ -378,7 +383,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `server/mcp.mts` · Added 2026-12-04
 - **Input validation** (`live`, internal) — Ids match ^[A-Za-z0-9_-]{1,64}$, collections are allow-listed, upload types and sizes are checked, and text fields are length-capped.
   Files: `server/lib/store.mts`, `server/api.mts`, `server/lib/inbox.mts` · Added 2026-11-16
-- **Mood board share link limits** (`live`, developer) — The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size) with prices stripped by default, and serve only photos of ideas on the board. Responses carry noindex. Everything else still needs a signed-in session.
+- **Mood board share link limits** (`live`, developer) — The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size) with prices stripped by default, and serve only photos of ideas on the board. Responses carry noindex. Everything else still needs a signed-in session. The home's location is left out unless the map is turned on, and the unit number is never included.
   Files: `server/lib/board.mts`, `src/board.ts`, `server/lib/store.mts` · Added 2026-12-15
 - **No personal data in the repo** (`live`, developer) — .gitignore excludes .dev.vars, .env, backups and import files; all data lives in the Cloudflare account.
   Files: `.gitignore` · Added 2026-11-16
@@ -452,6 +457,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-24 — Home and mood board: a map with a pin on our block, movable to the exact spot; optional on the share link.
 - 2026-12-24 — 3D view: a sitting ledge at the far end of the master shower.
 - 2026-12-24 — Mood board: layout versions, saved from the 3D view, each with its changes listed and drawn on the plan.
 - 2026-12-24 — 3D view: 📷 Virtual tour opens the show-flat 360° walk-through at the same room.

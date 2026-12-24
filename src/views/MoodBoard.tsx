@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, HttpError, imgUrl, reportError, saveHome, useApp } from "../store";
 import { buildBoard, cleanPalette, DEFAULT_BOARD, inkOn, type Board, type BoardIdea, type BoardShare } from "../board";
 import type { Idea, IdeaStatus, Swatch } from "../types";
+import HomeMap, { SharedMap } from "./HomeMap";
 import { Field, Lightbox, Modal } from "../ui";
 import RoomExplorer from "./RoomExplorer";
 import LayoutHistory from "./LayoutHistory";
@@ -94,9 +95,9 @@ function RoomIdeas({ all, img, onEdit }: { all: BoardIdea[]; img: (id: string) =
   );
 }
 
-/** The board: the look, then the plan with a tile per room around it, then the picked room's ideas. */
-export function BoardView({ board, img, title, onEdit, onEditStyle }: {
-  board: Board; img: (id: string) => string; title: string; onEdit?: (id: string) => void; onEditStyle?: () => void;
+/** The board: the look, where the home is, then the plan with a tile per room around it, then the picked room's ideas. */
+export function BoardView({ board, img, title, map, onEdit, onEditStyle }: {
+  board: Board; img: (id: string) => string; title: string; map?: ReactNode; onEdit?: (id: string) => void; onEditStyle?: () => void;
 }) {
   const ofRoom = (id: string) => board.ideas.filter((i) => i.roomId === id);
   const stat = (id: string) => {
@@ -106,6 +107,7 @@ export function BoardView({ board, img, title, onEdit, onEditStyle }: {
   return (
     <div className="mb-wrap">
       <StyleBand board={board} title={title} onEditStyle={onEditStyle} />
+      {map}
       {board.rooms.length ? (
         <RoomExplorer rooms={board.rooms} stat={stat} hint="Tap a room to see its ideas." colours={board.home.palette.map((s) => s.hex)}>
           {(room) => <RoomIdeas all={ofRoom(room.id)} img={img} onEdit={onEdit} />}
@@ -177,6 +179,7 @@ function ShareBar({ share, setShare }: { share: BoardShare | null | undefined; s
       <div className="mb-share-opts">
         <label className="check"><input type="checkbox" checked={share.hidePrices} disabled={busy} onChange={(e) => call("PUT", { hidePrices: e.target.checked })} />Hide prices</label>
         <label className="check"><input type="checkbox" checked={share.showDropped} disabled={busy} onChange={(e) => call("PUT", { showDropped: e.target.checked })} />Show dropped ideas</label>
+        <label className="check"><input type="checkbox" checked={!!share.showMap} disabled={busy} onChange={(e) => call("PUT", { showMap: e.target.checked })} />Show map and block address</label>
         <span className="grow" />
         <button className="ghost" disabled={busy} onClick={() => window.confirm("Make a new link? The current one stops working.") && call("PUT", { renew: true })}>New link</button>
         <button className="ghost danger" disabled={busy} onClick={() => window.confirm("Stop sharing? The link stops working.") && call("DELETE")}>Stop sharing</button>
@@ -210,7 +213,7 @@ export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) 
         <div className="mb-3d-rooms">{rooms.filter((r) => hasModel(r.id)).sort((a, b) => a.order - b.order).map((r) => <button key={r.id} className="chip" onClick={() => setViewing3d(r.id)}>{r.name}</button>)}</div>
       </div>
       <LayoutHistory onOpen3d={() => setViewing3d("flat")} />
-      <BoardView board={board} img={imgUrl} title="Our renovation ideas" onEditStyle={() => setStyling(true)} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />
+      <BoardView board={board} img={imgUrl} title="Our renovation ideas" map={<HomeMap note={opts.showMap ? "The share link shows this map with the block only, not our unit number." : "Only you two see this map. To show IDs the block, tick “Show map and block address” under the share link."} />} onEditStyle={() => setStyling(true)} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />
       {styling && <StyleForm onClose={() => setStyling(false)} />}
       {viewing3d && (
         <Suspense fallback={<div className="tour"><div className="tour-wait"><span className="spinner big" /></div></div>}>
@@ -245,7 +248,7 @@ export function PublicBoard({ token }: { token: string }) {
   return (
     <main className="mb-page">
       {error && <p className="callout">{error}</p>}
-      <BoardView board={board} img={img} title="Our renovation ideas" />
+      <BoardView board={board} img={img} title="Our renovation ideas" map={board.home.place && <SharedMap place={board.home.place} />} />
       <p className="muted mb-updated">Updated {new Date(board.updatedAt || Date.now()).toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric" })}. This page keeps itself up to date.</p>
     </main>
   );

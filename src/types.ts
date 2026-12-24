@@ -9,6 +9,8 @@ export type Home = {
   northDeg?: number;
   /** Budget set aside for each spending bucket (renovation, fittings, appliances, furniture), in S$. */
   allocations?: Partial<Record<"renovation" | "fittings" | "appliances" | "furniture", number>>;
+  /** The home's spot on the map (see src/place.ts). */
+  pin?: Pin;
   /** The colours and materials of the look, shown on the mood board. */
   palette?: Swatch[];
   facts?: { k: string; v: string }[];
@@ -21,6 +23,9 @@ export type Home = {
 
 /** A piece of furniture's spot in the 3D view: its centre on the plan (mm), turned `rot` degrees (0, 90, 180, 270). */
 export type Place3D = { room: string; x: number; y: number; rot: number; hidden?: boolean; /** Which plan it was arranged on (PLAN_VERSION in src/fitout3d.ts); older spots give way to a newer plan's. */ plan?: number };
+
+/** A map pin, and the place it was put there for: the postal code, or the address without its unit. */
+export type Pin = { lat: number; lng: number; for: string };
 
 export type Swatch = { name: string; hex: string; use?: string };
 export type Room = { id: string; name: string; order: number };

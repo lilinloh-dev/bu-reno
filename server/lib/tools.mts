@@ -1,3 +1,4 @@
+import { pinKey, validPin } from "../../src/place.ts";
 import { cleanPalette } from "../../src/board.ts";
 import { wisprPdfHas, type Doc } from "../../src/types.ts";
 import * as db from "./store.mts";
@@ -331,11 +332,12 @@ export const TOOLS: Tool[] = [
   {
     name: "update_home",
     title: "Update home details",
-    description: "Change the home's details. Only the fields you send change. facts and links replace the whole list, so read them with get_overview first and send the full list back.",
+    description: "Change the home's details. Only the fields you send change. pin is the home's spot on the map (Home tab and mood board): put it on the block, or the stack if known. facts and links replace the whole list, so read them with get_overview first and send the full list back.",
     inputSchema: obj({
       name: str("Name for the home"), address: str("Address"), type: str("Flat type, e.g. 4-room BTO"), area: str("Floor area"),
       style: str("Overall style"), notes: str("Notes"), budget: num("Total budget in S$"),
       northDeg: num("Where north points on the floor plan, degrees clockwise from the top of the plan (0 = up, 90 = right)"),
+      pin: obj({ lat: { type: "number", description: "Latitude" }, lng: { type: "number", description: "Longitude" } }, ["lat", "lng"]),
       facts: { type: "array", description: "Key facts: sizes, key dates, specs", items: obj({ k: str("Label"), v: str("Value") }, ["k", "v"]) },
       links: { type: "array", items: obj({ label: str("Label"), url: str("URL") }, ["url"]) },
       palette: { type: "array", description: "The look's colours and materials for the mood board (replaces the whole list), e.g. Royal Oak #a87b4f for floors", items: obj({ name: str("Colour or material name"), hex: str("Colour as #rrggbb"), use: str("Where it's used, a few words") }, ["name", "hex"]) },
@@ -345,6 +347,12 @@ export const TOOLS: Tool[] = [
       const patch = pick(a, ["name", "address", "type", "area", "style", "notes", "budget", "facts", "links"]);
       if (a.palette !== undefined) patch.palette = cleanPalette(a.palette);
       if (a.northDeg !== undefined) patch.northDeg = ((Math.round(Number(a.northDeg)) % 360) + 360) % 360;
+      if (a.pin !== undefined) {
+        const p = a.pin as { lat?: unknown; lng?: unknown };
+        const pin = { lat: Number(p?.lat), lng: Number(p?.lng), for: pinKey(String(a.address ?? (await db.getHome()).address ?? "")) };
+        need(validPin(pin), "The pin needs a latitude and longitude in degrees");
+        patch.pin = pin;
+      }
       need(Object.keys(patch).length, "Nothing to change");
       const { docs, floorPlanImageId, ...home } = (await db.patchHome(patch)) as Args;
       return home;

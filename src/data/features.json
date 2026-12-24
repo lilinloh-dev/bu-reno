@@ -14,7 +14,8 @@
     "Auth": "Google Identity Services + signed cookies; own OAuth server for the connector",
     "AI": "Google Gemini (Interactions API)",
     "Styling": "Plain CSS with custom properties (src/styles.css)",
-    "3D": "three.js (loaded only when the 3D view opens)"
+    "3D": "three.js (loaded only when the 3D view opens)",
+    "Maps": "Leaflet + OneMap tiles (loaded only when a map shows)"
   },
   "categories": [
     "Frontend — Pages & Navigation",
@@ -246,7 +247,7 @@
       "id": "page-home",
       "name": "Home tab",
       "category": "Frontend — Pages & Navigation",
-      "description": "Home details hero (name, type, address with Google Maps link, area), summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.",
+      "description": "Home details hero (name, type, address with Google Maps link, area), a map of where the home is, summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -301,7 +302,7 @@
       "id": "page-shared-board",
       "name": "Mood board share link for IDs",
       "category": "Frontend — Pages & Navigation",
-      "description": "A read-only page at /board/<link> that interior designers open with no sign-in: the live mood board with photos and floor plan, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices and show dropped ideas; an idea can be kept off it from its edit form.",
+      "description": "A read-only page at /board/<link> that interior designers open with no sign-in: the live mood board with photos and floor plan, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices and show dropped ideas, and to show the map and block address (off by default); an idea can be kept off it from its edit form.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -888,6 +889,24 @@
       "addedOn": "2026-12-12"
     },
     {
+      "id": "home-map",
+      "name": "Map with our home pinned",
+      "category": "Frontend — UI & Interactions",
+      "description": "On the Home tab and the mood board: a street map with a pin on our block, labelled with block and unit, plus Google Maps and Directions links. Move pin sets the exact spot by tapping the map or dragging. The pin is kept with the home details (or set by Claude) and asked for again if the postal code changes. The mood board's share link shows it only if turned on, without the unit number.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "src/views/HomeMap.tsx",
+        "src/views/PinMap.tsx",
+        "src/place.ts",
+        "src/views/Home.tsx",
+        "src/views/MoodBoard.tsx",
+        "server/lib/tools.mts"
+      ],
+      "addedOn": "2026-12-24"
+    },
+    {
       "id": "ui-modal",
       "name": "Modal dialogs",
       "category": "Frontend — UI & Interactions",
@@ -905,7 +924,7 @@
       "id": "rooms-mood-board",
       "name": "Mood board view",
       "category": "Frontend — UI & Interactions",
-      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. A card opens the 3D view of the flat or a room (signed-in only, not on the share link); the rest shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing.",
+      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. A card opens the 3D view of the flat or a room (signed-in only, not on the share link); the rest shows exactly what the share link shows. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing. A map under the style band shows where the home is.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -1892,7 +1911,7 @@
       "id": "mcp-update-home",
       "name": "Tool: update_home",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used), and where north is on the floor plan (northDeg).",
+      "description": "Change home details: name, address, type, area, style, notes, budget, facts, links. Also sets the mood board's colour palette (name, colour, where it's used), and where north is on the floor plan (northDeg). And the home's pin on the map (pin: lat, lng).",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -2163,6 +2182,22 @@
       "notes": "Instagram publishes neither caption nor image, so Instagram links arrive bare. 6 s timeout."
     },
     {
+      "id": "int-onemap",
+      "name": "OneMap street map",
+      "category": "Integrations & Third-party Services",
+      "description": "Map tiles from OneMap, Singapore's official map, which draws each HDB block with its number. Drawn with Leaflet, which loads only when a map is shown. No API key; the address is never sent.",
+      "audience": "developer",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/PinMap.tsx"
+      ],
+      "services": [
+        "OneMap"
+      ],
+      "addedOn": "2026-12-24"
+    },
+    {
       "id": "int-pdfjs",
       "name": "PDF previews (pdf.js)",
       "category": "Integrations & Third-party Services",
@@ -2376,7 +2411,7 @@
       "id": "sec-board-share",
       "name": "Mood board share link limits",
       "category": "Security & Privacy",
-      "description": "The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size) with prices stripped by default, and serve only photos of ideas on the board. Responses carry noindex. Everything else still needs a signed-in session.",
+      "description": "The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size) with prices stripped by default, and serve only photos of ideas on the board. Responses carry noindex. Everything else still needs a signed-in session. The home's location is left out unless the map is turned on, and the unit number is never included.",
       "audience": "developer",
       "status": "live",
       "layer": "backend",
@@ -2817,6 +2852,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "Home and mood board: a map with a pin on our block, movable to the exact spot; optional on the share link."
+    },
     {
       "date": "2026-12-24",
       "summary": "3D view: a sitting ledge at the far end of the master shower."

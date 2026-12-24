@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { api, imgUrl, load, money, remove, reportError, save, saveHome, uid, unsortedInbox, uploadImage, useApp } from "../store";
 import { COLLECTION_NAMES, type Contact, type Home as HomeT } from "../types";
 import { confirmDelete, Field, Lightbox, Modal, isPdf, uploadPdf } from "../ui";
+import HomeMap from "./HomeMap";
 import FeatureLog from "./FeatureLog";
 
 function HomeForm({ onClose }: { onClose: () => void }) {
@@ -215,6 +216,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
         <button className="tile" onClick={() => go("rooms")}><span>Ideas</span><b>{ideas.length}</b><small>{ideas.filter((i) => i.status === "decided").length} decided</small></button>
         <button className="tile" onClick={() => go("inbox")}><span>Inbox</span><b>{unsortedInbox({ inbox, ideas }).length}</b><small>saved posts to sort</small></button>
       </div>
+
+      <HomeMap />
 
       <div className="two">
         <div className="card">
