@@ -849,6 +849,9 @@ function drawSun(room: ReturnType<typeof buildScene>, s: SunState | null) {
   into.traverse((o) => { o.raycast = () => {}; o.userData.edges = []; });
 }
 
+/** Where the tools drop down over the model instead of sitting in the bar (matches styles.css). */
+const SMALL_VIEW = "(max-width: 700px), (max-height: 500px)";
+
 export default function Room3D({ roomId, onClose }: { roomId: string; onClose: () => void }) {
   const { rooms } = useApp();
   const names = useMemo(() => {
@@ -872,6 +875,9 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const [showFurniture, setShowFurniture] = useState(() => localStorage.getItem("reno.3dFurniture") !== "off");
   const [showLabels, setShowLabels] = useState(() => localStorage.getItem("reno.3dLabels") !== "off");
   const [showInfo, setShowInfo] = useState(() => innerWidth > 700);
+  /** Whether the tools are out: tucked away behind "Tools »" to begin with on a phone. */
+  const [tools, setTools] = useState(() => !matchMedia(SMALL_VIEW).matches);
+  const tuck = () => { if (matchMedia(SMALL_VIEW).matches) setTools(false); };
   const [error, setError] = useState("");
   const [openings, setOpenings] = useState<Opening[]>([]);
   const { home, products } = useApp();
@@ -1436,40 +1442,47 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const pickedPiece = (picked && shown.find((p) => p.key === picked.key)) ?? null;
   const sel = shown.find((p) => p.key === selected) ?? null;
   const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
+  /** The tool in use, shown in the bar while the tools are tucked away. */
+  const inUse = measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) }
+    : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   const ids = Object.keys(ROOMS3D);
   const title = at === WHOLE_FLAT ? "Whole flat" : names(at);
   return (<>
     <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
-      <div ref={host} className="room3d-host" />
-      <header className="tour-bar">
+      <div ref={host} className="room3d-host" onPointerDownCapture={tuck} />
+      <header className={`tour-bar room3d-bar${tools ? " open" : ""}`}>
         {/* Lets go of the picker once used, so the arrow keys walk instead of changing room. */}
         <select value={at} onChange={(e) => { pickRoom(e.target.value); e.target.blur(); }} aria-label="Room">
           <option value={WHOLE_FLAT}>Whole flat</option>
           {ids.map((id) => <option key={id} value={id}>{names(id)}</option>)}
         </select>
-        {size && <span className="tour-size">{m(size.w)} × {m(size.d)} m clear · {m(FLAT.height)} m high</span>}
-        <div className="seg" role="group" aria-label="View">
-          <button className={viewNow === "overview" ? "on" : ""} onClick={() => pickView("overview")}>3D</button>
-          <button className={viewNow === "top" ? "on" : ""} onClick={() => pickView("top")}>From above</button>
-          {!flat && <button className={viewNow === "eye" ? "on" : ""} onClick={() => pickView("eye")}>Stand in it</button>}
-          <button className={walk ? "on" : ""} onClick={() => pickView("walk")}>Walk through</button>
-        </div>
-        {flat && !walk && (
-          <div className="seg" role="group" aria-label="Walls">
-            <button className={low ? "on" : ""} onClick={() => setLow(true)}>Low walls</button>
-            <button className={!low ? "on" : ""} onClick={() => setLow(false)}>Full walls</button>
+        <button className="tour-plan-btn tools-btn" onClick={() => setTools(!tools)} aria-expanded={tools} aria-controls="room3d-tools">{tools ? "Hide" : "Tools"} <span aria-hidden="true">»</span></button>
+        {!tools && inUse && <button className="tour-plan-btn on" onClick={inUse.stop} aria-label={`Stop: ${inUse.name}`}>{inUse.name} ✕</button>}
+        {tools && <div id="room3d-tools" className="room3d-tools">
+          {size && <span className="tour-size">{m(size.w)} × {m(size.d)} m clear · {m(FLAT.height)} m high</span>}
+          <div className="seg" role="group" aria-label="View">
+            <button className={viewNow === "overview" ? "on" : ""} onClick={() => pickView("overview")}>3D</button>
+            <button className={viewNow === "top" ? "on" : ""} onClick={() => pickView("top")}>From above</button>
+            {!flat && <button className={viewNow === "eye" ? "on" : ""} onClick={() => pickView("eye")}>Stand in it</button>}
+            <button className={walk ? "on" : ""} onClick={() => pickView("walk")}>Walk through</button>
           </div>
-        )}
-        <span className="grow" />
-        {!isGuest() && <button className="tour-plan-btn" onClick={() => setUpdating(true)}>📌 Update layout in mood board</button>}
-        <button className="tour-plan-btn" onClick={() => setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining")}>📷 Virtual tour</button>
-        <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => setMeasure(!measure)} aria-pressed={measure}>📏 Measure</button>
-        <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => setSunOn(!sunOn)} aria-pressed={sunOn}>☀️ Sunlight</button>
-        <button className={`tour-plan-btn${layers ? " on" : ""}`} onClick={() => setLayers(!layers)} aria-pressed={layers}>👁 Layers</button>
-        {!flat && !walk && !isGuest() && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => setArrange(!arrange)} aria-pressed={arrange}>✋ Arrange</button>}
-        {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
-        <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
-        <button className={`tour-plan-btn${showInfo ? " on" : ""}`} onClick={() => setShowInfo(!showInfo)} aria-pressed={showInfo}>ⓘ</button>
+          {flat && !walk && (
+            <div className="seg" role="group" aria-label="Walls">
+              <button className={low ? "on" : ""} onClick={() => setLow(true)}>Low walls</button>
+              <button className={!low ? "on" : ""} onClick={() => setLow(false)}>Full walls</button>
+            </div>
+          )}
+          <span className="grow" />
+          {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
+          <button className="tour-plan-btn" onClick={() => { setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining"); tuck(); }}>📷 Virtual tour</button>
+          <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => { setMeasure(!measure); tuck(); }} aria-pressed={measure}>📏 Measure</button>
+          <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => { setSunOn(!sunOn); tuck(); }} aria-pressed={sunOn}>☀️ Sunlight</button>
+          <button className={`tour-plan-btn${layers ? " on" : ""}`} onClick={() => { setLayers(!layers); tuck(); }} aria-pressed={layers}>👁 Layers</button>
+          {!flat && !walk && !isGuest() && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => { setArrange(!arrange); tuck(); }} aria-pressed={arrange}>✋ Arrange</button>}
+          {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
+          <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
+          <button className={`tour-plan-btn${showInfo ? " on" : ""}`} onClick={() => { setShowInfo(!showInfo); tuck(); }} aria-pressed={showInfo}>ⓘ</button>
+        </div>}
         <button className="icon tour-close" onClick={onClose} aria-label="Close 3D view">✕</button>
       </header>
 
