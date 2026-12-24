@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-24
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 25 | 25 | 0 |
+| Frontend — Pages & Navigation | 26 | 26 | 0 |
 | Frontend — UI & Interactions | 59 | 59 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-24
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **192** | **191** | **1** |
+| **Total** | **193** | **192** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -53,6 +53,8 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/model3d.ts` · Added 2026-12-24
 - **3D view: floor fans and their wind** (`live`, user) — A Shark TurboBlade TF200SM in the living room and master bedroom, sweeping 90°, with its wind drawn as a blue gradient (strong near, faint far), a line every metre and moving streaks, stopped by walls and tall furniture. Moves with the fan in Arrange; switched off in Layers (reno.3dWind). _Strength is an estimate that fades to nothing at 8.5 m, not a measured airflow._
   Files: `src/fitout3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts` · Added 2026-12-24
+- **3D view: hands-on guide to moving** (`live`, user) — Teaches the 3D view one gesture at a time: turn, zoom, slide, hold on a piece for its details, open and shut a door, walk through, walk around. Each step waits until you do it for real, says well done, then shows the next; a ring marks something to try it on. Wording follows touch or mouse. Back, Skip and ✕ (or Esc) any time. Starts by itself the first time the 3D view is opened on a device (reno.3dGuide), on the mood board's share link too, and again from Tools » 👆 How to move.
+  Files: `src/views/Guide3D.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: hold on a piece for its details** (`live`, user) — Hold on any piece (about half a second) to see a card with its brand, model, price, status, specs and shop link from the Buy list item it stands for (or a note that it has none yet), its size and where it came from, with a Hide button and Undo. A tap only opens or closes doors, drawers and curtains, and closes an open card.
   Files: `src/views/Room3D.tsx`, `src/furniture3d.ts`, `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: Layers (show and hide)** (`live`, user) — 👁 Layers lists everything in the room or flat by kind; tick to show or hide a single item or a whole kind, tap a name to light it up with its size. A switch puts back the kitchen–service yard wall. Remembered on the device (reno.3dOff, reno.3dYardWall).
@@ -459,6 +461,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-24 — 3D view: a hands-on guide to moving around; do each gesture to see the next.
 - 2026-12-24 — 3D view: both bathroom doors are now HDB's folding door from the virtual tour.
 - 2026-12-24 — 3D view: hold on a piece for its details; a tap now only opens doors, drawers and curtains.
 - 2026-12-24 — 3D view: the top buttons tuck away behind Tools », hidden to begin with on a phone.

@@ -12,6 +12,7 @@ import { airAt, inside, leadsOut, roomAt, walkStep } from "../walk3d";
 import { clippedAt, findSnap, type Snap } from "../snap3d";
 import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
 import FloorPlan from "./FloorPlan";
+import Guide3D, { guideIsNew, type OnMove } from "./Guide3D";
 import Tour from "./Tour";
 import { UpdateLayout, useFirstVersion } from "./LayoutHistory";
 import { hasTour } from "../tour";
@@ -882,7 +883,10 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const [low, setLow] = useState(() => localStorage.getItem("reno.3dWalls") !== "full");
   const [showFurniture, setShowFurniture] = useState(() => localStorage.getItem("reno.3dFurniture") !== "off");
   const [showLabels, setShowLabels] = useState(() => localStorage.getItem("reno.3dLabels") !== "off");
-  const [showInfo, setShowInfo] = useState(() => innerWidth > 700);
+  /** The hands-on guide to moving around: by itself the first time, then from Tools. */
+  const [guide, setGuide] = useState(guideIsNew);
+  const didMove = useRef<OnMove>(() => {});
+  const [showInfo, setShowInfo] = useState(() => innerWidth > 700 && !guide);
   /** Whether the tools are out: tucked away behind "Tools »" to begin with on a phone. */
   const [tools, setTools] = useState(() => !matchMedia(SMALL_VIEW).matches);
   const tuck = () => { if (matchMedia(SMALL_VIEW).matches) setTools(false); };
@@ -932,10 +936,10 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   /** Saving the layout as a new version for the mood board. */
   const [updating, setUpdating] = useState(false);
   useFirstVersion();
-  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating });
-  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating };
+  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating, guide });
+  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating, guide };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; zoom: (k: number) => void } | null>(null);
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -983,6 +987,17 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
+    // For the guide: how far you turn, zoom and slide the view by hand (and the glide after you let go), not when a button changes it.
+    let grip: { az: number; polar: number; far: number; at: THREE.Vector3 } | null = null;
+    const gripNow = () => ({ az: controls.getAzimuthalAngle(), polar: controls.getPolarAngle(), far: controls.getDistance(), at: controls.target.clone() });
+    controls.addEventListener("start", () => { grip = gripNow(); });
+    controls.addEventListener("change", () => {
+      if (!grip || !live.current.guide) return;
+      const was = grip, now = (grip = gripNow()), az = Math.abs(now.az - was.az);
+      didMove.current("turn", (Math.min(az, 2 * Math.PI - az) + Math.abs(now.polar - was.polar)) / 0.6);
+      didMove.current("zoom", Math.abs(Math.log(now.far / was.far)) / 0.3);
+      didMove.current("pan", now.at.distanceTo(was.at) / now.far / 0.12);
+    });
 
     // Walking: where you stand (plan mm) and look (radians; yaw 0 = up the plan, clockwise), and the keys held down.
     const me = { x: 0, y: 0, yaw: 0, pitch: 0 }, held = new Set<string>();
@@ -1006,6 +1021,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       if (push) {
         const step = (on("ShiftLeft", "ShiftRight") ? 3 : 1.5) * 1000 * dt, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
         const to = walkStep([me.x, me.y], (ahead * sin + side * cos) * step, (side * sin - ahead * cos) * step, live.current.showFurniture ? live.current.shown : [], live.current.yardOpen);
+        didMove.current("step", Math.hypot(to[0] - me.x, to[1] - me.y) / 1200);
         [me.x, me.y] = to;
         const id = roomAt(to);
         if (id) enter(id);
@@ -1016,6 +1032,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     };
 
     const setView = (v: ViewName) => {
+      grip = null;
       controls.enabled = v !== "walk";
       if (v === "walk") {
         camera.fov = WALK_FOV.start;
@@ -1047,7 +1064,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       camera.updateProjectionMatrix();
       controls.update();
     };
-    api.current = { setView, room, cancelRuler: () => false, goTo, zoom: () => {} };
+    api.current = { setView, room, cancelRuler: () => false, goTo, zoom: () => {}, spotFor: () => null };
     if (walk) goTo(flat ? WALK_START : focus);
 
     // Arrange: press on a piece to pick it, drag to slide it across the floor (kept inside its room).
@@ -1202,6 +1219,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       const r = el.getBoundingClientRect();
       setPicked({ key: hit.key, x: at.x - r.left, y: at.y - r.top });
       navigator.vibrate?.(15);
+      didMove.current("hold");
     };
     const onDoorDown = (e: PointerEvent) => {
       // A second finger means pinching, not tapping.
@@ -1216,7 +1234,38 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       if (e.type !== "pointerup" || Math.hypot(e.clientX - from.x, e.clientY - from.y) >= 6) return;
       setPicked(null);
       const hit = pieceAt(e), { open } = doors.current;
-      if (hit?.door && !open.delete(hit.door)) open.add(hit.door);
+      if (!hit?.door) return;
+      if (!open.delete(hit.door)) open.add(hit.door);
+      didMove.current("door");
+    };
+    // For the guide: something in plain sight to hold on or open, the nearest to the middle; the same one for as long as it's in sight.
+    let mark: { what: string; o: THREE.Object3D; id: string } | null = null, lookedAt = 0;
+    const middle = new THREE.Vector3(), bounds = new THREE.Box3();
+    const onScreen = (o: THREE.Object3D) => {
+      const r = renderer.domElement.getBoundingClientRect(), p = bounds.setFromObject(o).getCenter(middle).project(camera);
+      return p.z > 1 || Math.abs(p.x) > 0.9 || Math.abs(p.y) > 0.9 ? null : { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height, off: Math.hypot(p.x, p.y) };
+    };
+    const inSight = (what: string, id: string, at: { x: number; y: number }) => {
+      if (document.elementFromPoint(at.x, at.y) !== renderer.domElement) return false;
+      const hit = pieceAt({ clientX: at.x, clientY: at.y });
+      return (what === "door" ? hit?.door : hit?.key) === id;
+    };
+    api.current.spotFor = (what) => {
+      if (mark?.what === what && mark.o.parent) {
+        const at = onScreen(mark.o);
+        if (at && inSight(what, mark.id, at)) return at;
+      }
+      mark = null;
+      if (performance.now() - lookedAt < 500) return null;
+      lookedAt = performance.now();
+      const all: { o: THREE.Object3D; id: string; at: NonNullable<ReturnType<typeof onScreen>> }[] = [];
+      const consider = (o: THREE.Object3D, id?: string) => { const at = id && onScreen(o); if (at) all.push({ o, id: id!, at }); };
+      if (what === "hold") for (const o of room.furniture.children) consider(o, o.userData.key);
+      else room.furniture.traverse((o) => consider(o, o.userData.door));
+      const best = all.sort((a, b) => a.at.off - b.at.off).slice(0, 40).find((c) => inSight(what, c.id, c.at));
+      if (!best) return null;
+      mark = { what, o: best.o, id: best.id };
+      return best.at;
     };
     // A long press mustn't bring up the browser's own menu.
     const noMenu = (e: Event) => e.preventDefault();
@@ -1341,6 +1390,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || live.current.touring || live.current.updating) return;
       if (live.current.picked) return setPicked(null);
+      if (live.current.guide) return endGuide();
       // Esc first lets go of a half-drawn measurement, then closes the view.
       if (!(live.current.measure && cancelRuler())) close.current();
     };
@@ -1459,6 +1509,24 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     setView("overview");
   }
 
+  /** Starts the guide, putting away any tool in use. */
+  function startGuide() {
+    setMeasure(false); setSunOn(false); setLayers(false); setArrange(false); setPicked(null); setShowInfo(false);
+    setView("overview");
+    setGuide(true);
+    tuck();
+  }
+  function endGuide() {
+    localStorage.setItem("reno.3dGuide", "done");
+    setGuide(false);
+    if (innerWidth > 700) setShowInfo(true);
+  }
+  // Starting a tool leaves the guide: both need the taps.
+  // On a phone the tools drop down over the card: away once you're walking.
+  useEffect(() => { if (walk && guide) tuck(); }, [walk]);
+  const toolOn = measure || sunOn || layers || arrange;
+  useEffect(() => { if (toolOn && guide) endGuide(); }, [toolOn]);
+
   const closeUpdate = useCallback(() => { setTimeout(() => setUpdating(false)); }, []);
   const at = walk ? here : focus;
   const size = at === WHOLE_FLAT ? null : roomSize(at);
@@ -1489,7 +1557,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
             <button className={viewNow === "overview" ? "on" : ""} onClick={() => pickView("overview")}>3D</button>
             <button className={viewNow === "top" ? "on" : ""} onClick={() => pickView("top")}>From above</button>
             {!flat && <button className={viewNow === "eye" ? "on" : ""} onClick={() => pickView("eye")}>Stand in it</button>}
-            <button className={walk ? "on" : ""} onClick={() => pickView("walk")}>Walk through</button>
+            <button data-guide="walk" className={walk ? "on" : ""} onClick={() => pickView("walk")}>Walk through</button>
           </div>
           {flat && !walk && (
             <div className="seg" role="group" aria-label="Walls">
@@ -1506,6 +1574,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
           {!flat && !walk && !isGuest() && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => { setArrange(!arrange); tuck(); }} aria-pressed={arrange}>✋ Arrange</button>}
           {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
           <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
+          <button className="tour-plan-btn" onClick={startGuide}>👆 How to move</button>
           <button className={`tour-plan-btn${showInfo ? " on" : ""}`} onClick={() => { setShowInfo(!showInfo); tuck(); }} aria-pressed={showInfo}>ⓘ</button>
         </div>}
         <button className="icon tour-close" onClick={onClose} aria-label="Close 3D view">✕</button>
@@ -1561,10 +1630,14 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
         <div className="piece-hid" role="status">{justHid.label} is hidden. <button className="link" onClick={() => { const next = new Set(off); next.delete(justHid.key); setOff(next); setJustHid(null); }}>Undo</button> <span>Or bring it back in 👁 Layers.</span></div>
       )}
 
-      <footer className="tour-foot">
+      {guide && !error && (
+        <Guide3D onMove={didMove} walk={walk} cardOpen={!!pickedPiece} onView={pickView} onFurniture={() => setShowFurniture(true)}
+          spotFor={(what) => api.current?.spotFor(what) ?? null} onEnd={endGuide} />
+      )}
+      {!guide && <footer className="tour-foot">
         <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · hold on anything for its details" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
-      </footer>
+      </footer>}
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}
       {walk && !error && <Stick to={stick.current} />}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}

@@ -139,6 +139,21 @@
       "addedOn": "2026-12-24"
     },
     {
+      "id": "room-3d-guide",
+      "name": "3D view: hands-on guide to moving",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Teaches the 3D view one gesture at a time: turn, zoom, slide, hold on a piece for its details, open and shut a door, walk through, walk around. Each step waits until you do it for real, says well done, then shows the next; a ring marks something to try it on. Wording follows touch or mouse. Back, Skip and ✕ (or Esc) any time. Starts by itself the first time the 3D view is opened on a device (reno.3dGuide), on the mood board's share link too, and again from Tools » 👆 How to move.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Guide3D.tsx",
+        "src/views/Room3D.tsx",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-24"
+    },
+    {
       "id": "room-3d-details",
       "name": "3D view: hold on a piece for its details",
       "category": "Frontend — Pages & Navigation",
@@ -2875,6 +2890,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-24",
+      "summary": "3D view: a hands-on guide to moving around; do each gesture to see the next."
+    },
     {
       "date": "2026-12-24",
       "summary": "3D view: both bathroom doors are now HDB's folding door from the virtual tour."

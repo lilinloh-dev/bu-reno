@@ -864,6 +864,32 @@ small.due { color: var(--red); font-weight: 650; }
 .piece-card .buy-price { font-size: inherit; }
 .piece-card ul { margin: .3rem 0; padding-left: 1.1rem; }
 .piece-card p { margin: .3rem 0; font-size: .8rem; }
+/* The hands-on guide to moving in the 3D view (src/views/Guide3D.tsx), in the live demo's look. */
+.guide-card { position: absolute; z-index: 2; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(360px, calc(100vw - 24px)); background: var(--surface); color: var(--ink); border-radius: 14px; box-shadow: 0 16px 48px rgba(0, 0, 0, .35); overflow: hidden; }
+@media (max-width: 700px) { .guide-card.up { bottom: auto; top: calc(max(.7rem, env(safe-area-inset-top)) + 3.6rem); } } /* clear of the stick */
+.guide-card .guide-fill { animation: none; transition: width .2s; }
+.guide-body { display: flex; align-items: center; gap: 14px; padding: 12px 16px 10px; min-height: 96px; }
+.guide-hand { position: relative; flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; overflow: hidden; }
+.guide-hand.ok { background: var(--accent); color: var(--accent-ink); font-size: 1.6rem; font-weight: 700; }
+.guide-hand i { position: absolute; left: 21px; top: 21px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+.guide-hand:not(.zoom, .pan) i + i { display: none; }
+.guide-hand.turn i { animation: g-side 1.6s ease-in-out infinite alternate; }
+.guide-hand.zoom i { animation: g-out 1.4s ease-in-out infinite alternate; }
+.guide-hand.zoom i + i { animation-name: g-out2; }
+.guide-hand.pan i { margin-left: -9px; animation: g-up 1.6s ease-in-out infinite alternate; }
+.guide-hand.pan i + i { margin-left: 9px; }
+.guide-hand.hold i { animation: g-hold 1.8s ease-out infinite; }
+.guide-hand.door i, .guide-hand.walk i { animation: g-tap 1.2s ease-in-out infinite; }
+.guide-hand.step i { animation: g-up 1.4s ease-in-out infinite alternate; }
+@keyframes g-side { from { transform: translateX(-13px); } to { transform: translateX(13px); } }
+@keyframes g-up { from { transform: translateY(12px); } to { transform: translateY(-12px); } }
+@keyframes g-out { from { transform: translate(-5px, 5px); } to { transform: translate(-13px, 13px); } }
+@keyframes g-out2 { from { transform: translate(5px, -5px); } to { transform: translate(13px, -13px); } }
+@keyframes g-hold { from { box-shadow: 0 0 0 0 rgba(138, 90, 59, .5); } 70%, to { box-shadow: 0 0 0 16px rgba(138, 90, 59, .15); } }
+@keyframes g-tap { 0%, 60%, to { transform: scale(1); } 30% { transform: scale(.55); } }
+.guide-ring { position: fixed; z-index: 4; border-radius: 28px; border: 3px solid #ff8a3d; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); pointer-events: none; animation: g-ring 1.2s ease-in-out infinite; }
+@keyframes g-ring { 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .guide-hand i, .guide-ring { animation: none !important; } }
 .piece-hid { position: absolute; z-index: 3; left: 50%; bottom: 3.4rem; transform: translateX(-50%); max-width: calc(100% - 1.6rem); background: rgba(255, 253, 249, .97); color: #2a211a; border-radius: 12px; padding: .5rem .8rem; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); font-size: .85rem; }
 .wind-key span { display: block; height: .5rem; border-radius: 4px; margin-bottom: .2rem; background: linear-gradient(90deg, #0b5fd0, rgba(143,220,245,.15)); }
 .wind-key.cool span { background: linear-gradient(90deg, #00897b, rgba(165,240,220,.15)); }
