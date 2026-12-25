@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-24
+Version 0.1.0 · Last updated 2026-12-25
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -177,8 +177,8 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `src/ui.tsx` · Added 2026-11-16
 - **Photo thumbnails with add/remove** (`live`, user) — Reusable thumbnail strip that opens the lightbox and, when editable, uploads several photos at once and removes them.
   Files: `src/ui.tsx` · Added 2026-11-16
-- **Plans & documents** (`live`, user) — Upload images or PDFs; rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders. _PDF support added 2026-12-10._
-  Files: `src/views/Home.tsx`, `src/pdf.ts` · Added 2026-11-16
+- **Plans & documents** (`live`, user) — Upload images or PDFs; sort them into folders you name (add, rename, delete; deleting a folder keeps its documents); rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders. _PDF support added 2026-12-10. Folders added 2026-12-25._
+  Files: `src/views/Documents.tsx`, `src/pdf.ts` · Added 2026-11-16
 - **Refine a render** (`live`, user) — Follow-up instruction on a finished render ("make the cabinets darker") edits that image instead of starting again.
   Files: `src/views/Rooms.tsx`, `server/lib/render.mts` · Added 2026-11-16
 - **Render a room** (`live`, user) — Pick ideas, add direction and choose the shape (16:9, 4:3, 1:1, 3:4, 9:16) to start an AI render; shows how many idea photos and whether the floor plan will be used.
@@ -461,6 +461,7 @@ Version 0.1.0 · Last updated 2026-12-24
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-25 — Home: folders for plans and documents; move each document with its folder menu.
 - 2026-12-24 — 3D view: a hands-on guide to moving around; do each gesture to see the next.
 - 2026-12-24 — 3D view: both bathroom doors are now HDB's folding door from the virtual tour.
 - 2026-12-24 — 3D view: hold on a piece for its details; a tap now only opens doors, drawers and curtains.

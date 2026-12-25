@@ -1,6 +1,7 @@
 export type User = { email: string; name: string; picture?: string };
 
-export type Doc = { imageId: string; title: string; pdf?: boolean; previewId?: string };
+export type Doc = { imageId: string; title: string; pdf?: boolean; previewId?: string; /** The folder it is in (Home.docFolders); none = outside any folder. */ folderId?: string };
+export type DocFolder = { id: string; name: string };
 
 export type Home = {
   name?: string; address?: string; type?: string; area?: string; style?: string; notes?: string;
@@ -17,6 +18,8 @@ export type Home = {
   links?: { label: string; url: string }[];
   /** Plans and documents: an image, or a PDF (`pdf`) with a JPEG of its first page (`previewId`). */
   docs?: Doc[];
+  /** Folders for the plans and documents. */
+  docFolders?: DocFolder[];
   /** Where furniture stands in the 3D view, by piece ("m:<room>:<piece>" for the model's rough furniture, "p:<product id>" for Buy list items). null = back to the default. */
   layout3d?: Record<string, Place3D | null>;
 };

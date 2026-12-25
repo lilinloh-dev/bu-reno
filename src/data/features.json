@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-24",
+  "lastUpdated": "2026-12-25",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -1033,16 +1033,16 @@
       "id": "home-docs",
       "name": "Plans & documents",
       "category": "Frontend — UI & Interactions",
-      "description": "Upload images or PDFs; rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders.",
+      "description": "Upload images or PDFs; sort them into folders you name (add, rename, delete; deleting a folder keeps its documents); rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
-        "src/views/Home.tsx",
+        "src/views/Documents.tsx",
         "src/pdf.ts"
       ],
       "addedOn": "2026-11-16",
-      "notes": "PDF support added 2026-12-10."
+      "notes": "PDF support added 2026-12-10. Folders added 2026-12-25."
     },
     {
       "id": "render-refine",
@@ -2890,6 +2890,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-25",
+      "summary": "Home: folders for plans and documents; move each document with its folder menu."
+    },
     {
       "date": "2026-12-24",
       "summary": "3D view: a hands-on guide to moving around; do each gesture to see the next."

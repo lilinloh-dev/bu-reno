@@ -3,6 +3,7 @@ import { api, imgUrl, load, money, remove, reportError, save, saveHome, uid, uns
 import { COLLECTION_NAMES, type Contact, type Home as HomeT } from "../types";
 import { confirmDelete, Field, Lightbox, Modal, isPdf, uploadPdf } from "../ui";
 import HomeMap from "./HomeMap";
+import Documents from "./Documents";
 import FeatureLog from "./FeatureLog";
 
 function HomeForm({ onClose }: { onClose: () => void }) {
@@ -173,29 +174,9 @@ export default function Home({ go }: { go: (tab: string) => void }) {
   const { home, user, todos, expenses, ideas, inbox, contacts, ai } = useApp();
   const [editing, setEditing] = useState(false);
   const [contact, setContact] = useState<Contact | null>(null);
-  const [doc, setDoc] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  const docs = home.docs || [];
-  const pictures = docs.filter((d) => !d.pdf);
   const committed = expenses.reduce((s, e) => s + e.amount, 0);
   const open = todos.filter((t) => !t.done).length;
 
-  const addDocs = async (files: FileList | null) => {
-    if (!files?.length) return;
-    setBusy(true);
-    try {
-      const added: NonNullable<typeof home.docs> = [];
-      for (const f of Array.from(files)) {
-        added.push(isPdf(f) ? await uploadPdf(f) : { imageId: await uploadImage(f), title: f.name.replace(/\.[^.]+$/, "") });
-      }
-      saveHome({ docs: [...docs, ...added] });
-    } catch (e) {
-      reportError(e instanceof Error ? e.message : "Upload failed");
-    } finally {
-      setBusy(false);
-    }
-  };
   const logout = async () => { await api("/api/auth/logout", { method: "POST" }); location.reload(); };
 
   return (
@@ -244,37 +225,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
         </div>
       </div>
 
-      <div className="bar" data-tour="docs">
-        <h2>Plans & documents</h2><span className="grow" />
-        <button disabled={busy} onClick={() => file.current?.click()}>{busy ? "Uploading…" : "+ Add image or PDF"}</button>
-        <input ref={file} type="file" accept="image/*,application/pdf,.pdf" multiple hidden onChange={(e) => { addDocs(e.target.files); e.target.value = ""; }} />
-      </div>
-      {docs.length === 0 ? <p className="muted">Upload your floor plan, site plan and spec sheets, as images or PDFs.</p> : (
-        <div className="docs">
-          {docs.map((d) => {
-            // A PDF feeds renders through the image of its first page.
-            const planId = d.pdf ? d.previewId : d.imageId;
-            const isPlan = !!planId && home.floorPlanImageId === planId;
-            return (
-            <figure key={d.imageId} className={isPlan ? "plan" : ""}>
-              {d.pdf ? (
-                <a className="doc-pdf" href={imgUrl(d.imageId)} target="_blank" rel="noreferrer" title="Open PDF">
-                  {d.previewId ? <img src={imgUrl(d.previewId)} alt={d.title} loading="lazy" /> : <span className="doc-pdf-blank">PDF</span>}
-                  <span className="doc-pdf-badge">PDF ↗</span>
-                </a>
-              ) : <img src={imgUrl(d.imageId)} alt={d.title} loading="lazy" onClick={() => setDoc(pictures.findIndex((p) => p.imageId === d.imageId))} />}
-              <figcaption>
-                <input defaultValue={d.title} aria-label="Title" onBlur={(e) => e.target.value !== d.title && saveHome({ docs: docs.map((x) => (x.imageId === d.imageId ? { ...x, title: e.target.value } : x)) })} />
-                <div>
-                  {planId ? <button className="link" onClick={() => saveHome({ floorPlanImageId: isPlan ? "" : planId })}>{isPlan ? "★ Floor plan for renders" : "☆ Use as floor plan"}</button> : <span />}
-                  <button className="link danger" onClick={() => confirmDelete(`"${d.title}"`) && saveHome({ docs: docs.filter((x) => x.imageId !== d.imageId) })}>Remove</button>
-                </div>
-              </figcaption>
-            </figure>
-            );
-          })}
-        </div>
-      )}
+      <Documents />
 
       <h2 className="section" id="settings">Settings</h2>
       <div className="two">
@@ -297,7 +248,6 @@ export default function Home({ go }: { go: (tab: string) => void }) {
 
       {editing && <HomeForm onClose={() => setEditing(false)} />}
       {contact && <ContactForm contact={contact} onClose={() => setContact(null)} />}
-      {doc !== null && doc >= 0 && <Lightbox ids={pictures.map((d) => d.imageId)} start={doc} onClose={() => setDoc(null)} />}
     </section>
   );
 }

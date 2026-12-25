@@ -247,7 +247,8 @@ export const TOOLS: Tool[] = [
     async run() {
       const s = (await db.getState()) as unknown as Record<string, db.Item[]> & { home: Args };
       const t = today();
-      const { docs, floorPlanImageId, updatedAt, ...home } = s.home as Args;
+      const { docs, docFolders, floorPlanImageId, updatedAt, ...home } = s.home as Args;
+      const folderName = new Map((Array.isArray(docFolders) ? docFolders : []).map((f: Args) => [f.id, f.name]));
       const committed = s.expenses.reduce((n, e) => n + (Number(e.amount) || 0), 0);
       const paid = s.expenses.reduce((n, e) => n + (Number(e.paid) || 0), 0);
       const open = s.todos.filter((x) => !x.done);
@@ -255,7 +256,7 @@ export const TOOLS: Tool[] = [
       const active = s.designers.filter((d) => !["dropped", "engaged"].includes(String(d.status)));
       return {
         today: t,
-        home: { ...home, documents: Array.isArray(docs) ? docs.map((d: Args) => d.title) : [] },
+        home: { ...home, documents: Array.isArray(docs) ? docs.map((d: Args) => ({ title: d.title, folder: folderName.get(d.folderId) })) : [] },
         money: { budget: home.budget || null, committed, paid, owed: committed - paid, leftInBudget: home.budget ? Number(home.budget) - committed : null },
         rooms: [...s.rooms].sort((a, b) => Number(a.order) - Number(b.order)).map((r) => ({
           id: r.id, name: r.name,
@@ -356,7 +357,7 @@ export const TOOLS: Tool[] = [
         patch.pin = pin;
       }
       need(Object.keys(patch).length, "Nothing to change");
-      const { docs, floorPlanImageId, ...home } = (await db.patchHome(patch)) as Args;
+      const { docs, docFolders, floorPlanImageId, ...home } = (await db.patchHome(patch)) as Args;
       return home;
     },
   },
