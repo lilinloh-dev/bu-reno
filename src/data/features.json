@@ -278,7 +278,7 @@
       "id": "page-home",
       "name": "Home tab",
       "category": "Frontend — Pages & Navigation",
-      "description": "Home details hero (name, type, address with Google Maps link, area), a map of where the home is, summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.",
+      "description": "Home details hero (name, type, address with Google Maps link, area), a map of where the home is, summary tiles linking to other tabs, key facts, style, links, notes, contacts, maintenance, plans & documents, and Settings.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -912,7 +912,7 @@
       "id": "live-demo",
       "name": "Live demo (guided tour)",
       "category": "Frontend — UI & Interactions",
-      "description": "Settings → Live demo plays a 25-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.",
+      "description": "Settings → Live demo plays a 28-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -923,6 +923,40 @@
         "src/styles.css"
       ],
       "addedOn": "2026-12-12"
+    },
+    {
+      "id": "maintenance",
+      "name": "Maintenance and prevention",
+      "category": "Frontend — UI & Interactions",
+      "description": "On the Home tab: what to do to look after the flat and how often (daily to yearly), kept apart from prevention habits (e.g. flush only toilet paper). Starts with 13 tasks for the kitchen, tiles and grout, bathrooms and general; add, edit or remove any. Filter by how often, area and type, or tap a room. Mark done keeps the last date and works out the next one, flagging what's due.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "src/views/Maintenance.tsx",
+        "src/maintenance.ts",
+        "src/types.ts",
+        "src/views/Home.tsx",
+        "server/lib/store.mts"
+      ],
+      "addedOn": "2026-12-25"
+    },
+    {
+      "id": "maintenance-plan",
+      "name": "Maintenance places on the floor plan",
+      "category": "Frontend — UI & Interactions",
+      "description": "Highlights where each task happens in light colours (blue for maintenance, amber for prevention), as exactly as we know it: grout lines and room edges, worktop seals, floor traps, taps, under the sinks, exhaust fans, toilets. On the Home tab it follows the filters, and 📍 shows one task alone; a tick box turns it off. The 🧽 switch does the same on the Rooms and 360° tour plans, with a button per kind of place. Fixture positions come from our marked-up plan; not shown on the mood board's share link.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/UpkeepLayer.tsx",
+        "src/views/PlanOverlays.tsx",
+        "src/views/FloorPlan.tsx",
+        "src/maintenance.ts",
+        "src/styles.css"
+      ],
+      "addedOn": "2026-12-25"
     },
     {
       "id": "home-map",
@@ -2037,7 +2071,7 @@
       "id": "db-collections",
       "name": "Data collections",
       "category": "Data & Database",
-      "description": "rooms, ideas, todos, expenses, renders, inbox, contacts, designers, worries, products, plus the home record. Types in src/types.ts.",
+      "description": "rooms, ideas, todos, expenses, renders, inbox, contacts, designers, worries, products, checklist, layouts, maintenance, plus the home record. Types in src/types.ts.",
       "audience": "internal",
       "status": "live",
       "layer": "fullstack",
@@ -2890,6 +2924,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-25",
+      "summary": "Home: maintenance and prevention tasks with how often, filters, and their places highlighted on the floor plan."
+    },
     {
       "date": "2026-12-25",
       "summary": "Home: drag documents into folders, and tap a folder's name to rename it."

@@ -5,6 +5,7 @@ import { confirmDelete, Field, Lightbox, Modal, isPdf, uploadPdf } from "../ui";
 import HomeMap from "./HomeMap";
 import Documents from "./Documents";
 import FeatureLog from "./FeatureLog";
+import Maintenance from "./Maintenance";
 
 function HomeForm({ onClose }: { onClose: () => void }) {
   const { home } = useApp();
@@ -224,6 +225,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
           </ul>
         </div>
       </div>
+
+      <Maintenance />
 
       <Documents />
 

@@ -175,8 +175,18 @@ export type LayoutPiece = { k: string; label: string; cat: string; room: string;
 /** The whole flat's layout as saved from the 3D view. */
 export type LayoutVersion = { id: string; createdAt: number; by?: string; note?: string; yardOpen: boolean; pieces: LayoutPiece[] };
 
-export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[]; products: Product[]; checklist: CheckItem[]; layouts: LayoutVersion[] };
+export type Every = "always" | "daily" | "weekly" | "monthly" | "quarterly" | "halfyearly" | "yearly";
+/** Maintenance is something to do again and again; prevention is a habit that stops trouble starting. */
+export type MaintenanceKind = "maintenance" | "prevention";
+/** Looking after the flat: `spots` are the places to highlight on the plan (keys of SPOTS in src/maintenance.ts). */
+export type MaintenanceTask = {
+  id: string; title: string; kind: MaintenanceKind; area: string; every: Every; notes?: string; spots: string[];
+  /** Days it was last done, and the time before (to undo a tick), YYYY-MM-DD; "" for never. */ lastDone?: string; prevDone?: string;
+  /** A task from the starting list that we took out. */ hidden?: boolean; by?: string; createdAt: number;
+};
+
+export type Collections = { rooms: Room[]; ideas: Idea[]; todos: Todo[]; expenses: Expense[]; renders: Render[]; inbox: InboxItem[]; contacts: Contact[]; designers: Designer[]; worries: Worry[]; products: Product[]; checklist: CheckItem[]; layouts: LayoutVersion[]; maintenance: MaintenanceTask[] };
 export type CollectionName = keyof Collections;
 export type AppState = Collections & { user: User; home: Home; ai: { ready: boolean; imageModel: string } };
 
-export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries", "products", "checklist", "layouts"];
+export const COLLECTION_NAMES: CollectionName[] = ["rooms", "ideas", "todos", "expenses", "renders", "inbox", "contacts", "designers", "worries", "products", "checklist", "layouts", "maintenance"];

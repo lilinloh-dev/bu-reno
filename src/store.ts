@@ -34,7 +34,7 @@ let guestImg: ((id: string) => string) | null = null;
 export const isGuest = () => !!guestImg;
 export function openAsGuest(shared: Pick<AppState, "home" | "rooms" | "products" | "layouts" | "renders">, img: (id: string) => string) {
   guestImg = img;
-  set({ user: { email: "", name: "" }, ai: { ready: false, imageModel: "" }, ideas: [], todos: [], expenses: [], inbox: [], contacts: [], designers: [], worries: [], checklist: [], ...shared });
+  set({ user: { email: "", name: "" }, ai: { ready: false, imageModel: "" }, ideas: [], todos: [], expenses: [], inbox: [], contacts: [], designers: [], worries: [], checklist: [], maintenance: [], ...shared });
 }
 
 /** Returns false when not signed in. */

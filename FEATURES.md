@@ -22,7 +22,7 @@ Version 0.1.0 · Last updated 2026-12-25
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 26 | 26 | 0 |
-| Frontend — UI & Interactions | 59 | 59 | 0 |
+| Frontend — UI & Interactions | 61 | 61 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-25
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **193** | **192** | **1** |
+| **Total** | **195** | **194** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -71,7 +71,7 @@ Version 0.1.0 · Last updated 2026-12-25
   Files: `src/views/IdTimeline.tsx`, `src/views/Gantt.tsx`, `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-12
 - **Furniture tab (in Rooms)** (`live`, user) — Rooms → Furniture (beside Plan & ideas and Mood board), formerly the Buy list tab: furniture and appliances being bought, with summary tiles (decided, bought, still considering, necessities to decide), status chips with counts, a filter panel, cards or a sortable table. Old #buy links open it.
   Files: `src/views/Products.tsx`, `src/views/Rooms.tsx`, `src/App.tsx` · Added 2026-12-11
-- **Home tab** (`live`, user) — Home details hero (name, type, address with Google Maps link, area), a map of where the home is, summary tiles linking to other tabs, key facts, style, links, notes, contacts, plans & documents, and Settings.
+- **Home tab** (`live`, user) — Home details hero (name, type, address with Google Maps link, area), a map of where the home is, summary tiles linking to other tabs, key facts, style, links, notes, contacts, maintenance, plans & documents, and Settings.
   Files: `src/views/Home.tsx` · Added 2026-11-16
 - **ID confidence, offers and meeting notes** (`live`, user) — Each ID gets a 'how sure are we' rating out of 10 (shown as a badge, a Front-runner tile and a column in the cards, table and quote comparison), an offer/promo with a commit-by date and days left, and meeting notes in the contact log that keep their headings and bullet points, folding long notes behind 'Show all'.
   Files: `src/views/Designers.tsx`, `src/types.ts`, `server/lib/tools.mts`, `src/styles.css` · Added 2026-12-12
@@ -161,8 +161,12 @@ Version 0.1.0 · Last updated 2026-12-25
   Files: `src/views/Designers.tsx`, `src/ui.tsx`, `src/pdf.ts`, `src/styles.css` · Added 2026-12-23
 - **Layout versions in the mood board** (`live`, user) — 📌 Update layout in mood board, in the 3D view, lists what changed since the last version and saves the layout as the next one, with an optional note. The mood board's Layout versions shows each version (who and when) on the plan with its changes drawn over it and numbered (added, moved with an arrow from where it was, turned, resized, hidden, removed), the same list in words, and a choice of version to compare with. Version 1 is saved by itself the first time either of you opens the 3D view or mood board. The share link shows the versions too, view-only.
   Files: `src/layouts.ts`, `src/views/LayoutHistory.tsx`, `src/views/MoodBoard.tsx`, `src/views/Room3D.tsx`, `server/lib/store.mts`, `src/types.ts` · Added 2026-12-24
-- **Live demo (guided tour)** (`live`, user) — Settings → Live demo plays a 25-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.
+- **Live demo (guided tour)** (`live`, user) — Settings → Live demo plays a 28-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.
   Files: `src/views/LiveDemo.tsx`, `src/views/Home.tsx`, `src/App.tsx`, `src/styles.css` · Added 2026-12-12
+- **Maintenance and prevention** (`live`, user) — On the Home tab: what to do to look after the flat and how often (daily to yearly), kept apart from prevention habits (e.g. flush only toilet paper). Starts with 13 tasks for the kitchen, tiles and grout, bathrooms and general; add, edit or remove any. Filter by how often, area and type, or tap a room. Mark done keeps the last date and works out the next one, flagging what's due.
+  Files: `src/views/Maintenance.tsx`, `src/maintenance.ts`, `src/types.ts`, `src/views/Home.tsx`, `server/lib/store.mts` · Added 2026-12-25
+- **Maintenance places on the floor plan** (`live`, user) — Highlights where each task happens in light colours (blue for maintenance, amber for prevention), as exactly as we know it: grout lines and room edges, worktop seals, floor traps, taps, under the sinks, exhaust fans, toilets. On the Home tab it follows the filters, and 📍 shows one task alone; a tick box turns it off. The 🧽 switch does the same on the Rooms and 360° tour plans, with a button per kind of place. Fixture positions come from our marked-up plan; not shown on the mood board's share link.
+  Files: `src/views/UpkeepLayer.tsx`, `src/views/PlanOverlays.tsx`, `src/views/FloorPlan.tsx`, `src/maintenance.ts`, `src/styles.css` · Added 2026-12-25
 - **Map with our home pinned** (`live`, user) — On the Home tab and the mood board: a street map with a pin on our block, labelled with block and unit, plus Google Maps and Directions links. Move pin sets the exact spot by tapping the map or dragging. The pin is kept with the home details (or set by Claude) and asked for again if the postal code changes. The mood board's share link shows it without the unit number, unless hidden.
   Files: `src/views/HomeMap.tsx`, `src/views/PinMap.tsx`, `src/place.ts`, `src/views/Home.tsx`, `src/views/MoodBoard.tsx`, `server/lib/tools.mts` · Added 2026-12-24
 - **Modal dialogs** (`live`, user) — Shared modal with Escape to close, click-outside to close, body scroll lock, and a bottom sheet layout on narrow screens.
@@ -327,7 +331,7 @@ Version 0.1.0 · Last updated 2026-12-25
   Files: `server/lib/store.mts` · Services: Cloudflare D1 · Added 2026-12-04
 - **D1 meta table** (`live`, internal) — meta(key, value) holds the home details (merged with json_patch) and once/* keys for one-time OAuth codes.
   Files: `server/lib/store.mts` · Services: Cloudflare D1 · Added 2026-12-04
-- **Data collections** (`live`, internal) — rooms, ideas, todos, expenses, renders, inbox, contacts, designers, worries, products, plus the home record. Types in src/types.ts.
+- **Data collections** (`live`, internal) — rooms, ideas, todos, expenses, renders, inbox, contacts, designers, worries, products, checklist, layouts, maintenance, plus the home record. Types in src/types.ts.
   Files: `server/lib/store.mts`, `src/types.ts` · Added 2026-11-16
 - **Floor plan dimensions** (`live`, internal) — Room outlines and sizes in mm from HDB's 5-room Type 3 plan, with area calculation.
   Files: `src/plan.ts` · Added 2026-12-10
@@ -461,6 +465,7 @@ Version 0.1.0 · Last updated 2026-12-25
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-25 — Home: maintenance and prevention tasks with how often, filters, and their places highlighted on the floor plan.
 - 2026-12-25 — Home: drag documents into folders, and tap a folder's name to rename it.
 - 2026-12-25 — Home: folders for plans and documents; move each document with its folder menu.
 - 2026-12-24 — 3D view: a hands-on guide to moving around; do each gesture to see the next.

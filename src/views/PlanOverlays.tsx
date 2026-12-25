@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { isGuest, saveHome, useApp } from "../store";
 import { PLAN_ROOMS } from "../plan";
+import { allTasks, everyLabel, SPOT_KEYS, SPOTS, spotsOf, type SpotKey } from "../maintenance";
+import type { MaintenanceTask } from "../types";
+import { UpkeepKey } from "./UpkeepLayer";
 import { at, CENTRE, CENTRE_R, dirName, edgeAt, ELEMENTS, EXPLAIN, explainElement, explainSector, explainWind, explainWindow, FLAT_POLYS, flags, iconSpot, roomCentre, SECTORS, SUN_COLOR, SUN_ICON, wedge, WEDGE_R, WINDS, windows, type Element, type Explain } from "../fengshui";
 
 const pts = (poly: [number, number][]) => poly.map((p) => p.join(",")).join(" ");
@@ -93,18 +96,22 @@ export function NorthArrow({ north, x, y, tell }: { north: number; x: number; y:
   );
 }
 
-export type PlanOverlay = { fengShui: boolean; climate: boolean; north: number; tell: Tell };
+export type PlanOverlay = { fengShui: boolean; climate: boolean; north: number; tell: Tell; upkeep?: { tasks: MaintenanceTask[]; only?: SpotKey } };
 
 /**
- * The ☯ feng shui and ☀️ sun & wind switches for a floor plan, and the 🧭 north slider with a legend.
+ * The ☯ feng shui, ☀️ sun & wind and 🧽 maintenance switches for a floor plan, and the 🧭 north slider with a legend.
  * North is saved on the home; the switches are remembered on this device.
  */
 export function usePlanOverlay() {
-  const { home } = useApp();
+  const { home, maintenance } = useApp();
   const [fengShui, setFs] = useState(() => localStorage.getItem("reno.planFengShui") === "on");
   const [climate, setClim] = useState(() => localStorage.getItem("reno.planClimate") === "on");
   useEffect(() => { localStorage.setItem("reno.planFengShui", fengShui ? "on" : "off"); }, [fengShui]);
   useEffect(() => { localStorage.setItem("reno.planClimate", climate ? "on" : "off"); }, [climate]);
+  const [upkeepOn, setUpkeep] = useState(() => !isGuest() && localStorage.getItem("reno.planUpkeep") === "on");
+  useEffect(() => { if (!isGuest()) localStorage.setItem("reno.planUpkeep", upkeepOn ? "on" : "off"); }, [upkeepOn]);
+  const [only, setOnly] = useState<SpotKey | undefined>();
+  const tasks = upkeepOn ? allTasks(maintenance) : [];
   const [north, setNorth] = useState(home.northDeg ?? 0);
   useEffect(() => { setNorth(home.northDeg ?? 0); }, [home.northDeg]);
   // The card under the plan saying what the last tapped icon means.
@@ -116,15 +123,23 @@ export function usePlanOverlay() {
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => saveHome({ northDeg: d }), 700);
   };
-  const overlay: PlanOverlay = { fengShui, climate, north, tell };
+  const overlay: PlanOverlay = { fengShui, climate, north, tell, upkeep: upkeepOn ? { tasks, only } : undefined };
   const flip = (on: boolean, set: (v: boolean) => void, intro: Explain) => { set(!on); tell(on ? null : intro); };
   const toggles = (
     <span className="fs-toggles">
       <button className={`icon fs-toggle${fengShui ? " on" : ""}`} onClick={() => flip(fengShui, setFs, EXPLAIN.fengShui)} aria-pressed={fengShui} aria-label="Feng shui" title="Feng shui">☯</button>
       <button className={`icon fs-toggle${climate ? " on" : ""}`} onClick={() => flip(climate, setClim, EXPLAIN.climate)} aria-pressed={climate} aria-label="Sun and wind" title="Sun & wind">☀️</button>
+      {!isGuest() && <button className={`icon fs-toggle${upkeepOn ? " on" : ""}`} onClick={() => { setUpkeep(!upkeepOn); setOnly(undefined); }} aria-pressed={upkeepOn} aria-label="Maintenance places" title="Maintenance places">🧽</button>}
     </span>
   );
-  const foot = (fengShui || climate) && (
+  const upkeepFoot = upkeepOn && (
+    <div className="up-foot">
+      <UpkeepKey />
+      {SPOT_KEYS.filter((k) => tasks.some((t) => spotsOf(t).includes(k))).map((k) => <button key={k} type="button" className={`chip${only === k ? " on" : ""}`} aria-pressed={only === k} onClick={() => setOnly(only === k ? undefined : k)}>{SPOTS[k].label}</button>)}
+      {only && <ul>{tasks.filter((t) => spotsOf(t).includes(only)).map((t) => <li key={t.id}><b>{t.title}</b> ({everyLabel(t.every).toLowerCase()}){t.notes && `: ${t.notes}`}</li>)}</ul>}
+    </div>
+  );
+  const foot = <>{upkeepFoot}{(fengShui || climate) && (
     <div className="fs-foot">
       <label className={`fs-north${home.northDeg === undefined ? " unset" : ""}`} title="Where north is on the plan">
         <button type="button" className="icon fs-compass" onClick={() => tell(EXPLAIN.north)} aria-label="What is this?">🧭</button>
@@ -141,7 +156,7 @@ export function usePlanOverlay() {
         </div>
       ) : <p className="fs-tap-hint muted">Tap any icon on the plan or above to see what it means.</p>}
     </div>
-  );
+  )}</>;
   return { overlay, toggles, foot };
 }
 
