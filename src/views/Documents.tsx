@@ -1,7 +1,10 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import { imgUrl, reportError, saveHome, uid, uploadImage, useApp } from "../store";
 import type { Doc, DocFolder } from "../types";
 import { confirmDelete, EditableText, isPdf, Lightbox, PHOTO_ACCEPT, uploadPdf } from "../ui";
+
+/** Drag type for a document dragged onto a folder. */
+const DOC_DRAG = "application/x-reno-doc";
 
 /** Plans & documents on the Home tab: folders first, then the documents that aren't in one. */
 export default function Documents() {
@@ -9,6 +12,8 @@ export default function Documents() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState<string | null>(null); // the document being dragged
+  const [over, setOver] = useState<string | null>(null); // the folder it is over ("" = All documents)
   const file = useRef<HTMLInputElement>(null);
   // Uploads take a while; they add to the documents as they are by then, not as they were at the start.
   const latest = useRef(home);
@@ -58,6 +63,20 @@ export default function Documents() {
     setOpenId(null);
   };
 
+  /** Lets a document be dropped here to move it to a folder ("" = outside any folder). */
+  const drop = (to: string) => ({
+    onDragOver: (e: DragEvent) => { if (!e.dataTransfer.types.includes(DOC_DRAG)) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== to) setOver(to); },
+    onDragLeave: (e: DragEvent) => { if (!(e.currentTarget as Node).contains(e.relatedTarget as Node)) setOver((x) => (x === to ? null : x)); },
+    onDrop: (e: DragEvent) => {
+      const id = e.dataTransfer.getData(DOC_DRAG);
+      if (!id) return;
+      e.preventDefault();
+      // The card leaves the page with the move, so its own dragend may never arrive.
+      setOver(null); setDragging(null);
+      patchDoc(id, { folderId: to || undefined });
+    },
+  });
+
   const addDocs = async (files: File[]) => {
     if (!files.length) return;
     const folderId = folder?.id;
@@ -85,28 +104,31 @@ export default function Documents() {
       </div>
 
       {folder ? (
-        <div className="doc-path">
-          <button className="link" onClick={() => setOpenId(null)}>← All documents</button>
+        <div className={`doc-path${dragging ? " dragging" : ""}`}>
+          <button className={`link doc-up${over === "" ? " drop" : ""}`} onClick={() => setOpenId(null)} {...drop("")}>← All documents</button>
           <span aria-hidden="true">📂</span>
           <EditableText key={folder.id} className="doc-path-name" label="Folder name" value={folder.name} onSave={(name) => renameFolder(folder, name)} />
           <span className="grow" />
           <button className="link danger" onClick={() => deleteFolder(folder)}>Delete folder</button>
         </div>
       ) : folders.length > 0 && (
-        <div className="doc-folders">
+        <div className={`doc-folders${dragging ? " dragging" : ""}`}>
           {folders.map((f) => {
             const n = docs.filter((d) => d.folderId === f.id).length;
             return (
-              <button key={f.id} className="doc-folder" aria-label={`${f.name}, ${n} document${n === 1 ? "" : "s"}`} onClick={() => setOpenId(f.id)}>
-                <span aria-hidden="true">📁</span><b>{f.name}</b><small>{n}</small>
-              </button>
+              // Tapping the name renames it; anywhere else on the tile opens it.
+              <div key={f.id} className={`doc-folder${over === f.id ? " drop" : ""}`} onClick={() => setOpenId(f.id)} {...drop(f.id)}>
+                <button className="doc-folder-open" title="Open folder" aria-label={`Open ${f.name}, ${n} document${n === 1 ? "" : "s"}`}>📁</button>
+                <EditableText className="doc-folder-name" label="Folder name" value={f.name} onSave={(name) => renameFolder(f, name)} />
+                <span className="grow" /><small>{n} ›</small>
+              </div>
             );
           })}
         </div>
       )}
 
       {shown.length === 0 ? (
-        folder ? <p className="muted">Nothing in this folder yet. Add files here, or move documents in with the 📁 menu on each one.</p>
+        folder ? <p className="muted">Nothing in this folder yet. Add files here, or drag documents onto the folder from All documents.</p>
           : docs.length === 0 && <p className="muted">Upload your floor plan, site plan and spec sheets, as images or PDFs.</p>
       ) : (
         <div className="docs">
@@ -115,13 +137,21 @@ export default function Documents() {
             const planId = d.pdf ? d.previewId : d.imageId;
             const isPlan = !!planId && home.floorPlanImageId === planId;
             return (
-              <figure key={d.imageId} className={isPlan ? "plan" : ""}>
+              <figure key={d.imageId} className={`${isPlan ? "plan" : ""}${dragging === d.imageId ? " dragging" : ""}`} draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(DOC_DRAG, d.imageId);
+                  e.dataTransfer.setData("text/plain", d.title);
+                  e.dataTransfer.effectAllowed = "move";
+                  // A tick later: changing the page inside dragstart can cancel the drag in some browsers.
+                  setTimeout(() => setDragging(d.imageId));
+                }}
+                onDragEnd={() => setTimeout(() => { setDragging(null); setOver(null); })}>
                 {d.pdf ? (
-                  <a className="doc-pdf" href={imgUrl(d.imageId)} target="_blank" rel="noreferrer" title="Open PDF">
-                    {d.previewId ? <img src={imgUrl(d.previewId)} alt={d.title} loading="lazy" /> : <span className="doc-pdf-blank">PDF</span>}
+                  <a className="doc-pdf" draggable={false} href={imgUrl(d.imageId)} target="_blank" rel="noreferrer" title="Open PDF">
+                    {d.previewId ? <img draggable={false} src={imgUrl(d.previewId)} alt={d.title} loading="lazy" /> : <span className="doc-pdf-blank">PDF</span>}
                     <span className="doc-pdf-badge">PDF ↗</span>
                   </a>
-                ) : <img src={imgUrl(d.imageId)} alt={d.title} loading="lazy" onClick={() => setZoom(pictures.indexOf(d))} />}
+                ) : <img draggable={false} src={imgUrl(d.imageId)} alt={d.title} loading="lazy" onClick={() => setZoom(pictures.indexOf(d))} />}
                 <figcaption>
                   <input defaultValue={d.title} aria-label="Title" onBlur={(e) => e.target.value !== d.title && patchDoc(d.imageId, { title: e.target.value })} />
                   <label className="doc-move">

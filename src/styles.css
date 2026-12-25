@@ -294,9 +294,16 @@ li.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .doc-move { display: flex; align-items: center; gap: .3rem; margin: .2rem 0; font-size: .82rem; }
 .doc-move select { flex: 1; min-width: 0; min-height: 34px; padding: .2rem .4rem; }
 .doc-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; margin-bottom: .8rem; }
-.doc-folder { display: flex; align-items: center; gap: .5rem; text-align: left; padding: .6rem .8rem; }
-.doc-folder b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.doc-folder small { color: var(--muted); font-weight: 400; }
+.doc-folder { display: flex; align-items: center; gap: .5rem; padding: .3rem .8rem .3rem .3rem; min-height: 44px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.doc-folder:hover { border-color: var(--accent); }
+.doc-folder-open { border: 0; background: none; padding: .3rem .5rem; min-height: 36px; }
+.doc-folder-name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.docs figure[draggable] { cursor: grab; }
+.docs figure.dragging { opacity: .45; }
+.doc-folder.drop, .doc-up.drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: 1px; }
+/* Folders stay in view while a document further down is dragged. */
+.doc-folders.dragging, .doc-path.dragging { position: sticky; top: 0; z-index: 5; padding: .5rem 0; margin-block: -.5rem .3rem; background: var(--bg); }
+.doc-folder small { white-space: nowrap; color: var(--muted); font-weight: 400; }
 .doc-path { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .8rem; }
 .doc-path-name { font-weight: 650; }
 

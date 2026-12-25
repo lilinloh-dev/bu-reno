@@ -177,7 +177,7 @@ Version 0.1.0 · Last updated 2026-12-25
   Files: `src/ui.tsx` · Added 2026-11-16
 - **Photo thumbnails with add/remove** (`live`, user) — Reusable thumbnail strip that opens the lightbox and, when editable, uploads several photos at once and removes them.
   Files: `src/ui.tsx` · Added 2026-11-16
-- **Plans & documents** (`live`, user) — Upload images or PDFs; sort them into folders you name (add, rename, delete; deleting a folder keeps its documents); rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders. _PDF support added 2026-12-10. Folders added 2026-12-25._
+- **Plans & documents** (`live`, user) — Upload images or PDFs; sort them into folders you name (drag a document onto a folder or use its folder menu; tap a folder's name to rename it; deleting a folder keeps its documents); rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders. _PDF support added 2026-12-10. Folders added 2026-12-25._
   Files: `src/views/Documents.tsx`, `src/pdf.ts` · Added 2026-11-16
 - **Refine a render** (`live`, user) — Follow-up instruction on a finished render ("make the cabinets darker") edits that image instead of starting again.
   Files: `src/views/Rooms.tsx`, `server/lib/render.mts` · Added 2026-11-16
@@ -461,6 +461,7 @@ Version 0.1.0 · Last updated 2026-12-25
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-25 — Home: drag documents into folders, and tap a folder's name to rename it.
 - 2026-12-25 — Home: folders for plans and documents; move each document with its folder menu.
 - 2026-12-24 — 3D view: a hands-on guide to moving around; do each gesture to see the next.
 - 2026-12-24 — 3D view: both bathroom doors are now HDB's folding door from the virtual tour.

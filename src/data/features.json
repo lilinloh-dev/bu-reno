@@ -1033,7 +1033,7 @@
       "id": "home-docs",
       "name": "Plans & documents",
       "category": "Frontend — UI & Interactions",
-      "description": "Upload images or PDFs; sort them into folders you name (add, rename, delete; deleting a folder keeps its documents); rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders.",
+      "description": "Upload images or PDFs; sort them into folders you name (drag a document onto a folder or use its folder menu; tap a folder's name to rename it; deleting a folder keeps its documents); rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2890,6 +2890,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-25",
+      "summary": "Home: drag documents into folders, and tap a folder's name to rename it."
+    },
     {
       "date": "2026-12-25",
       "summary": "Home: folders for plans and documents; move each document with its folder menu."
