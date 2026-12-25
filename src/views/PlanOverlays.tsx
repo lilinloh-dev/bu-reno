@@ -96,7 +96,7 @@ export function NorthArrow({ north, x, y, tell }: { north: number; x: number; y:
   );
 }
 
-export type PlanOverlay = { fengShui: boolean; climate: boolean; north: number; tell: Tell; upkeep?: { tasks: MaintenanceTask[]; only?: SpotKey } };
+export type PlanOverlay = { fengShui: boolean; climate: boolean; north: number; tell: Tell; upkeep?: { tasks: MaintenanceTask[]; small?: boolean; only?: SpotKey } };
 
 /**
  * The ☯ feng shui, ☀️ sun & wind and 🧽 maintenance switches for a floor plan, and the 🧭 north slider with a legend.
@@ -123,7 +123,7 @@ export function usePlanOverlay() {
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => saveHome({ northDeg: d }), 700);
   };
-  const overlay: PlanOverlay = { fengShui, climate, north, tell, upkeep: upkeepOn ? { tasks, only } : undefined };
+  const overlay: PlanOverlay = { fengShui, climate, north, tell, upkeep: upkeepOn ? { tasks, small: true, only } : undefined };
   const flip = (on: boolean, set: (v: boolean) => void, intro: Explain) => { set(!on); tell(on ? null : intro); };
   const toggles = (
     <span className="fs-toggles">
@@ -135,7 +135,10 @@ export function usePlanOverlay() {
   const upkeepFoot = upkeepOn && (
     <div className="up-foot">
       <UpkeepKey />
-      {SPOT_KEYS.filter((k) => tasks.some((t) => spotsOf(t).includes(k))).map((k) => <button key={k} type="button" className={`chip${only === k ? " on" : ""}`} aria-pressed={only === k} onClick={() => setOnly(only === k ? undefined : k)}>{SPOTS[k].label}</button>)}
+      <select className="compact" value={only || ""} onChange={(e) => setOnly((e.target.value || undefined) as SpotKey | undefined)} aria-label="Which places to highlight">
+        <option value="">Everything in this room</option>
+        {SPOT_KEYS.filter((k) => tasks.some((t) => spotsOf(t).includes(k))).map((k) => <option key={k} value={k}>{SPOTS[k].label}</option>)}
+      </select>
       {only && <ul>{tasks.filter((t) => spotsOf(t).includes(only)).map((t) => <li key={t.id}><b>{t.title}</b> ({everyLabel(t.every).toLowerCase()}){t.notes && `: ${t.notes}`}</li>)}</ul>}
     </div>
   );

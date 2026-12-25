@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-25",
+  "lastUpdated": "2026-12-26",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -928,7 +928,7 @@
       "id": "maintenance",
       "name": "Maintenance and prevention",
       "category": "Frontend — UI & Interactions",
-      "description": "On the Home tab: what to do to look after the flat and how often (daily to yearly), kept apart from prevention habits (e.g. flush only toilet paper). Starts with 13 tasks for the kitchen, tiles and grout, bathrooms and general; add, edit or remove any. Filter by how often, area and type, or tap a room. Mark done keeps the last date and works out the next one, flagging what's due.",
+      "description": "On the Home tab: what to do to look after the flat and how often (daily to yearly), kept apart from prevention habits (e.g. flush only toilet paper). Closed to one line (with how many are due) until opened, then grouped by area, each group and task opening on tap. Starts with 132 tasks for the whole flat, from the hob and floor traps to the bed, laundry, aircon, windows, RCCB and household shelter; add, edit or remove any. Filter by how often, area and type, or tap a room. Mark done keeps the last date and works out the next one, flagging what's due.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -945,7 +945,7 @@
       "id": "maintenance-plan",
       "name": "Maintenance places on the floor plan",
       "category": "Frontend — UI & Interactions",
-      "description": "Highlights where each task happens in light colours (blue for maintenance, amber for prevention), as exactly as we know it: grout lines and room edges, worktop seals, floor traps, taps, under the sinks, exhaust fans, toilets. On the Home tab it follows the filters, and 📍 shows one task alone; a tick box turns it off. The 🧽 switch does the same on the Rooms and 360° tour plans, with a button per kind of place. Fixture positions come from our marked-up plan; not shown on the mood board's share link.",
+      "description": "Highlights where each task happens in light colours (blue for maintenance, amber for prevention), as exactly as we know it: grout lines and room edges, worktop seals, floor traps, taps, under the sinks, exhaust fans, toilets. Bedding, sofa, appliances, wardrobe, aircon, doors and windows too. On the Home tab it follows the filters and the groups that are open (otherwise it shows only what's due), and 📍 shows one task alone; a tick box turns it off. The 🧽 switch shows the selected room's places on the Rooms and 360° tour plans, with a picker for one kind of place across the flat. Fixture positions come from our marked-up plan; not shown on the mood board's share link.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -2924,6 +2924,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-26",
+      "summary": "Maintenance: tasks for the whole flat (132 in all), and the section folds to one line with a group per area."
+    },
     {
       "date": "2026-12-25",
       "summary": "Home: maintenance and prevention tasks with how often, filters, and their places highlighted on the floor plan."

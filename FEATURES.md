@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-25
+Version 0.1.0 · Last updated 2026-12-26
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -163,9 +163,9 @@ Version 0.1.0 · Last updated 2026-12-25
   Files: `src/layouts.ts`, `src/views/LayoutHistory.tsx`, `src/views/MoodBoard.tsx`, `src/views/Room3D.tsx`, `server/lib/store.mts`, `src/types.ts` · Added 2026-12-24
 - **Live demo (guided tour)** (`live`, user) — Settings → Live demo plays a 28-step guided tour of the whole app on your own data: it switches tabs, spotlights one feature at a time with a short card (title, one line, tags), opens things like a to-do's details or the Gantt card, and tidies up after. Plays at reading speed or step with Back / Next; Play/Pause, 1x/2x (remembered), Esc and arrow keys. Same player as the Portfolio demos; also starts with ?demo=1.
   Files: `src/views/LiveDemo.tsx`, `src/views/Home.tsx`, `src/App.tsx`, `src/styles.css` · Added 2026-12-12
-- **Maintenance and prevention** (`live`, user) — On the Home tab: what to do to look after the flat and how often (daily to yearly), kept apart from prevention habits (e.g. flush only toilet paper). Starts with 13 tasks for the kitchen, tiles and grout, bathrooms and general; add, edit or remove any. Filter by how often, area and type, or tap a room. Mark done keeps the last date and works out the next one, flagging what's due.
+- **Maintenance and prevention** (`live`, user) — On the Home tab: what to do to look after the flat and how often (daily to yearly), kept apart from prevention habits (e.g. flush only toilet paper). Closed to one line (with how many are due) until opened, then grouped by area, each group and task opening on tap. Starts with 132 tasks for the whole flat, from the hob and floor traps to the bed, laundry, aircon, windows, RCCB and household shelter; add, edit or remove any. Filter by how often, area and type, or tap a room. Mark done keeps the last date and works out the next one, flagging what's due.
   Files: `src/views/Maintenance.tsx`, `src/maintenance.ts`, `src/types.ts`, `src/views/Home.tsx`, `server/lib/store.mts` · Added 2026-12-25
-- **Maintenance places on the floor plan** (`live`, user) — Highlights where each task happens in light colours (blue for maintenance, amber for prevention), as exactly as we know it: grout lines and room edges, worktop seals, floor traps, taps, under the sinks, exhaust fans, toilets. On the Home tab it follows the filters, and 📍 shows one task alone; a tick box turns it off. The 🧽 switch does the same on the Rooms and 360° tour plans, with a button per kind of place. Fixture positions come from our marked-up plan; not shown on the mood board's share link.
+- **Maintenance places on the floor plan** (`live`, user) — Highlights where each task happens in light colours (blue for maintenance, amber for prevention), as exactly as we know it: grout lines and room edges, worktop seals, floor traps, taps, under the sinks, exhaust fans, toilets. Bedding, sofa, appliances, wardrobe, aircon, doors and windows too. On the Home tab it follows the filters and the groups that are open (otherwise it shows only what's due), and 📍 shows one task alone; a tick box turns it off. The 🧽 switch shows the selected room's places on the Rooms and 360° tour plans, with a picker for one kind of place across the flat. Fixture positions come from our marked-up plan; not shown on the mood board's share link.
   Files: `src/views/UpkeepLayer.tsx`, `src/views/PlanOverlays.tsx`, `src/views/FloorPlan.tsx`, `src/maintenance.ts`, `src/styles.css` · Added 2026-12-25
 - **Map with our home pinned** (`live`, user) — On the Home tab and the mood board: a street map with a pin on our block, labelled with block and unit, plus Google Maps and Directions links. Move pin sets the exact spot by tapping the map or dragging. The pin is kept with the home details (or set by Claude) and asked for again if the postal code changes. The mood board's share link shows it without the unit number, unless hidden.
   Files: `src/views/HomeMap.tsx`, `src/views/PinMap.tsx`, `src/place.ts`, `src/views/Home.tsx`, `src/views/MoodBoard.tsx`, `server/lib/tools.mts` · Added 2026-12-24
@@ -465,6 +465,7 @@ Version 0.1.0 · Last updated 2026-12-25
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-26 — Maintenance: tasks for the whole flat (132 in all), and the section folds to one line with a group per area.
 - 2026-12-25 — Home: maintenance and prevention tasks with how often, filters, and their places highlighted on the floor plan.
 - 2026-12-25 — Home: drag documents into folders, and tap a folder's name to rename it.
 - 2026-12-25 — Home: folders for plans and documents; move each document with its folder menu.

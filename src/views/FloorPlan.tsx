@@ -22,13 +22,13 @@ const badgeAt = (id: string, poly: Pt[]) => (id === "r_living_dining"
  * `name` overrides a room's label, `badge` puts a count in its top-right corner, `tip` is its hover text.
  * `photo` draws HDB's own plan drawing underneath, with the rooms as see-through boxes on top and no labels of ours.
  * `overlay` lays feng shui and/or sun & wind over the plan, with a north arrow (see usePlanOverlay).
- * `upkeep` highlights where maintenance tasks happen, in one room or all (the overlay's 🧽 switch does the same).
+ * `upkeep` highlights where maintenance tasks happen, in one room or all (the overlay's 🧽 switch shows the picked room's).
  * `children` are drawn on top, in the plan's units (mm).
  */
 export default function FloorPlan({ selected, onPick, name, badge, tip, sizes = true, overall = true, photo = false, tight = false, overlay, upkeep = overlay?.upkeep, children }: {
   selected?: string; onPick: (id: string) => void;
   name?: (id: string) => string | undefined; badge?: (id: string) => number; tip?: (id: string) => string | undefined;
-  sizes?: boolean; overall?: boolean; photo?: boolean; /** Cuts off the drawing's dimension lines, so the flat itself is bigger. */ tight?: boolean; overlay?: PlanOverlay; upkeep?: { tasks: MaintenanceTask[]; room?: string; only?: SpotKey }; children?: ReactNode;
+  sizes?: boolean; overall?: boolean; photo?: boolean; /** Cuts off the drawing's dimension lines, so the flat itself is bigger. */ tight?: boolean; overlay?: PlanOverlay; upkeep?: { tasks: MaintenanceTask[]; small?: boolean; room?: string; only?: SpotKey }; children?: ReactNode;
 }) {
   const I = PLAN_IMAGE;
   const fs = !!overlay?.fengShui, clim = !!overlay?.climate, extra = fs || clim;
@@ -61,7 +61,7 @@ export default function FloorPlan({ selected, onPick, name, badge, tip, sizes = 
           </g>
         );
       })}
-      {upkeep && <UpkeepLayer {...upkeep} photo={photo} />}
+      {upkeep && <UpkeepLayer {...upkeep} room={upkeep === overlay?.upkeep && !upkeep.only ? selected : upkeep.room} photo={photo} />}
       {fs && <BaguaLayer north={overlay!.north} tell={overlay!.tell} />}
       {clim && <ClimateLayer north={overlay!.north} tell={overlay!.tell} />}
       {extra && <NorthArrow north={overlay!.north} x={-padX + 750} y={-padY + 900} tell={overlay!.tell} />}

@@ -29,7 +29,7 @@ const STEPS: Step[] = [
   { tab: "home", sel: ".hero", title: "Our home", text: "The flat's details in one place.", tags: ["Home"] },
   { tab: "home", sel: ".main .tiles", title: "Live totals", text: "Spend, to-dos, ideas and inbox. Tap to jump there.", tags: ["Home"] },
   { tab: "home", sel: ".main .two .card", title: "Key facts", text: "Sizes, tile specs, links and contacts.", tags: ["Home"] },
-  { tab: "home", sel: "[data-tour=maintenance]", title: "Maintenance", text: "What to do and how often. See where on the plan.", tags: ["Home"] },
+  { tab: "home", sel: "[data-tour=maintenance]", title: "Maintenance", text: "What to do and how often. See where on the plan.", tags: ["Home"], before: () => { const b = $("#maintenance .mt-fold[aria-expanded=false]"); b?.click(); } },
   { tab: "home", sel: "[data-tour=docs]", title: "Plans & documents", text: "Sort them into folders. The floor plan feeds the AI renders.", tags: ["Home"] },
   { tab: "rooms", sel: ".main .chips", title: "Room by room", text: "Ideas grouped per room.", tags: ["Rooms"] },
   { tab: "rooms", sel: "[data-tour=ideas]", title: "Idea cards", text: "Photos, why we want it, what's undecided.", tags: ["Rooms"] },

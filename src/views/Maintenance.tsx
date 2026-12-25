@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { allTasks, AREAS, EVERY, everyLabel, KINDS, nextDue, roomsOf, SPOT_KEYS, SPOTS, spotsOf, STARTERS } from "../maintenance";
+import { useEffect, useRef, useState } from "react";
+import { allTasks, AREAS, EVERY, everyLabel, isLate, KINDS, nextDue, roomsOf, SPOT_KEYS, SPOTS, spotsOf, STARTERS } from "../maintenance";
 import { PLAN_ROOMS } from "../plan";
 import { reportError, save, remove, uid, useApp } from "../store";
 import type { Every, MaintenanceKind, MaintenanceTask } from "../types";
@@ -55,27 +55,36 @@ function TaskForm({ task, areas, onClose }: { task: MaintenanceTask; areas: stri
   );
 }
 
+/** One line per task; tap it for how to do it, when it was last done and where. */
 function TaskRow({ t, on, onShow, onEdit }: { t: MaintenanceTask; on: boolean; onShow: () => void; onEdit: () => void }) {
-  const today = todayStr(), due = nextDue(t), done = t.lastDone === today;
+  const [open, setOpen] = useState(false);
+  const today = todayStr(), due = nextDue(t), done = t.lastDone === today, late = isLate(t, today);
   const tick = () => save("maintenance", done ? { ...t, lastDone: t.prevDone || "", prevDone: "" } : { ...t, lastDone: today, prevDone: t.lastDone || "" });
   return (
     <li className={on ? "on" : ""}>
       <div className="mt-head">
-        <button className="row-open" onClick={onEdit} title="Edit"><b>{t.title}</b></button>
+        <button className="row-open grow" aria-expanded={open} onClick={() => setOpen(!open)}>{t.title}</button>
+        {late && <span className="mt-late">due</span>}
         <span className={`pill mt-every ${t.kind}`}>{everyLabel(t.every)}</span>
+        {t.every !== "always" && <button className={`mt-done${done ? " on" : ""}`} aria-pressed={done} aria-label={`${t.title}: ${done ? "done today, tap to undo" : "mark done"}`} title={done ? "Done today. Tap to undo" : "Mark done"} onClick={tick}>✓</button>}
       </div>
-      {t.notes && <p className="pre">{t.notes}</p>}
-      <div className="mt-foot">
-        <small className="muted">{t.area}{t.every !== "always" && <> · {!t.lastDone ? "Not done yet" : <>Last {short(t.lastDone)} · {due < today ? <span className="mt-late">due since {short(due)}</span> : `next ${short(due)}`}</>}</>}</small>
-        <span className="grow" />
-        {spotsOf(t).length > 0 && <button className="link" aria-pressed={on} onClick={onShow}>{on ? "Show all" : "📍 On plan"}</button>}
-        {t.every !== "always" && <button className={`mt-done${done ? " on" : ""}`} aria-pressed={done} title={done ? "Tap to undo" : undefined} onClick={tick}>{done ? "✓ Done today" : "Mark done"}</button>}
-      </div>
+      {open && <>
+        {t.notes && <p className="pre">{t.notes}</p>}
+        <div className="mt-foot">
+          {t.every !== "always" && <small className="muted">{!t.lastDone ? "Not done yet" : `Last ${short(t.lastDone)} · ${late ? "due since" : "next"} ${short(due)}`}</small>}
+          <span className="grow" />
+          {spotsOf(t).length > 0 && <button className="link" aria-pressed={on} onClick={onShow}>{on ? "Show all" : "📍 On plan"}</button>}
+          <button className="link" onClick={onEdit}>Edit</button>
+        </div>
+      </>}
     </li>
   );
 }
 
-/** Home → Maintenance: what to do and how often, split from habits that prevent trouble, with the places lit up on the plan. */
+/** With filters on, groups open by themselves if there are no more tasks than this. */
+const FEW = 12;
+
+/** Home → Maintenance: closed to one line until opened. What to do and how often, split from habits that prevent trouble, with the places lit up on the plan. */
 export default function Maintenance() {
   const { maintenance, rooms } = useApp();
   const tasks = allTasks(maintenance);
@@ -86,6 +95,11 @@ export default function Maintenance() {
   const [solo, setSolo] = useState("");
   const [editing, setEditing] = useState<MaintenanceTask | null>(null);
   const [lit, setLit] = useState(() => localStorage.getItem("reno.homeUpkeep") !== "off");
+  const [open, setOpen] = useState(() => localStorage.getItem("reno.homeMaintenance") === "open");
+  const fold = () => { setOpen(!open); localStorage.setItem("reno.homeMaintenance", open ? "closed" : "open"); };
+  /** Area groups opened or closed by hand, as "kind|area"; changing a filter starts afresh. */
+  const [flipped, setFlipped] = useState<string[]>([]);
+  useEffect(() => { setFlipped([]); setSolo(""); }, [every, area, kind, room]);
   const plan = useRef<HTMLDivElement>(null);
   const light = (v: boolean) => { setLit(v); localStorage.setItem("reno.homeUpkeep", v ? "on" : "off"); };
 
@@ -94,6 +108,14 @@ export default function Maintenance() {
   const match = (t: MaintenanceTask, skip = "") => (skip === "every" || !every || t.every === every) && (skip === "area" || !area || t.area === area) && (skip === "kind" || !kind || t.kind === kind) && (!room || roomsOf(t).has(room));
   const shown = tasks.filter((t) => match(t));
   const alone = shown.find((t) => t.id === solo);
+  const filtered = !!(every || area || kind || room);
+  const auto = filtered && (shown.length <= FEW || !!area);
+  const groupOf = (t: MaintenanceTask) => `${t.kind}|${t.area}`;
+  const isOpen = (g: string) => auto !== flipped.includes(g);
+  const opened = shown.filter((t) => isOpen(groupOf(t)));
+  // The plan follows the task picked, else the groups that are open, else the filters. Everything at once is a mess, so with none of those it's what's due.
+  const lighted = alone ? [alone] : opened.length ? opened : filtered ? shown : shown.filter((t) => isLate(t, todayStr()));
+  const today = todayStr(), due = tasks.filter((t) => isLate(t, today)).length;
   const removed = maintenance.filter((t) => t.hidden && isStarter(t.id));
   const nameOf = (id: string) => rooms.find((r) => r.id === id)?.name || PLAN_ROOMS[id].label;
   const chip = (key: string, label: string, n: number, on: boolean, pick: () => void) => <button key={key} className={`chip${on ? " on" : ""}`} aria-pressed={on} onClick={pick}>{label}<span>{n}</span></button>;
@@ -107,10 +129,13 @@ export default function Maintenance() {
   return (
     <section id="maintenance" className="mt" data-tour="maintenance">
       <div className="bar">
-        <h2>Maintenance</h2><span className="grow" />
-        <button onClick={() => setEditing({ id: uid(), title: "", kind: kind || "maintenance", area: area || "General", every: every && every !== "always" ? every : "monthly", spots: [], createdAt: Date.now() })}>+ Task</button>
+        <button className="mt-fold" aria-expanded={open} onClick={fold}>
+          <i aria-hidden>{open ? "▾" : "▸"}</i><h2>Maintenance</h2>
+          <span className="muted">{tasks.length} tasks{due > 0 && <> · <b className="mt-late">{due} due</b></>}</span>
+        </button>
+        {open && <button onClick={() => setEditing({ id: uid(), title: "", kind: kind || "maintenance", area: area || "General", every: every && every !== "always" ? every : "monthly", spots: [], createdAt: Date.now() })}>+ Task</button>}
       </div>
-      <div className="mt-filters">
+      {open && <><div className="mt-filters">
         <div className="chips" role="group" aria-label="How often">
           {chip("all", "Any time", tasks.filter((t) => match(t, "every")).length, !every, () => setEvery(""))}
           {EVERY.filter((e) => e.key === every || tasks.some((t) => t.every === e.key)).map((e) => chip(e.key, e.label, tasks.filter((t) => t.every === e.key && match(t, "every")).length, every === e.key, () => setEvery(every === e.key ? "" : e.key)))}
@@ -127,7 +152,7 @@ export default function Maintenance() {
       <div className="mt-grid">
         <div className="card mt-plan" ref={plan}>
           <FloorPlan photo tight selected={room} onPick={(id) => { setRoom(room === id ? "" : id); setSolo(""); }} name={nameOf} tip={nameOf}
-            upkeep={lit ? { tasks: alone ? [alone] : shown, room: room || undefined } : undefined} />
+            upkeep={lit ? { tasks: lighted, small: lighted.length > 40, room: room || undefined } : undefined} />
           <div className="mt-planfoot">
             <label className="check"><input type="checkbox" checked={lit} onChange={(e) => light(e.target.checked)} /><span>Highlight places</span></label>
             {lit && <UpkeepKey />}
@@ -135,7 +160,7 @@ export default function Maintenance() {
           <p className="muted mt-hint">
             {alone ? <>Showing <b>{alone.title}</b>: {spotsOf(alone).map((k) => SPOTS[k].label.toLowerCase()).join(", ")}. <button className="link" onClick={() => setSolo("")}>Show all</button></>
               : room ? <>Only <b>{nameOf(room)}</b>. <button className="link" onClick={() => setRoom("")}>Whole flat</button></>
-                : "Tap a room for its tasks only. Fixtures are where our marked-up plan has them; the tile grid is approximate."}
+                : "Open a group, pick a filter or tap a room to light up its places. Until then, only what's due shows. Positions follow our marked-up plan; the tile grid is approximate."}
           </p>
         </div>
         <div className="mt-lists">
@@ -146,13 +171,23 @@ export default function Maintenance() {
               <div className={`card mt-list ${k}`} key={k}>
                 <h3>{KINDS[k]} <span className="muted">{list.length}</span></h3>
                 <p className="muted mt-about">{ABOUT[k]}</p>
-                <ul>{list.map((t) => <TaskRow key={t.id} t={t} on={alone?.id === t.id} onShow={() => show(t.id)} onEdit={() => setEditing(t)} />)}</ul>
+                {areas.map((a) => {
+                  const group = list.filter((t) => t.area === a), g = `${k}|${a}`, late = group.filter((t) => isLate(t, today)).length;
+                  return group.length > 0 && (
+                    <div className="mt-group" key={a}>
+                      <button className="mt-group-head" aria-expanded={isOpen(g)} onClick={() => { setSolo(""); setFlipped(flipped.includes(g) ? flipped.filter((x) => x !== g) : [...flipped, g]); }}>
+                        <i aria-hidden>{isOpen(g) ? "▾" : "▸"}</i><b>{a}</b><span className="feat-n">{group.length}</span>{late > 0 && <span className="mt-late">{late} due</span>}
+                      </button>
+                      {isOpen(g) && <ul>{group.map((t) => <TaskRow key={t.id} t={t} on={alone?.id === t.id} onShow={() => show(t.id)} onEdit={() => setEditing(t)} />)}</ul>}
+                    </div>
+                  );
+                })}
               </div>
             );
           })}
           {removed.length > 0 && <button className="link" onClick={() => removed.forEach((t) => save("maintenance", { ...t, hidden: false }))}>Bring back {removed.length} removed</button>}
         </div>
-      </div>
+      </div></>}
       {editing && <TaskForm task={editing} areas={areas} onClose={() => setEditing(null)} />}
     </section>
   );
