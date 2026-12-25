@@ -73,7 +73,7 @@ export const SPOTS = {
     { room: CB, dot: [9300, 6919] }, { room: CB, dot: [10860, 6600] }, { room: CB, dot: [10855, 6250] },
   ] },
   floorTraps: { label: "Floor traps", shapes: [{ room: MB, dot: [12980, 6800], r: 130 }, { room: CB, dot: [10630, 6750], r: 130 }, { room: CB, dot: [9840, 6730], r: 130 }] },
-  toilets: { label: "Toilet bowls", shapes: [{ room: MB, area: rect(10991, 6330, 11681, 6710) }, { room: CB, area: rect(10210, 5460, 10900, 5840) }] },
+  toilets: { label: "Toilet bowls", shapes: [{ room: MB, area: rect(10991, 6322, 11691, 6718) }, { room: CB, area: rect(10200, 5452, 10900, 5848) }] },
   exhaustFans: { label: "Exhaust fans", shapes: [{ room: MB, area: rect(11610, 6900, 11910, 7060) }, { room: CB, area: rect(10350, 6900, 10650, 7060) }] },
   hood: { label: "Cooker hood", shapes: [{ room: K, area: rect(6052, 9170, 6948, 9650) }] },
   bathWindows: { label: "Bathroom windows", shapes: [{ room: MB, line: [[11578, 7035], [12382, 7035]] }, { room: CB, line: [[10200, 7035], [10801, 7035]] }] },

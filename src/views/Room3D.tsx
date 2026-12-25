@@ -571,7 +571,9 @@ function partGeometry(b: Part): THREE.BufferGeometry {
   if (b.shape === "prismZ") {
     // Drawn with plan y running backwards, then laid flat, so it comes out the right way up.
     const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-    const shape = new THREE.Shape(b.outline!.map(([x, y]) => new THREE.Vector2((x - cx) / 1000, (cy - y) / 1000)));
+    const pts = (o: [number, number][]) => o.map(([x, y]) => new THREE.Vector2((x - cx) / 1000, (cy - y) / 1000));
+    const shape = new THREE.Shape(pts(b.outline!));
+    if (b.hole) shape.holes.push(new THREE.Path(pts(b.hole)));
     return new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }).translate(0, 0, -h / 2).rotateX(-Math.PI / 2);
   }
   if (b.shape === "prismX" || b.shape === "prismY") {

@@ -1,4 +1,5 @@
 import type { Part, Piece } from "./furniture3d";
+import { washletS5Parts } from "./toilet3d";
 
 /**
  * The fit-out in the 3D view: what's drawn on our marked-up HDB plan (24 Dec 2026), piece by piece, so each can be
@@ -195,12 +196,6 @@ const desk = (w = 1400, d = 700): Part[] => [
   b(-w / 2, w / 2, -d / 2, d / 2, 715, 740, OAK, { rough: 0.55 }),
   ...[-1, 1].flatMap((s) => [b(s * (w / 2 - 200) - 40, s * (w / 2 - 200) + 40, -30, 30, 30, 715, BLACK), b(s * (w / 2 - 200) - 35, s * (w / 2 - 200) + 35, -d / 2 + 30, d / 2 - 30, 0, 30, BLACK)]),
   b(-307, 307, -190, -165, 860, 1215, BLACK, { rough: 0.3 }), b(-25, 25, -210, -190, 740, 1050, BLACK), b(-110, 110, -270, -100, 740, 750, BLACK),
-];
-/** A back-to-wall smart toilet, 385 wide and 690 deep. */
-const toilet = (): Part[] => [
-  b(-180, 180, -345, 120, 0, 390, WHITE, { shape: "round", r: 60, rough: 0.2 }), b(-190, 190, -230, 345, 230, 400, WHITE, { shape: "cylZ", rough: 0.2 }),
-  b(-190, 190, -345, 100, 390, 430, WHITE, { shape: "round", r: 18, rough: 0.2 }), b(-188, 188, -200, 340, 402, 432, "#ebeae6", { shape: "cylZ", rough: 0.25 }),
-  b(-190, 190, -345, -185, 390, 520, WHITE, { shape: "round", r: 25, rough: 0.2 }),
 ];
 /** A floating vanity with a one-piece basin top, w × d. */
 const vanity = (w: number, d: number): Part[] => {
@@ -439,7 +434,7 @@ function build(): Piece[] {
   // ── Bathrooms ──────────────────────────────────────────────────────────────
   at(MB, "Master vanity with integrated sink", { cat: "Bathroom", src: "plan", note: "800 × 450" }, 11216, 5660, 270, vanity(800, 450));
   at(MB, "Master bath mirror", { cat: "Bathroom", src: "meeting", quiet: true }, 11012, 5660, 270, mirror(330));
-  at(MB, "Master smart toilet", { cat: "Bathroom", src: "plan", note: "About 460 from its middle to the wall, 460 to the vanity" }, 11336, 6520, 270, toilet());
+  at(MB, "Master smart toilet", { cat: "Bathroom", src: "plan", note: "TOTO Washlet S5 (TCF34461GSG), a 382 × 533 mm seat, drawn on a TOTO C769CESI bowl. Needs a power point beside it. About 460 from its middle to the wall, 460 to the vanity" }, 11341, 6520, 270, washletS5Parts());
   plan(MB, "Master shower screen and kerb", { cat: "Doors & screens", src: "plan", passable: true, note: "Fixed 1.1 m glass; the shower is about 840 wide" }, [b(12395, 12405, 5880, 6979, 60, 2060, GLASS, { opacity: 0.35, rough: 0.05 }), b(12390, 12410, 5870, 5885, 60, 2060, BLACK), b(12390, 12410, 5880, 6979, 2060, 2075, BLACK), b(12365, 12435, 5240, 6979, 0, 60, "#c4c3bf")]);
   at(MB, "Master rain shower", { cat: "Bathroom", src: "meeting" }, 13180, 6420, 90, shower());
   // Open underneath: HDB's floor trap is in this corner (it's in the tour photos).
@@ -453,7 +448,7 @@ function build(): Piece[] {
 
   at(CB, "Common vanity with integrated sink", { cat: "Bathroom", src: "plan", note: "800 × 450" }, 9300, 6754, 180, vanity(800, 450));
   at(CB, "Common bath mirror", { cat: "Bathroom", src: "meeting", quiet: true }, 9300, 6958, 180, mirror(330));
-  at(CB, "Common toilet", { cat: "Bathroom", src: "plan", note: "Kept at HDB's position" }, 10555, 5650, 90, toilet());
+  at(CB, "Common toilet", { cat: "Bathroom", src: "plan", note: "TOTO Washlet S5 (TCF34461GSG), a 382 × 533 mm seat, drawn on a TOTO C769CESI bowl. Needs a power point beside it. Kept at HDB's position" }, 10550, 5650, 90, washletS5Parts());
   plan(CB, "Common shower screen and kerb", { cat: "Doors & screens", src: "plan", passable: true, note: "The shower is about 740 wide, with its floor trap inside the glass" }, [b(10145, 10155, 6060, 6979, 60, 2060, GLASS, { opacity: 0.35, rough: 0.05 }), b(10140, 10160, 6050, 6065, 60, 2060, BLACK), b(10140, 10160, 6060, 6979, 2060, 2075, BLACK), b(10115, 10185, 6060, 6979, 0, 60, "#c4c3bf"), b(10185, 10900, 6060, 6130, 0, 60, "#c4c3bf")]);
   at(CB, "Exhaust fan: common bathroom window", { cat: "Aircon & fans", src: "plan", note: "300 × 300, in the high window over the shower" }, 10500, 6975, 180, windowFan());
   at(CB, "Common rain shower", { cat: "Bathroom", src: "meeting" }, 10840, 6600, 90, shower());

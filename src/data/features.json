@@ -110,17 +110,18 @@
       "id": "room-3d-fitout",
       "name": "3D view: fit-out from the marked-up plan",
       "category": "Frontend — Pages & Navigation",
-      "description": "Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs unbroken from the entrance to the window settee: over the shelter door (one hollow leaf that opens together with the steel door), round the corner with a shoe bench facing the living room, along the shelter wall and across the TV wall with the TV flush in it. Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans, a floating sitting ledge in the master shower, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept.",
+      "description": "Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs unbroken from the entrance to the window settee: over the shelter door (one hollow leaf that opens together with the steel door), round the corner with a shoe bench facing the living room, along the shelter wall and across the TV wall with the TV flush in it. Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans and a TOTO Washlet S5 (TCF34461GSG) on a close-coupled bowl, a floating sitting ledge in the master shower, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
         "src/fitout3d.ts",
         "src/furniture3d.ts",
-        "src/model3d.ts"
+        "src/model3d.ts",
+        "src/toilet3d.ts"
       ],
       "addedOn": "2026-12-24",
-      "notes": "Positions are scaled off the drawing (≈); each piece says whether it's from the plan, the notes or a guess."
+      "notes": "Positions are scaled off the drawing (≈); each piece says whether it's from the plan, the notes or a guess. The Washlet's bowl (TOTO C769CESI) is assumed; its curves are by eye."
     },
     {
       "id": "room-3d-wind",
@@ -186,11 +187,12 @@
     {
       "id": "room-3d-openable",
       "name": "3D view: open cabinets, drawers and curtains",
-      "description": "Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it. Both bathrooms have HDB's two-panel folding door from the virtual tour, which folds and unfolds when tapped.",
+      "description": "Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it. Both bathrooms have HDB's two-panel folding door from the virtual tour, which folds and unfolds when tapped. Tap a toilet to lift its lid.",
       "files": [
         "src/fitout3d.ts",
         "src/furniture3d.ts",
-        "src/views/Room3D.tsx"
+        "src/views/Room3D.tsx",
+        "src/toilet3d.ts"
       ],
       "category": "Frontend — Pages & Navigation",
       "audience": "user",
@@ -2924,6 +2926,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-26",
+      "summary": "3D view: both toilets are now the TOTO Washlet S5 (TCF34461GSG), with a lid that lifts."
+    },
     {
       "date": "2026-12-26",
       "summary": "Maintenance: tasks for the whole flat (132 in all), and the section folds to one line with a group per area."

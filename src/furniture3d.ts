@@ -22,7 +22,7 @@ export type Part = {
    *  with rounded top corners and a dip in the middle, edges softened by r; piping = the cord round that slab's edges. */
   shape?: "box" | "round" | "cylX" | "cylY" | "panel" | "panelX" | "headboard" | "piping" | "prismX" | "prismY" | "prismZ" | "cylZ" | "lathe" | "tube"; r?: number;
   /** prismY = a flat shape of [x, z] points from y0 to y1 (prismX: [y, z], from x0 to x1), less its `hole`;
-   *  prismZ = the same lying flat, [x, y] points from z0 to z1; cylZ = an upright cylinder (oval if w and d differ);
+   *  prismZ = the same lying flat, [x, y] points from z0 to z1, less its `hole`; cylZ = an upright cylinder (oval if w and d differ);
    *  lathe = [radius, y] points turned round the part's middle along plan y. All in the piece's own mm. */
   outline?: [number, number][]; hole?: [number, number][];
   /** tube = a pipe of radius r through these [x, y, z] points. */
@@ -250,7 +250,7 @@ export function furnitureOf(home: Home, products: Product[]) {
 /** Pieces of the plan that stand for an item on the Buy list: the piece's label, and the item's name, brand and model. */
 const ON_LIST: [RegExp, RegExp][] = [
   [/^Shark TurboBlade/, /TF200|turboblade/i], [/" TV$/, /^TV\b/i], [/^Built-in oven$/, /^oven\b/i], [/^Aircon: /, /^air-?con/i], [/water heater$/, /^water heater/i], [/^Wi-Fi router$/, /^wi-?fi router/i],
-  [/^CCTV/, /^CCTV/i], [/^Dreame/, /dreame|robot/i], [/slatted gate$/, /\bgate\b/i], [/bath door$/, /^toilet door/i], [/^(Master|Common) vanity/, /^basin\b/i], [/king bed/i, /^bed\b(?! size)/i],
+  [/^CCTV/, /^CCTV/i], [/^Dreame/, /dreame|robot/i], [/slatted gate$/, /\bgate\b/i], [/bath door$/, /^toilet door/i], [/^(Master smart|Common) toilet$/, /washlet|TCF34461/i], [/^(Master|Common) vanity/, /^basin\b/i], [/king bed/i, /^bed\b(?! size)/i],
 ];
 const plain = (t: string) => t.replace(/[:(].*$/, "").replace(/\s*\d+$/, "").trim().toLowerCase();
 /** What to call a piece on the Buy list for it to be found: its label without its place, size or number. */
