@@ -2565,14 +2565,18 @@
       "id": "perf-pwa",
       "name": "Installable web app",
       "category": "Performance & Offline",
-      "description": "Web app manifest (standalone, theme colour, SVG icon, apple-touch-icon) lets the app be added to the home screen.",
+      "description": "Web app manifest (standalone, theme colour, koala builder icon in PNG sizes for iPhone and Android) lets the app be added to the home screen.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
         "public/manifest.webmanifest",
         "index.html",
-        "public/icon.svg"
+        "public/icon-48.png",
+        "public/icon-192.png",
+        "public/icon-512.png",
+        "public/icon-maskable-512.png",
+        "public/apple-touch-icon.png"
       ],
       "addedOn": "2026-11-16",
       "notes": "No service worker, so there is no offline mode."
@@ -2926,6 +2930,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-26",
+      "summary": "New app icon: the upside-down koala builder, on the home screen, browser tab, sign-in and sidebar."
+    },
     {
       "date": "2026-12-26",
       "summary": "3D view: both toilets are now the TOTO Washlet S5 (TCF34461GSG), with a lid that lifts."

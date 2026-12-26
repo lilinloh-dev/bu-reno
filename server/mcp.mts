@@ -145,7 +145,7 @@ function page(title: string, body: string, status = 200) {
 main{background:#fffdf9;border:1px solid #e7ddd0;border-radius:16px;padding:1.6rem;max-width:420px;box-shadow:0 4px 16px rgba(60,40,20,.08)}
 h1{font-size:1.3rem;margin:.6rem 0}p{color:#7b7067;line-height:1.5}form{display:flex;gap:.6rem;margin-top:1.2rem}
 button,a.btn{font:inherit;font-weight:600;border-radius:10px;padding:.6rem 1.1rem;border:1px solid #e7ddd0;background:#fff;cursor:pointer;color:inherit;text-decoration:none}
-button.primary{background:#8a5a3b;border-color:#8a5a3b;color:#fff8ef}</style></head><body><main><img src="/icon.svg" width="44" height="44" alt="">${body}</main></body></html>`,
+button.primary{background:#8a5a3b;border-color:#8a5a3b;color:#fff8ef}</style></head><body><main><img src="/icon-192.png" width="44" height="44" alt="">${body}</main></body></html>`,
     { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "frame-ancestors 'none'", "X-Frame-Options": "DENY" } });
 }
 

@@ -53,7 +53,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
 
   return (
     <main className="signin">
-      <img src="/icon.svg" alt="" width="56" height="56" />
+      <img src="/icon-192.png" alt="" width="56" height="56" />
       <h1>Reno HQ</h1>
       <p className="muted">Our renovation, in one place.</p>
       <div ref={btn} />
@@ -97,7 +97,7 @@ function Shell() {
   return (
     <div className="shell">
       <nav className="nav" aria-label="Sections">
-        <div className="brand"><img src="/icon.svg" alt="" width="28" height="28" /><b>Reno HQ</b></div>
+        <div className="brand"><img src="/icon-192.png" alt="" width="28" height="28" /><b>Reno HQ</b></div>
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => go(t.id)}>
             <i aria-hidden>{t.icon}</i><span>{t.label}</span>{t.id === "inbox" && fresh > 0 && <em>{fresh}</em>}

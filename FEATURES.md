@@ -405,8 +405,8 @@ Version 0.1.0 · Last updated 2026-12-26
   Files: `server/api.mts` · Added 2026-11-16
 
 ## Performance & Offline
-- **Installable web app** (`live`, user) — Web app manifest (standalone, theme colour, SVG icon, apple-touch-icon) lets the app be added to the home screen. _No service worker, so there is no offline mode._
-  Files: `public/manifest.webmanifest`, `index.html`, `public/icon.svg` · Added 2026-11-16
+- **Installable web app** (`live`, user) — Web app manifest (standalone, theme colour, koala builder icon in PNG sizes for iPhone and Android) lets the app be added to the home screen. _No service worker, so there is no offline mode._
+  Files: `public/manifest.webmanifest`, `index.html`, `public/icon-48.png`, `public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable-512.png`, `public/apple-touch-icon.png` · Added 2026-11-16
 - **Lazy-loaded thumbnails** (`live`, internal) — Thumbnails, idea covers, renders and document previews use loading="lazy"; tour views use small thumbnail files.
   Files: `src/ui.tsx`, `src/views/Rooms.tsx`, `src/views/Home.tsx` · Added 2026-11-16
 - **pdf.js loaded on demand** (`live`, internal) — pdfjs-dist and its worker are dynamically imported only when a PDF is added.
@@ -465,6 +465,7 @@ Version 0.1.0 · Last updated 2026-12-26
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-26 — New app icon: the upside-down koala builder, on the home screen, browser tab, sign-in and sidebar.
 - 2026-12-26 — 3D view: both toilets are now the TOTO Washlet S5 (TCF34461GSG), with a lid that lifts.
 - 2026-12-26 — Maintenance: tasks for the whole flat (132 in all), and the section folds to one line with a group per area.
 - 2026-12-25 — Home: maintenance and prevention tasks with how often, filters, and their places highlighted on the floor plan.
