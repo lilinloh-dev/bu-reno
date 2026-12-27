@@ -3,6 +3,7 @@ import { woosaBedParts } from "./bed3d";
 import { RS90F, rs90fParts } from "./fridge3d";
 import { WD12BB, wd12bbParts } from "./washer3d";
 import { FITOUT, PLAN_VERSION, type Category, type Source } from "./fitout3d";
+import { guessKind, shapeLook, shapeParts } from "./shapes3d";
 import type { Home, Place3D, Product } from "./types";
 
 /**
@@ -102,7 +103,7 @@ const MODELLED: { match: RegExp; dims: Dims; parts: (dims: Dims) => Part[]; star
   // The service yard's bottom right corner, as on our marked-up plan: under the worktop, 5 cm behind it for the hoses.
   { match: /WD12BB944/i, dims: WD12BB, parts: wd12bbParts, start: { room: "r_service_yard", x: 9762, y: 9110, rot: 180 } },
 ];
-const modelled = (p: Product) => MODELLED.find((k) => k.match.test(`${p.name} ${p.model ?? ""}`));
+export const modelled = (p: Product) => MODELLED.find((k) => k.match.test(`${p.name} ${p.model ?? ""}`));
 
 /** Buy list items our marked-up plan gives a spot to. The sofa faces the TV, its eyes about 2 m from it. */
 const PLANNED: { match: RegExp; start: Place3D }[] = [{ match: /HENDEL/i, start: { room: "r_living_dining", x: 2350, y: 3770, rot: 90 } }];
@@ -154,7 +155,7 @@ const isSofa = (p: Product) => /sofa|couch|settee|loveseat/i.test(`${p.name} ${p
 const about = (p: Product) => `${p.name} ${p.model ?? ""} ${p.specs ?? ""} ${p.colour ?? ""} ${p.notes ?? ""}`;
 
 /** Fabric and wood colours from what the item says about itself. */
-function fabricColor(text: string) {
+export function fabricColor(text: string) {
   const c: [RegExp, string][] = [
     [/cream|ivory|off.?white|boucl/i, "#e8dfcf"], [/\bwhite\b/i, "#efede8"], [/beige|oat|sand|linen/i, "#d6c6ab"],
     [/charcoal|dark grey|dark gray/i, "#55534f"], [/grey|gray/i, "#9a9893"], [/black/i, "#2f2d2b"], [/green|olive|sage/i, "#8a927a"],
@@ -162,7 +163,7 @@ function fabricColor(text: string) {
   ];
   return c.find(([re]) => re.test(text))?.[1] ?? "#cfc3b0";
 }
-const woodColor = (text: string) => (/walnut|dark wood/i.test(text) ? "#5b3a24" : /white oak|ash|light wood/i.test(text) ? "#c49a6c" : "#93623a");
+export const woodColor = (text: string) => (/walnut|dark wood/i.test(text) ? "#5b3a24" : /white oak|ash|light wood/i.test(text) ? "#c49a6c" : "#93623a");
 
 /** The words in a note that change how a sofa is drawn (its fabric, wood, seats and arms), and nothing else. */
 export const lookWords = (text?: string) => text?.match(/\d\s*-?\s*seat|bolster|roll(ed)?\s*arm|cylind|white oak|(light|dark) wood|wood|oak|walnut|teak|timber|ash|cream|ivory|off.?white|boucl|white|beige|oat|sand|linen|charcoal|dark gr[ea]y|gr[ea]y|black|green|olive|sage|blue|navy|brown|tan|cognac|leather|pink|blush|rose|terracotta|rust|orange/gi)?.join(", ");
@@ -171,8 +172,10 @@ export const lookWords = (text?: string) => text?.match(/\d\s*-?\s*seat|bolster|
 export function productParts(p: Product, dims: Dims): Part[] {
   const exact = modelled(p);
   if (exact) return exact.parts(dims);
-  if (isSofa(p)) return sofaParts(dims, about(p));
-  return [{ x0: -dims.w / 2, x1: dims.w / 2, y0: -dims.d / 2, y1: dims.d / 2, z0: 0, z1: dims.h, color: productColor(p) }];
+  // Without a chosen shape, sofas keep the look their words give them.
+  if (!p.shape3d && isSofa(p)) return sofaParts(dims, about(p));
+  const look = p.shape3d ?? { ...shapeLook(guessKind(p.name), about(p)), color: productColor(p) };
+  return shapeParts(look, dims, about(p));
 }
 
 /**
@@ -180,8 +183,8 @@ export function productParts(p: Product, dims: Dims): Part[] {
  * (one per seat), with bolster arms on wood side frames when it says so (rolled / bolster arms, wood base),
  * otherwise padded box arms on short legs.
  */
-export function sofaParts({ w, d, h }: Dims, text: string): Part[] {
-  const fabric = fabricColor(text), wood = woodColor(text), out: Part[] = [];
+export function sofaParts({ w, d, h }: Dims, text: string, look?: { color: string; wood: string }): Part[] {
+  const fabric = look?.color ?? fabricColor(text), wood = look?.wood ?? woodColor(text), out: Part[] = [];
   const W = w / 2, D = d / 2, add = (q: Part) => out.push({ rough: 0.95, ...q });
   const seats = Number(text.match(/(\d)\s*-?\s*seat/i)?.[1]) || Math.max(1, Math.min(4, Math.round(w / 700)));
   const bolsters = /bolster|roll(ed)?\s*arm|cylind/i.test(text);
@@ -221,15 +224,22 @@ export function sofaParts({ w, d, h }: Dims, text: string): Part[] {
 
   // Back cushions, one per seat, leaning back a little.
   const gap = 10, each = (2 * seatIn - gap * (seats - 1)) / seats, thick = Math.min(190, d * 0.2);
+  // Leaning lowers (or lifts) their top a little: made up for, so the sofa is exactly h tall.
+  const lean = (10 * Math.PI) / 180, bottom = seatTop - 10;
+  let top = h;
+  for (let k = 0; k < 6; k++) {
+    const r = Math.min(90, each / 2, (top - bottom) / 2, thick / 2);
+    top += h - ((top + bottom) / 2 + ((top - bottom) / 2 - r) * Math.cos(lean) + (thick / 2 - r) * Math.sin(lean) + r);
+  }
   for (let i = 0; i < seats; i++) {
     const x0 = -seatIn + i * (each + gap);
-    add({ x0, x1: x0 + each, y0: -D + back - 30, y1: -D + back - 30 + thick, z0: seatTop - 10, z1: h, color: fabric, shape: "round", r: 90, tilt: 10 });
+    add({ x0, x1: x0 + each, y0: -D + back - 30, y1: -D + back - 30 + thick, z0: bottom, z1: top, color: fabric, shape: "round", r: 90, tilt: 10 });
   }
   return out;
 }
 
 /** Every piece in the flat: the ones standing, the model pieces taken out, and the
- *  Buy list items that can be placed (confirmed ones, and any we have an exact model of) with their sizes. */
+ *  Buy list items that can be placed (confirmed ones, and any with a 3D model) with their sizes. */
 export function furnitureOf(home: Home, products: Product[]) {
   const layout = home.layout3d ?? {};
   const placed: Piece[] = [], removed: Piece[] = [];
@@ -238,7 +248,7 @@ export function furnitureOf(home: Home, products: Product[]) {
     const piece = at ? { ...m, room: at.room, x: at.x, y: at.y, rot: at.rot } : m;
     (at?.hidden ? removed : placed).push(piece);
   }
-  const confirmed = products.filter((p) => isConfirmed(p) || (p.status !== "dropped" && modelled(p))).map((p) => {
+  const confirmed = products.filter((p) => isConfirmed(p) || (p.status !== "dropped" && (p.shape3d || modelled(p)))).map((p) => {
     const dims = productDims(p), start = plannedSpot(p), place = savedSpot(layout[`p:${p.id}`], start) ?? start;
     const standing = dims && place && !place.hidden && ROOMS3D[place.room];
     if (standing) placed.push(productPiece(p, dims, place));

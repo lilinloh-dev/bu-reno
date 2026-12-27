@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { m } from "../plan";
 import { FLAT, NOTES, openingsFor, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
 import { isGuest, save, saveHome, useApp } from "../store";
 import { clampPlace, footprint, furnitureOf, gaps, isConfirmed, itemOf, listName, type Dims, type Part, type Piece } from "../furniture3d";
+import { downloadDxf3d, label, partGeometry } from "../mesh3d";
 import { CLOTH, skinTexture } from "../skins3d";
 import { airAt, inside, leadsOut, roomAt, walkStep } from "../walk3d";
 import { clippedAt, findSnap, type Snap } from "../snap3d";
@@ -14,6 +14,7 @@ import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
 import FloorPlan from "./FloorPlan";
 import Guide3D, { guideIsNew, type OnMove } from "./Guide3D";
 import Tour from "./Tour";
+import AddFurniture from "./AddFurniture";
 import { UpdateLayout, useFirstVersion } from "./LayoutHistory";
 import { hasTour } from "../tour";
 import { cost, href, PriceText, PRODUCT_STATUS, specLines } from "./Products";
@@ -41,7 +42,6 @@ const EYE = 1.6; // eye level, m
 const WALK_START = "r_entrance"; // where a walk of the whole flat begins
 const WALK_FOV = { in: 25, start: 70, out: 95 }; // field of view while walking (degrees): zoomed right in, at first, right out
 const WALL = "#f3f1ec", FRAME_WINDOW = "#4a4340", FRAME_DOOR = "#8a5a33", THRESHOLD = "#bdb5a9";
-const FONT = "system-ui, -apple-system, Segoe UI, sans-serif";
 
 const within = (o: { x0: number; y0: number; x1: number; y1: number }, [x, y]: Pt) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1;
 
@@ -105,24 +105,6 @@ function floorMaterials(): Record<FloorKind, THREE.MeshStandardMaterial> {
     yard: make(tileTexture(300, 600, "#d8d2c8"), 0.6),
     entrance: make(tileTexture(600, 300, "#8f8a84", 30), 0.6),
   };
-}
-
-/** A text label that always faces the camera, `h` metres tall. */
-function label(text: string, h = 0.16, strong = false, onTop = false) {
-  const c = document.createElement("canvas"), g = c.getContext("2d")!, px = 64;
-  g.font = `${strong ? 700 : 600} ${px}px ${FONT}`;
-  c.width = Math.ceil(g.measureText(text).width) + px; c.height = Math.round(px * 1.6);
-  g.font = `${strong ? 700 : 600} ${px}px ${FONT}`;
-  g.fillStyle = "rgba(255,253,249,.94)";
-  g.beginPath(); g.roundRect(0, 0, c.width, c.height, c.height / 2); g.fill();
-  g.fillStyle = "#3b2f26"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(text, c.width / 2, c.height / 2 + 3);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: !onTop, transparent: true }));
-  sprite.scale.set((h * c.width) / c.height, h, 1);
-  sprite.renderOrder = 10;
-  return sprite;
 }
 
 /**
@@ -527,19 +509,6 @@ function clearGroup(g: THREE.Object3D) {
   for (const c of [...g.children]) { disposeTree(c); g.remove(c); }
 }
 
-/** A headboard w × h standing on y = 0: straight sides, wide round shoulders and a shallow dip between two humps. */
-function headboardOutline(w: number, h: number) {
-  const W = w / 2, s = new THREE.Shape(), shoulder = h * 0.68, dip = h * 0.95;
-  s.moveTo(W, 0);
-  s.lineTo(W, shoulder);
-  s.bezierCurveTo(W, h * 0.9, W * 0.84, h, W * 0.62, h);
-  s.bezierCurveTo(W * 0.38, h, W * 0.24, dip, 0, dip);
-  s.bezierCurveTo(-W * 0.24, dip, -W * 0.38, h, -W * 0.62, h);
-  s.bezierCurveTo(-W * 0.84, h, -W, h * 0.9, -W, shoulder);
-  s.lineTo(-W, 0);
-  return s;
-}
-
 /** Lays a repeating cloth over a part at its real size (`tile` metres a repeat), each face from straight on. */
 function clothUv(from: THREE.BufferGeometry, tile: number) {
   const geo = from.index ? from.toNonIndexed() : from;
@@ -557,59 +526,6 @@ function clothUv(from: THREE.BufferGeometry, tile: number) {
     });
   }
   return geo;
-}
-
-/** A part's shape in metres, centred on itself (three's y is up, z is plan y). */
-function partGeometry(b: Part): THREE.BufferGeometry {
-  const w = (b.x1 - b.x0) / 1000, h = (b.z1 - b.z0) / 1000, d = (b.y1 - b.y0) / 1000;
-  if (b.shape === "cylY" || b.shape === "cylX") {
-    const along = b.shape === "cylY" ? d : w, r = Math.min(h, b.shape === "cylY" ? w : d) / 2;
-    const g = new THREE.CylinderGeometry(r, r, along, 32);
-    return b.shape === "cylY" ? g.rotateX(Math.PI / 2) : g.rotateZ(Math.PI / 2);
-  }
-  if (b.shape === "cylZ") return new THREE.CylinderGeometry(0.5 * (b.taper ?? 1), 0.5, h, 32).scale(w, 1, d);
-  if (b.shape === "prismZ") {
-    // Drawn with plan y running backwards, then laid flat, so it comes out the right way up.
-    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-    const pts = (o: [number, number][]) => o.map(([x, y]) => new THREE.Vector2((x - cx) / 1000, (cy - y) / 1000));
-    const shape = new THREE.Shape(pts(b.outline!));
-    if (b.hole) shape.holes.push(new THREE.Path(pts(b.hole)));
-    return new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }).translate(0, 0, -h / 2).rotateX(-Math.PI / 2);
-  }
-  if (b.shape === "prismX" || b.shape === "prismY") {
-    // prismX is drawn with y running backwards, then turned, so its thickness runs along x.
-    const X = b.shape === "prismX", mid = X ? (b.y0 + b.y1) / 2 : (b.x0 + b.x1) / 2, midZ = (b.z0 + b.z1) / 2;
-    const pts = (o: [number, number][]) => o.map(([a, z]) => new THREE.Vector2(((X ? -1 : 1) * (a - mid)) / 1000, (z - midZ) / 1000));
-    const shape = new THREE.Shape(pts(b.outline!)), depth = X ? w : d;
-    if (b.hole) shape.holes.push(new THREE.Path(pts(b.hole)));
-    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
-    return X ? g.rotateY(Math.PI / 2) : g;
-  }
-  if (b.shape === "lathe") {
-    const mid = (b.y0 + b.y1) / 2;
-    return new THREE.LatheGeometry(b.outline!.map(([r, y]) => new THREE.Vector2(r / 1000, (y - mid) / 1000)), 72).rotateX(Math.PI / 2);
-  }
-  if (b.shape === "tube") {
-    const c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2];
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(b.path!.map(([x, y, z]) => new THREE.Vector3((x - c[0]) / 1000, (z - c[2]) / 1000, (y - c[1]) / 1000))), 120, (b.r ?? 10) / 1000, 12);
-  }
-  if (b.shape === "panel") return new THREE.PlaneGeometry(w, h);
-  if (b.shape === "panelX") return new THREE.PlaneGeometry(d, h).rotateY(-Math.PI / 2);
-  if (b.shape === "headboard" || b.shape === "piping") {
-    const r = (b.r ?? 20) / 1000, outline = headboardOutline(d, h);
-    // Drawn flat, then turned to stand across plan y with its thickness along x.
-    if (b.shape === "headboard") {
-      return new THREE.ExtrudeGeometry(outline, { depth: w - 2 * r, bevelSize: r, bevelOffset: -r, bevelThickness: r, bevelSegments: 6, curveSegments: 24 })
-        .translate(0, -h / 2, r - w / 2).rotateY(Math.PI / 2);
-    }
-    const k = 1 - (0.6 * r) / d, cords = [-1, 1].map((s) => {
-      const at = outline.getSpacedPoints(160).slice(0, -1).map((p) => new THREE.Vector3(p.x * k, p.y * k - h / 2, s * (w / 2 - 0.3 * r)));
-      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(at), 320, 0.004, 6);
-    });
-    return mergeGeometries(cords)!.rotateY(Math.PI / 2);
-  }
-  if (b.shape === "round") return new RoundedBoxGeometry(w, h, d, 4, Math.min((b.r ?? 30) / 1000, w / 2, h / 2, d / 2) * 0.999);
-  return new THREE.BoxGeometry(w, h, d);
 }
 
 /** Spreads a skin over a whole piece's front: each corner's place in the picture is its place on the piece. */
@@ -863,7 +779,7 @@ const HOLD_MS = 450;
 /** Where the tools drop down over the model instead of sitting in the bar (matches styles.css). */
 const SMALL_VIEW = "(max-width: 700px), (max-height: 500px)";
 
-export default function Room3D({ roomId, onClose }: { roomId: string; onClose: () => void }) {
+export default function Room3D({ roomId, piece, onClose }: { roomId: string; /** A piece to open on, ready to arrange. */ piece?: string; onClose: () => void }) {
   const { rooms } = useApp();
   const names = useMemo(() => {
     const byId = new Map(rooms.map((r) => [r.id, r.name]));
@@ -886,7 +802,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const [showFurniture, setShowFurniture] = useState(() => localStorage.getItem("reno.3dFurniture") !== "off");
   const [showLabels, setShowLabels] = useState(() => localStorage.getItem("reno.3dLabels") !== "off");
   /** The hands-on guide to moving around: by itself the first time, then from Tools. */
-  const [guide, setGuide] = useState(guideIsNew);
+  const [guide, setGuide] = useState(() => !piece && guideIsNew());
   const didMove = useRef<OnMove>(() => {});
   const [showInfo, setShowInfo] = useState(() => innerWidth > 700 && !guide);
   /** Whether the tools are out: tucked away behind "Tools »" to begin with on a phone. */
@@ -917,8 +833,12 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const windows = useMemo(() => sunWindows(yardOpen, names), [yardOpen, names]);
   const sunNow = useRef<SunState | null>(null);
   sunNow.current = sunOn ? { day: sunDay, min: sunMin, north, windows: flat || walk ? windows : windows.filter((w) => w.room === focus) } : null;
-  const [arrange, setArrange] = useState(false);
+  const [arrange, setArrange] = useState(!!piece);
   const [selected, setSelected] = useState<string | null>(null);
+  /** A piece just placed, to have selected once its room shows. */
+  const placed = useRef(piece ? { room: roomId, key: piece } : null);
+  /** Adding furniture from a shop's page. */
+  const [adding, setAdding] = useState(false);
   /** Where the piece being dragged is right now (saved when it's let go). */
   const [dragAt, setDragAt] = useState<{ key: string; x: number; y: number } | null>(null);
   /** The ruler: on or off, its measurements (in the scene's metres), and whether the first end is down. */
@@ -938,8 +858,8 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   /** Saving the layout as a new version for the mood board. */
   const [updating, setUpdating] = useState(false);
   useFirstVersion();
-  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating, guide });
-  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating, guide };
+  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding, guide });
+  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding, guide };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
   const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
   const close = useRef(onClose);
@@ -952,14 +872,14 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   useEffect(() => { if (layers) { setArrange(false); setMeasure(false); setSunOn(false); setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [layers]);
   useEffect(() => { if (sunOn) { setArrange(false); setMeasure(false); setLayers(false); setShowInfo(true); } }, [sunOn]);
   // (Closed a moment later, so the Esc that closes the tour doesn't close this view too.) The page stays still under both.
-  useEffect(() => { if (!touring && !updating) document.body.style.overflow = "hidden"; }, [touring, updating]);
+  useEffect(() => { if (!touring && !updating && !adding) document.body.style.overflow = "hidden"; }, [touring, updating, adding]);
   useEffect(() => { setPicked(null); }, [arrange, measure, sceneId]);
   useEffect(() => {
     if (!justHid) return;
     const t = setTimeout(() => setJustHid(null), 8000);
     return () => clearTimeout(t);
   }, [justHid]);
-  useEffect(() => { setSelected(null); setArrange((a) => a && !flat && !walk); setRulers([]); setPending(false); }, [sceneId]);
+  useEffect(() => { setSelected(placed.current?.room === sceneId ? placed.current.key : null); setArrange((a) => a && !flat && !walk); setRulers([]); setPending(false); }, [sceneId]);
   useEffect(() => { localStorage.setItem("reno.3dWalls", low ? "low" : "full"); api.current?.room.setLow(low); }, [low]);
   useEffect(() => { api.current?.setView(viewNow); }, [viewNow]);
 
@@ -1489,6 +1409,12 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
     saveHome({ layout3d: layout });
     setSelected(`p:${product.id}`);
   }
+  /** Shows a piece just added from a shop's page where it was put, ready to move. */
+  function showPlaced(room: string, key: string) {
+    placed.current = { room, key };
+    if (off.has(key)) { const next = new Set(off); next.delete(key); setOff(next); }
+    setAdding(false); setView("overview"); setFocus(room); setArrange(true); setSelected(key);
+  }
   function downloadDxf() {
     const url = URL.createObjectURL(new Blob([planDxf(furniture.placed, off, yardOpen, names)], { type: "application/dxf" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: "reno-plan.dxf" });
@@ -1529,6 +1455,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
   const toolOn = measure || sunOn || layers || arrange;
   useEffect(() => { if (toolOn && guide) endGuide(); }, [toolOn]);
 
+  const closeAdding = useCallback(() => { setTimeout(() => setAdding(false)); }, []);
   const closeUpdate = useCallback(() => { setTimeout(() => setUpdating(false)); }, []);
   const at = walk ? here : focus;
   const size = at === WHOLE_FLAT ? null : roomSize(at);
@@ -1569,6 +1496,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
           )}
           <span className="grow" />
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
+          {!isGuest() && <button className="tour-plan-btn" onClick={() => { setLayers(false); setMeasure(false); setSunOn(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
           <button className="tour-plan-btn" onClick={() => { setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining"); tuck(); }}>📷 Virtual tour</button>
           <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => { setMeasure(!measure); tuck(); }} aria-pressed={measure}>📏 Measure</button>
           <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => { setSunOn(!sunOn); tuck(); }} aria-pressed={sunOn}>☀️ Sunlight</button>
@@ -1644,6 +1572,7 @@ export default function Room3D({ roomId, onClose }: { roomId: string; onClose: (
       {walk && !error && <Stick to={stick.current} />}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>
+    {adding && <AddFurniture room={at === WHOLE_FLAT || at === "r_entrance" || at === "r_corridor" ? undefined : at} onClose={closeAdding} onPlaced={showPlaced} />}
     {updating && <UpdateLayout placed={furniture.placed} off={off} yardOpen={yardOpen} onClose={closeUpdate} />}
     {touring && <Tour startRoom={touring} onClose={() => setTimeout(() => setTouring(null))} />}
   </>);
@@ -1755,6 +1684,7 @@ function PieceCard({ piece, product: p, room, at, host, onClose, onHide }: {
       {!p && !isGuest() && <p className="muted">No brand or price yet. Add “{listName(piece)}” to the Buy list and they'll show here.</p>}
       <div className="arr-actions">
         <button className="primary" onClick={onHide}>Hide</button>
+        {p && !isGuest() && <button onClick={() => downloadDxf3d(piece.parts, p.name)}>⬇ 3D CAD</button>}
         {p?.link && <a className="button-like" href={href(p.link)} target="_blank" rel="noreferrer">Shop page ↗</a>}
       </div>
     </div>
@@ -1914,7 +1844,7 @@ function ArrangePanel(props: {
       )}
 
       <h4>From the Buy list</h4>
-      {confirmed.length === 0 && <p className="muted">Nothing confirmed yet. Items marked Decided, Ordered or Delivered show up here to place, with their size.</p>}
+      {confirmed.length === 0 && <p className="muted">Nothing here yet. Add one with 🛒 Furniture from online; items marked Decided, Ordered or Delivered show up here too.</p>}
       <ul className="arr-list">
         {confirmed.map(({ product: p, dims, place }) => (
           <li key={p.id}>

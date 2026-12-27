@@ -1,7 +1,7 @@
 import * as auth from "./lib/auth.mts";
 import * as db from "./lib/store.mts";
 import { createRender, RenderError } from "./lib/render.mts";
-import { addPhotoToInbox, addToInbox, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_PDF_BYTES } from "./lib/inbox.mts";
+import { addPhotoToInbox, addToInbox, fetchPage, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_PDF_BYTES, publicUrl, storeRemoteImage } from "./lib/inbox.mts";
 import { handleUpload } from "./lib/upload.mts";
 import * as board from "./lib/board.mts";
 import { generateJson, hasGemini, imageModel, type Part } from "./lib/gemini.mts";
@@ -144,6 +144,26 @@ export default async (req: Request) => {
           await db.deleteImage(parts[1]);
           return json({ ok: true });
         }
+      }
+    }
+
+    // ---- furniture from a shop's page: its text, and a photo from it. No AI. ----
+    if ((route === "POST page" || route === "POST page-image") && parts.length === 1) {
+      const link = publicUrl(((await req.json()) as { url?: string }).url);
+      if (!link) return fail(400, "That doesn't look like a web link");
+      if (parts[0] === "page-image") {
+        const id = await storeRemoteImage(link.href);
+        return id ? json({ id }) : fail(422, "Couldn't save that photo");
+      }
+      try {
+        const page = await fetchPage(link);
+        // Someone else's page: sent as plain text so it can never run as ours.
+        return new Response(page.bytes, { headers: {
+          "Content-Type": "text/plain", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'", "Cache-Control": "no-store",
+          "X-Page-Url": page.url, "X-Page-Charset": page.charset,
+        } });
+      } catch (e) {
+        return fail(422, e instanceof Error && e.name === "Error" ? e.message : "The shop's site didn't answer");
       }
     }
 

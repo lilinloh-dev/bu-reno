@@ -21,7 +21,7 @@ export function buildFlat(home: Home, rooms: Room[], products: Product[], layout
     rooms: rooms.map((r) => ({ id: r.id, name: r.name, order: r.order })),
     products: products.filter((p) => used.has(p.id)).map((p): Product => ({
       id: p.id, name: clean(p.name) || p.name, kind: p.kind, status: p.status, brand: p.brand, model: p.model, supplier: p.supplier, link: p.link,
-      specs: clean(p.specs), size: p.size, dims: p.dims, colour: p.colour, warranty: clean(p.warranty), qty: p.qty, createdAt: p.createdAt, images: [],
+      specs: clean(p.specs), size: p.size, dims: p.dims, shape3d: p.shape3d, colour: p.colour, warranty: clean(p.warranty), qty: p.qty, createdAt: p.createdAt, images: [],
       notes: lookWords(p.notes), // our notes stay private; only the words that shape and colour the model go
       ...(opts.hidePrices ? {} : { price: p.price, priceLow: p.priceLow, priceHigh: p.priceHigh }),
     })),

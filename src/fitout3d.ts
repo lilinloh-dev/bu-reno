@@ -60,7 +60,7 @@ type CabinetLook = {
  * Hollow cabinets filling a box, with a set-back plinth if they stand on the floor, and `cols` × `rows` handleless
  * fronts on one side. The fronts open when tapped: doors swing (in pairs), drawers and pull-outs slide.
  */
-function cabinet(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, face: Face, cols: number, o: CabinetLook = {}): Part[] {
+export function cabinet(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, face: Face, cols: number, o: CabinetLook = {}): Part[] {
   const { rows = 1, color = OAK, body = OAK_DARK } = o, T = 20, S = 18, GAP = 4, out: Part[] = [];
   const along = face === "up" || face === "down", l0 = along ? x0 : y0, l1 = along ? x1 : y1, D = along ? y1 - y0 : x1 - x0;
   // l runs along the front, p from the back (0) to the front (D).

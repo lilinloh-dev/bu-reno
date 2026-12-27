@@ -1,7 +1,19 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, lazy, Suspense, useMemo, useState } from "react";
 import { api, imgUrl, load, money, remove, reportError, save, uid, useApp } from "../store";
 import type { Expense, Product, ProductPlace, ProductStatus, ProductType } from "../types";
 import { confirmDelete, Empty, Field, Images, Lightbox, Modal } from "../ui";
+
+const AddFurniture = lazy(() => import("./AddFurniture"));
+const Room3D = lazy(() => import("./Room3D"));
+/** Furniture from a shop's page (or this item) into the 3D view, which then opens on it. */
+function In3D({ product, room, onClose }: { product?: Product; room?: string; onClose: () => void }) {
+  const [at, setAt] = useState<{ room: string; key: string } | null>(null);
+  return (
+    <Suspense fallback={null}>
+      {at ? <Room3D roomId={at.room} piece={at.key} onClose={onClose} /> : <AddFurniture product={product} room={room} onClose={onClose} onPlaced={(r, key) => setAt({ room: r, key })} />}
+    </Suspense>
+  );
+}
 
 export const PRODUCT_STATUS: Record<ProductStatus, string> = {
   considering: "Considering", decided: "Decided", ordered: "Ordered", delivered: "Delivered", dropped: "Dropped",
@@ -347,6 +359,7 @@ type SortKey = "name" | "brand" | "supplier" | "room" | "cost" | "need" | "statu
 
 export function ProductCard({ p, room, onEdit }: { p: Product; room?: string; onEdit: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
+  const [in3d, setIn3d] = useState(false);
   const specs = specLines(p.specs);
   return (
     <article className={`card buy ${p.status}`}>
@@ -369,6 +382,8 @@ export function ProductCard({ p, room, onEdit }: { p: Product; room?: string; on
         {p.dislikes && <div className="note worry"><b>Dislikes</b><p className="pre">{p.dislikes}</p></div>}
       </div>
       <ProductTypes p={p} />
+      {p.status !== "dropped" && <div className="buy-types"><button className="small" onClick={() => setIn3d(true)}>🧊 3D model</button></div>}
+      {in3d && <In3D product={p} onClose={() => setIn3d(false)} />}
       {p.link && <a className="idea-src" href={href(p.link)} target="_blank" rel="noreferrer">Product page ↗</a>}
       {open !== null && <Lightbox ids={p.images} start={open} onClose={() => setOpen(null)} />}
     </article>
@@ -428,6 +443,7 @@ const STARTER: Array<[string, string, "need" | "nice", Partial<Product>?]> = [
 export default function Products({ embedded }: { embedded?: boolean }) {
   const { products, rooms, user } = useApp();
   const [editing, setEditing] = useState<Product | null>(null);
+  const [online, setOnline] = useState(false);
   const [status, setStatus] = useState<"active" | ProductStatus>("active");
   const [filters, setFiltersState] = useState<Filters>(loadFilters);
   const setFilters = (f: Filters) => { setFiltersState(f); localStorage.setItem(FILTERS_KEY, JSON.stringify(f)); };
@@ -506,8 +522,10 @@ export default function Products({ embedded }: { embedded?: boolean }) {
         </div>
         <span className="grow" />
         {products.length > 0 && missingStarter.length === STARTER.length && <button className="link" onClick={importStarter}>Import appliance list</button>}
+        <button onClick={() => setOnline(true)}>🛒 From online</button>
         <button className="primary" onClick={() => setEditing(blankProduct())}>+ Add item</button>
       </div>
+      {online && <In3D onClose={() => setOnline(false)} />}
 
       {showFilters && <div id="buy-filters"><FilterPanel f={filters} set={setFilters} products={products} rooms={rooms} /></div>}
       {products.length > 0 && (active > 0 || status !== "active") && <p className="muted buy-count" role="status">Showing {list.length} of {products.length} items.</p>}
@@ -532,6 +550,7 @@ export function RoomFurniture({ room }: { room: { id: string; name: string } }) 
   const { products, rooms } = useApp();
   const [editing, setEditing] = useState<Product | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [online, setOnline] = useState(false);
   // Items with no room (or a room since deleted) belong to the Whole home room, if there is one.
   const isWhole = /whole/i.test(room.name);
   const placed = (p: Product) => places(p).filter((x) => x.roomId && rooms.some((r) => r.id === x.roomId));
@@ -550,8 +569,10 @@ export function RoomFurniture({ room }: { room: { id: string; name: string } }) 
         <span className="muted ck-sum">{confirmed.length} confirmed{total ? ` · ${money(total)}` : ""}</span>
         <span className="grow" />
         {considering.length > 0 && <button className="link" onClick={() => setShowAll(!showAll)}>{showAll ? "Confirmed only" : `Show ${considering.length} still considering`}</button>}
+        <button onClick={() => setOnline(true)}>🛒 From online</button>
         <button onClick={() => setEditing({ ...blankProduct(), roomId: isWhole ? undefined : room.id })}>+ Item</button>
       </div>
+      {online && <In3D room={room.id} onClose={() => setOnline(false)} />}
       {shown.length === 0
         ? <p className="muted">{considering.length ? `Nothing confirmed yet. ${considering.length} item${considering.length === 1 ? "" : "s"} still being considered.` : "Nothing on the list for this room yet. Add an item, or tick a type in the checklist and tap + Furniture."}</p>
         : <div className="buy-grid">{shown.map((p) => <ProductCard key={p.id} p={p} room={p.rooms?.length ? placeText(p, roomName) : room.name} onEdit={() => setEditing(p)} />)}</div>}

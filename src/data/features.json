@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-26",
+  "lastUpdated": "2026-12-27",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -459,6 +459,23 @@
       "addedOn": "2026-12-10"
     },
     {
+      "id": "furniture-models",
+      "name": "3D furniture models from measurements",
+      "category": "Frontend — UI & Interactions",
+      "description": "Builds 21 kinds of furniture (sofas, L-shaped sofas, beds, tables, desks, cabinets, wardrobes, shelves, rugs, lamps…) or a plain box at the exact width, depth and height, in chosen colours, with doors and drawers that open. Preview to turn round, and a 3D CAD file (.dxf, millimetres, 1:1).",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/shapes3d.ts",
+        "src/mesh3d.ts",
+        "src/views/ModelPreview.tsx",
+        "src/furniture3d.ts"
+      ],
+      "addedOn": "2026-12-27",
+      "notes": "The overall size is exact; legs, cushions and doors are typical of the kind, not copied from the product."
+    },
+    {
       "id": "buy-add-to-spend",
       "name": "Add buy-list item to Spending",
       "category": "Frontend — UI & Interactions",
@@ -758,6 +775,23 @@
       ],
       "addedOn": "2026-12-10",
       "notes": "Sizes marked ≈ are scaled off HDB's drawing rather than labelled."
+    },
+    {
+      "id": "furniture-from-online",
+      "name": "Furniture from online",
+      "category": "Frontend — UI & Interactions",
+      "description": "🛒 From online (Furniture lists and the 3D view): paste a shop's link and it reads the name, brand, colour, price, photo and size off the page, or paste the product details, or type the size. Saves the item on the Buy list and stands it in the 3D view, even while considering. 🧊 3D model on a card does the same for an item already listed. No AI is used.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "src/views/AddFurniture.tsx",
+        "src/readProduct.ts",
+        "src/views/Products.tsx",
+        "src/views/Room3D.tsx"
+      ],
+      "addedOn": "2026-12-27",
+      "notes": "Some shops block reading or show sizes only in a picture: paste or type those. The size always shows for checking."
     },
     {
       "id": "rooms-hdb-views",
@@ -1205,6 +1239,20 @@
         "src/views/Spend.tsx"
       ],
       "addedOn": "2026-11-16"
+    },
+    {
+      "id": "furniture-autoplace",
+      "name": "Suggested spots for furniture",
+      "category": "Frontend — UI & Interactions",
+      "description": "Finds up to eight spots in a room by rules, best first, with reasons and warnings: free floor, doors and a walkway kept clear, back to a wall, room in front, windows and cabinet doors left clear, sofa facing the TV, bedside table by the headboard. Offers to swap out the same kind of piece, and names other rooms when nothing fits.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/autoplace.ts",
+        "src/views/AddFurniture.tsx"
+      ],
+      "addedOn": "2026-12-27"
     },
     {
       "id": "inline-rename",
@@ -1709,6 +1757,20 @@
       ],
       "addedOn": "2026-11-16",
       "notes": "Photo bodies added 2026-12-10."
+    },
+    {
+      "id": "api-page",
+      "name": "POST /api/page and /api/page-image",
+      "category": "Backend — API & Server Logic",
+      "description": "Fetches a shop's page (as plain text, up to 5 MB) for the browser to read, and saves a product photo from it. Signed in only; public http(s) hosts only, checked again at each redirect of a page.",
+      "audience": "developer",
+      "status": "live",
+      "layer": "backend",
+      "files": [
+        "server/api.mts",
+        "server/lib/inbox.mts"
+      ],
+      "addedOn": "2026-12-27"
     },
     {
       "id": "api-render",
@@ -2930,6 +2992,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-27",
+      "summary": "Furniture from online: read a shop's link, build a 3D model at its exact size (with a CAD file) and suggest spots in the flat, without AI."
+    },
     {
       "date": "2026-12-26",
       "summary": "New app icon: the upside-down koala builder, on the home screen, browser tab, sign-in and sidebar."

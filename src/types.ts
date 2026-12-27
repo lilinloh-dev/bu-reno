@@ -145,6 +145,8 @@ export type ProductPlace = { roomId: string; qty: number };
 export type ProductStatus = "considering" | "decided" | "ordered" | "delivered" | "dropped";
 /** Pros and cons may start with a category, e.g. "Cost: Cheap" (see TYPE_CATEGORIES). */
 export type ProductType = { name: string; pros: string[]; cons: string[] };
+/** `color` is the main finish, `wood` the frame and legs; `side` is where an L-shaped sofa's long part is, seen from the front. */
+export type Shape3D = { kind: string; color: string; wood: string; side: "left" | "right" };
 /** A piece of furniture, an appliance or anything else we're buying for the home. */
 export type Product = {
   id: string; name: string; kind: string; roomId?: string; status: ProductStatus; necessity?: "need" | "nice";
@@ -154,7 +156,8 @@ export type Product = {
   /** Set only when the item goes in more than one room: how many in each ("" = whole home).
    *  roomId is then the first room and qty the total, so older readers still work. */
   rooms?: ProductPlace[];
-    specs?: string; size?: string; /** Width × depth × height (mm) for the 3D view, when `size` doesn't say. */ dims?: { w: number; d: number; h: number }; colour?: string; warranty?: string; deliveryOn?: string;
+    specs?: string; size?: string; /** Width × depth × height (mm) for the 3D view, when `size` doesn't say. */ dims?: { w: number; d: number; h: number };
+  /** How its 3D model is built (src/shapes3d.ts). Set once it's been put in the 3D view, which then shows it even while considering. */ shape3d?: Shape3D; colour?: string; warranty?: string; deliveryOn?: string;
   dislikes?: string; notes?: string; images: string[];
   /** Types of this item to choose between (e.g. pedestal vs vanity basin), each with short pros and cons. */
   types?: ProductType[];

@@ -13,6 +13,50 @@ async function fetchWithTimeout(u: string, ms = 6000) {
   return fetch(u, { signal: AbortSignal.timeout(ms), headers: { "User-Agent": "Mozilla/5.0 (compatible; link-preview)" } });
 }
 
+/** A link to a public web page: http(s), a real host name and the usual port. */
+export function publicUrl(raw: unknown): URL | null {
+  try {
+    const u = new URL(String(raw).trim());
+    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    const ok = /^https?:$/.test(u.protocol) && !u.port && !u.username && !u.password && /\.[a-z][a-z0-9-]+$/.test(host) && !/\.(local|localhost|internal|lan|home|arpa)$/.test(host);
+    return ok ? u : null;
+  } catch {
+    return null;
+  }
+}
+
+const MAX_PAGE_BYTES = 5 * 1024 * 1024;
+/** A shop's page as it is, for the browser to pick the product out of (reading it here would use up the Worker's processing time). */
+export async function fetchPage(from: URL): Promise<{ bytes: Uint8Array; charset: string; url: string }> {
+  let at = from, r: Response;
+  for (let hops = 0; ; hops++) {
+    r = await fetch(at.href, { redirect: "manual", signal: AbortSignal.timeout(10_000), headers: { "User-Agent": "Mozilla/5.0 (compatible; link-preview)", Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-SG,en;q=0.9" } });
+    const to = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+    if (!to) break;
+    await r.body?.cancel();
+    const next = publicUrl(new URL(to, at).href);
+    if (!next || hops >= 5) throw new Error("That link leads somewhere that can't be read");
+    at = next;
+  }
+  const type = r.headers.get("content-type") || "";
+  if (!r.ok || !/html/i.test(type)) {
+    await r.body?.cancel();
+    throw new Error(r.ok ? "That link isn't a web page" : `The shop's site didn't let us read it (${r.status})`);
+  }
+  const chunks: Uint8Array[] = [], reader = r.body!.getReader();
+  let size = 0;
+  while (size < MAX_PAGE_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); size += value.byteLength;
+  }
+  if (size >= MAX_PAGE_BYTES) await reader.cancel();
+  const bytes = new Uint8Array(size);
+  let o = 0;
+  for (const c of chunks) { bytes.set(c, o); o += c.byteLength; }
+  return { bytes, charset: type.match(/charset=["']?([\w-]+)/i)?.[1] || "utf-8", url: at.href };
+}
+
 /** Downloads a public image and stores it; undefined if it isn't a usable image. */
 export async function storeRemoteImage(u: string): Promise<string | undefined> {
   try {

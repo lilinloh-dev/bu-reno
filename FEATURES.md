@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-26
+Version 0.1.0 · Last updated 2026-12-27
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -22,10 +22,10 @@ Version 0.1.0 · Last updated 2026-12-26
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 26 | 26 | 0 |
-| Frontend — UI & Interactions | 61 | 61 | 0 |
+| Frontend — UI & Interactions | 64 | 64 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
-| Backend — API & Server Logic | 10 | 10 | 0 |
+| Backend — API & Server Logic | 11 | 11 | 0 |
 | Backend — MCP / Agent Tools | 20 | 20 | 0 |
 | Data & Database | 9 | 9 | 0 |
 | Integrations & Third-party Services | 9 | 9 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-26
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **195** | **194** | **1** |
+| **Total** | **199** | **198** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -99,6 +99,8 @@ Version 0.1.0 · Last updated 2026-12-26
   Files: `src/views/Tour.tsx` · Added 2026-12-10
 - **360° look-around controls** (`live`, user) — Drag to look around, pinch or mouse wheel to zoom (35–105° field of view), arrow keys to turn, Escape to close.
   Files: `src/views/Tour.tsx` · Added 2026-12-10
+- **3D furniture models from measurements** (`live`, user) — Builds 21 kinds of furniture (sofas, L-shaped sofas, beds, tables, desks, cabinets, wardrobes, shelves, rugs, lamps…) or a plain box at the exact width, depth and height, in chosen colours, with doors and drawers that open. Preview to turn round, and a 3D CAD file (.dxf, millimetres, 1:1). _The overall size is exact; legs, cushions and doors are typical of the kind, not copied from the product._
+  Files: `src/shapes3d.ts`, `src/mesh3d.ts`, `src/views/ModelPreview.tsx`, `src/furniture3d.ts` · Added 2026-12-27
 - **Add buy-list item to Spending** (`live`, user) — Turns an item into a Spend record and keeps its amount in step with the price on later saves.
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Archive ideas** (`live`, user) — Each idea card has Archive beside Remove: an archived idea is hidden from the room's ideas, the plan's idea counts and tooltips, the room chips, the mood board and the render's default picks, but kept. Show N archived lists a room's archived ideas, each with Unarchive. The connector's save_idea takes archived, and get_overview counts archived ideas per room.
@@ -141,6 +143,8 @@ Version 0.1.0 · Last updated 2026-12-26
   Files: `public/plan`, `src/plan.ts`, `src/views/FloorPlan.tsx`, `src/views/Rooms.tsx` · Added 2026-12-13
 - **Floor plan with dimensions** (`live`, user) — SVG floor plan in the tour with each room's width × depth and area; the current room is highlighted and tapping a room walks there. _Sizes marked ≈ are scaled off HDB's drawing rather than labelled._
   Files: `src/plan.ts`, `src/views/FloorPlan.tsx`, `src/views/Tour.tsx` · Added 2026-12-10
+- **Furniture from online** (`live`, user) — 🛒 From online (Furniture lists and the 3D view): paste a shop's link and it reads the name, brand, colour, price, photo and size off the page, or paste the product details, or type the size. Saves the item on the Buy list and stands it in the 3D view, even while considering. 🧊 3D model on a card does the same for an item already listed. No AI is used. _Some shops block reading or show sizes only in a picture: paste or type those. The size always shows for checking._
+  Files: `src/views/AddFurniture.tsx`, `src/readProduct.ts`, `src/views/Products.tsx`, `src/views/Room3D.tsx` · Added 2026-12-27
 - **HDB show-flat views per room** (`live`, user) — Four flat views (front, right, back, left) of the room as handed over, from HDB's virtual tour, opening in the lightbox.
   Files: `src/views/Rooms.tsx`, `src/tour.ts`, `public/tour` · Services: HDB virtual tour (static copies) · Added 2026-12-09
 - **Home details editor** (`live`, user) — Edit name, flat type, address, floor area, overall style (used in every render), key facts (label/value pairs), links and notes.
@@ -201,6 +205,8 @@ Version 0.1.0 · Last updated 2026-12-26
   Files: `src/views/Inbox.tsx`, `server/lib/inbox.mts` · Added 2026-11-16
 - **Spending records** (`live`, user) — Item, total cost, paid so far (with Mark fully paid), category, room, vendor, date, paid by and notes; status Not paid / Part paid / Paid.
   Files: `src/views/Spend.tsx` · Added 2026-11-16
+- **Suggested spots for furniture** (`live`, user) — Finds up to eight spots in a room by rules, best first, with reasons and warnings: free floor, doors and a walkway kept clear, back to a wall, room in front, windows and cabinet doors left clear, sofa facing the TV, bedside table by the headboard. Offers to swap out the same kind of piece, and names other rooms when nothing fits.
+  Files: `src/autoplace.ts`, `src/views/AddFurniture.tsx` · Added 2026-12-27
 - **Tap-to-edit names** (`live`, user) — The room's name in Rooms, and checklist item and type names, are edited in place: tap the text to get a text box, Enter or tapping away saves, Esc cancels. Replaces the Rename buttons.
   Files: `src/ui.tsx`, `src/views/Rooms.tsx`, `src/views/Checklist.tsx`, `src/styles.css` · Added 2026-12-18
 - **To-do Gantt chart** (`live`, user) — Interactive Gantt chart of dated to-dos (Timeline view): task names on the left, a coloured bar per to-do from start to due (a diamond for single-day ones) grouped into collapsible sections with summary bars, month and week headers, a line for today and a Today button, and Weeks / Months / Overview zoom (remembered on the device). Drag a bar to move it or its ends to change start or due (saved on release, with a live date tip); arrow keys nudge a focused bar by a day. Tap a bar for a details card with tick-off, ±1 week and Edit. Shift dates moves every open to-do from a date onwards by days or weeks, e.g. when key collection moves.
@@ -275,6 +281,8 @@ Version 0.1.0 · Last updated 2026-12-26
   Files: `server/api.mts` · Added 2026-11-16
 - **POST /api/inbox** (`live`, internal) — Saves a shared link (finds the URL inside shared text) or a raw image body as a photo post. _Photo bodies added 2026-12-10._
   Files: `server/api.mts`, `server/lib/inbox.mts` · Added 2026-11-16
+- **POST /api/page and /api/page-image** (`live`, developer) — Fetches a shop's page (as plain text, up to 5 MB) for the browser to read, and saves a product photo from it. Signed in only; public http(s) hosts only, checked again at each redirect of a page.
+  Files: `server/api.mts`, `server/lib/inbox.mts` · Added 2026-12-27
 - **POST /api/render** (`live`, internal) — Creates a render record (flat or 360°), builds its brief and starts the background workflow.
   Files: `server/api.mts`, `server/lib/render.mts` · Added 2026-11-16
 - **Render background workflow** (`live`, internal) — Cloudflare Workflow RenderWorkflow runs renders outside the request. 360° renders are six steps (one per face, each retried once, 5-minute timeout) so finished faces survive restarts. _Replaced a Netlify background function on the 2026-12-04 move to Cloudflare._
@@ -465,6 +473,7 @@ Version 0.1.0 · Last updated 2026-12-26
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-27 — Furniture from online: read a shop's link, build a 3D model at its exact size (with a CAD file) and suggest spots in the flat, without AI.
 - 2026-12-26 — New app icon: the upside-down koala builder, on the home screen, browser tab, sign-in and sidebar.
 - 2026-12-26 — 3D view: both toilets are now the TOTO Washlet S5 (TCF34461GSG), with a lid that lifts.
 - 2026-12-26 — Maintenance: tasks for the whole flat (132 in all), and the section folds to one line with a group per area.
