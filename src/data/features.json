@@ -57,7 +57,7 @@
       "id": "page-room-3d",
       "name": "3D view of the flat",
       "category": "Frontend — Pages & Navigation",
-      "description": "Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, furniture from our marked-up plan, and in the master bedroom the Woosa adjustable king bed (no storage) with its curved headboard, upholstered frame and Mysa mattress, modelled from its photo and Woosa's listed sizes. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size (sofas are modelled as sofas: base, seat and back cushions per seat, bolster arms on wood side frames or padded arms on legs, coloured from the item's colour and specs; the Samsung RS90F65D3FSS fridge is modelled from its product photos, with its screen, water and ice dispenser, brushed black doors and recessed handles, and stands in the kitchen even while still being considered; tap its doors to swing them open and see the shelves, drawers and door bins (a typical inside, not measured); the Samsung WD12BB944DGBSP washer dryer is modelled the same way and stands in the service yard, its round door opening on the drum; other items are boxes), read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you. 📏 Measure: tap one end then the other (on a wall, the floor or furniture) to see the distance, with how much is across and how much up; each end snaps to the nearest visible corner or edge of a wall, frame, fixture or furniture, or straight across from the first end (can be switched off); Shift keeps it straight, and measurements last until you change room or close the view. Walk through: walk around the whole flat at eye level from the room you were in (or the entrance), through the doors, stopped by walls and furniture; drag or Q / E (turn) and R / F (up, down) to look, W A S D / arrow keys / on-screen stick to move, + and − buttons (or pinch, scroll, + / - keys) to zoom, with a plan showing where you are and which way you face (tap a room to jump there). 📷 Virtual tour opens the show-flat 360° walk-through at the room you're in, and closing it returns to the 3D view. The bar keeps the room picker, Tools » and ✕; Tools » shows or hides the rest. On a phone the tools start hidden, drop down over the model, and tuck away when you touch the model or start a tool, leaving a chip to stop the tool in use.",
+      "description": "Full-screen 3D model of the whole flat or one room at a time, measured from a SketchUp model of HDB's 5-room plan: walls, doors and windows at their real sizes, floors from the flat's finishes, low or full walls for the whole flat, doll's-house 3D, from-above and stand-in-it views, clear sizes, furniture from our marked-up plan, and in the master bedroom the Woosa adjustable king bed (no storage) with its curved headboard, upholstered frame and Mysa mattress, modelled from its photo and Woosa's listed sizes. ✋ Arrange drags furniture around a room (kept inside it, with the gaps to each wall), turns, removes or resets it, and places confirmed Buy list items (Decided, Ordered, Delivered) at their real size (sofas are modelled as sofas: base, seat and back cushions per seat, bolster arms on wood side frames or padded arms on legs, coloured from the item's colour and specs; the Samsung RS90F65D3FSS fridge is modelled from its product photos, with its screen, water and ice dispenser, brushed black doors and recessed handles, and stands in the kitchen even while still being considered; tap its doors to swing them open and see the shelves, drawers and door bins (a typical inside, not measured); the Samsung WD12BB944DGBSP washer dryer is modelled the same way and stands in the service yard, its round door opening on the drum; other items are boxes), read from their size or typed in W × D × H, or swaps one in for a rough piece; the layout is saved for both of you. 📏 Measure: tap one end then the other (on a wall, the floor or furniture) to see the distance, with how much is across and how much up; each end snaps to the nearest visible corner or edge of a wall, frame, fixture or furniture, or straight across from the first end (can be switched off); Shift keeps it straight, and measurements last until you change room or close the view. Walk through: walk around the whole flat at eye level from the room you were in (or the entrance), through the doors, stopped by walls and furniture; drag or Q / E (turn) and R / F (up, down) to look, W A S D / arrow keys / on-screen stick to move, + and − buttons (or pinch, scroll, + / - keys) to zoom, with a plan showing where you are and which way you face (tap a room to jump there). 📷 Virtual tour opens the show-flat 360° walk-through at the room you're in, and closing it returns to the 3D view. The bar keeps the room picker, Tools » and ✕; Tools » shows or hides the rest. On a phone the tools start hidden, drop down over the model, and tuck away when you touch the model or start a tool, leaving a chip to stop the tool in use. 🏷 Labels (names and sizes in the model) are off until switched on, remembered on the device (reno.3dShowLabels).",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -202,12 +202,13 @@
     {
       "id": "room-3d-window-view",
       "name": "3D view: look out of the windows",
-      "description": "From inside the 3D flat, the windows look out on the estate from our own storey: Parc Meadow's blocks, carparks, linkways, porches, roads and trees, and the blocks beyond. 🪟 Window view lists the bedroom and living room windows with the block each one faces and how far it is, and stands you at the one you pick. The estate and its block names can be switched off (reno.3dEstate, reno.3dBlocks). The storey comes from the unit number in the home's address. Not shown on the mood board's share link.",
+      "description": "From inside the 3D flat, the windows look out on the estate from our own storey: Parc Meadow's blocks, carparks, linkways, porches, roads and trees, and the blocks beyond. 🪟 Window view lists the bedroom and living room windows with the block each one faces and how far it is, and stands you at the one you pick. The estate can be switched off and its block names on (reno.3dEstate, reno.3dShowBlocks). The storey comes from the unit number in the home's address. On the mood board's share link too, unless the map and address are hidden there.",
       "files": [
         "src/estate3d.ts",
         "src/data/estate.json",
         "src/views/Room3D.tsx",
-        "src/styles.css"
+        "src/styles.css",
+        "src/sharedFlat.ts"
       ],
       "notes": "Block outlines traced from OneMap; storeys, linkways and gardens from the site plan in HDB's sales brochure. Heights, colours and most trees are approximate, blocks outside the precinct are all drawn 14 storeys high, and the future high-rise site to the west is shown empty.",
       "category": "Frontend — Pages & Navigation",
@@ -367,7 +368,7 @@
       "id": "page-shared-board",
       "name": "Mood board share link for IDs",
       "category": "Frontend — Pages & Navigation",
-      "description": "A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map and block address (shown by default); an idea can be kept off it from its edit form. A name of your choice can go in the link (/board/our-reno-<random part>); changing it doesn't break links already sent.",
+      "description": "A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map, address and window view (shown by default); an idea can be kept off it from its edit form. A name of your choice can go in the link (/board/our-reno-<random part>); changing it doesn't break links already sent.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -3024,6 +3025,14 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-28",
+      "summary": "3D view: labels and block names are hidden until you switch them on."
+    },
+    {
+      "date": "2026-12-28",
+      "summary": "3D walk-through: the walking stick is on the left, the map on the right; the share link for IDs shows the window view too."
+    },
     {
       "date": "2026-12-28",
       "summary": "3D view: look out of the windows at the estate from our own floor, and a small map in the corner while walking."

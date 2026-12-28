@@ -7,7 +7,7 @@
 import { blockAddress, pinOf } from "./place.ts";
 import type { Home, Idea, Room, Swatch } from "./types";
 
-export type BoardOptions = { hidePrices: boolean; showDropped: boolean; /** Leaves the map and block address off the share link. */ hideMap?: boolean };
+export type BoardOptions = { hidePrices: boolean; showDropped: boolean; /** Leaves the map, address and window view off the share link. */ hideMap?: boolean };
 /** The share link's settings, kept by the Worker (meta key "board"). */
 export type BoardShare = BoardOptions & { token: string; /** Readable words before the token in the link; only for show. */ name?: string; createdAt: number; by?: string };
 export type BoardIdea = Pick<Idea, "id" | "roomId" | "title" | "details" | "motivation" | "worries" | "pending" | "status" | "images">;

@@ -824,7 +824,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   useEffect(() => { localStorage.setItem("reno.3dMap", showMap ? "on" : "off"); }, [showMap]);
   const [low, setLow] = useState(() => localStorage.getItem("reno.3dWalls") !== "full");
   const [showFurniture, setShowFurniture] = useState(() => localStorage.getItem("reno.3dFurniture") !== "off");
-  const [showLabels, setShowLabels] = useState(() => localStorage.getItem("reno.3dLabels") !== "off");
+  const [showLabels, setShowLabels] = useState(() => localStorage.getItem("reno.3dShowLabels") === "on");
   /** The hands-on guide to moving around: by itself the first time, then from Tools. */
   const [guide, setGuide] = useState(() => !piece && guideIsNew());
   const didMove = useRef<OnMove>(() => {});
@@ -858,16 +858,16 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const sunNow = useRef<SunState | null>(null);
   sunNow.current = sunOn ? { day: sunDay, min: sunMin, north, windows: flat || walk ? windows : windows.filter((w) => w.room === focus) } : null;
   /**
-   * Looking out of the windows: its panel, and whether the estate and its block names show. Not on the mood
-   * board's share link, which doesn't say where our unit is.
+   * Looking out of the windows: its panel, and whether the estate and its block names show. On the mood
+   * board's share link, only when it says which unit is ours (not when the map and address are hidden).
    */
   const [lookOut, setLookOut] = useState(false);
   const [showEstate, setShowEstate] = useState(() => localStorage.getItem("reno.3dEstate") !== "off");
-  const [showBlocks, setShowBlocks] = useState(() => localStorage.getItem("reno.3dBlocks") !== "off");
-  useEffect(() => { localStorage.setItem("reno.3dEstate", showEstate ? "on" : "off"); localStorage.setItem("reno.3dBlocks", showBlocks ? "on" : "off"); }, [showEstate, showBlocks]);
-  const ourStorey = storeyOf(unitOf(home.address)), storey = ourStorey ?? 7;
+  const [showBlocks, setShowBlocks] = useState(() => localStorage.getItem("reno.3dShowBlocks") === "on");
+  useEffect(() => { localStorage.setItem("reno.3dEstate", showEstate ? "on" : "off"); localStorage.setItem("reno.3dShowBlocks", showBlocks ? "on" : "off"); }, [showEstate, showBlocks]);
+  const ourStorey = storeyOf(unitOf(home.address)), storey = ourStorey ?? 7, hasEstate = !isGuest() || ourStorey !== null;
   const estateNow = useRef<{ storey: number | null; named: boolean }>({ storey: null, named: true });
-  estateNow.current = { storey: showEstate && !isGuest() ? storey : null, named: showBlocks };
+  estateNow.current = { storey: showEstate && hasEstate ? storey : null, named: showBlocks };
   /** The window to stand at once the walk has started. */
   const toWindow = useRef<SunWindow | null>(null);
   const [arrange, setArrange] = useState(!!piece);
@@ -903,7 +903,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   close.current = onClose;
 
   useEffect(() => { localStorage.setItem("reno.3dFurniture", showFurniture ? "on" : "off"); if (api.current) api.current.room.furniture.visible = showFurniture; }, [showFurniture]);
-  useEffect(() => { localStorage.setItem("reno.3dLabels", showLabels ? "on" : "off"); if (api.current) api.current.room.labels.visible = showLabels; }, [showLabels]);
+  useEffect(() => { localStorage.setItem("reno.3dShowLabels", showLabels ? "on" : "off"); if (api.current) api.current.room.labels.visible = showLabels; }, [showLabels]);
   useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); setMeasure(false); setLayers(false); setSunOn(false); setLookOut(false); } else setSelected(null); }, [arrange]);
   useEffect(() => { if (measure) { setArrange(false); setLayers(false); setSunOn(false); setLookOut(false); setShowInfo(true); } else api.current?.cancelRuler(); }, [measure]);
   useEffect(() => { if (layers) { setArrange(false); setMeasure(false); setSunOn(false); setLookOut(false); setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [layers]);
@@ -1559,7 +1559,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setLayers(false); setMeasure(false); setSunOn(false); setLookOut(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
           <button className="tour-plan-btn" onClick={() => { setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining"); tuck(); }}>📷 Virtual tour</button>
           <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => { setMeasure(!measure); tuck(); }} aria-pressed={measure}>📏 Measure</button>
-          {!isGuest() && <button className={`tour-plan-btn${lookOut ? " on" : ""}`} onClick={() => { setLookOut(!lookOut); tuck(); }} aria-pressed={lookOut}>🪟 Window view</button>}
+          {hasEstate && <button className={`tour-plan-btn${lookOut ? " on" : ""}`} onClick={() => { setLookOut(!lookOut); tuck(); }} aria-pressed={lookOut}>🪟 Window view</button>}
           <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => { setSunOn(!sunOn); tuck(); }} aria-pressed={sunOn}>☀️ Sunlight</button>
           <button className={`tour-plan-btn${layers ? " on" : ""}`} onClick={() => { setLayers(!layers); tuck(); }} aria-pressed={layers}>👁 Layers</button>
           {!flat && !walk && !isGuest() && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => { setArrange(!arrange); tuck(); }} aria-pressed={arrange}>✋ Arrange</button>}
@@ -1673,7 +1673,7 @@ function LookOutPanel({ windows, storey, known, onStand, estate, onEstate, block
   const seen = useMemo(() => windows.filter((w) => w.out[1] < 0).map((w) => ({ w, to: facing(w, storey) })), [windows, storey]);
   return (
     <div className="arr look-out">
-      <p>{known ? `From our floor (storey ${storey}), about ${Math.round(floorHeight(storey))} m up.` : `From storey ${storey}. Put the unit number in the address on the Home tab to use yours.`}</p>
+      <p>{known ? `From ${isGuest() ? "the flat's" : "our"} floor (storey ${storey}), about ${Math.round(floorHeight(storey))} m up.` : `From storey ${storey}. Put the unit number in the address on the Home tab to use yours.`}</p>
       <ul>
         {seen.map(({ w, to }) => (
           <li key={w.name}><button onClick={() => onStand(w)}>🪟 {w.name}<small>{to ? `${to.name ? `Blk ${to.name}` : "A block"} straight ahead, about ${to.metres} m away` : "Open straight ahead"}</small></button></li>

@@ -203,7 +203,7 @@ function ShareBar({ share, setShare }: { share: BoardShare | null | undefined; s
       <div className="mb-share-opts">
         <label className="check"><input type="checkbox" checked={share.hidePrices} disabled={busy} onChange={(e) => call("PUT", { hidePrices: e.target.checked })} />Hide prices</label>
         <label className="check"><input type="checkbox" checked={share.showDropped} disabled={busy} onChange={(e) => call("PUT", { showDropped: e.target.checked })} />Show dropped ideas</label>
-        <label className="check"><input type="checkbox" checked={!!share.hideMap} disabled={busy} onChange={(e) => call("PUT", { hideMap: e.target.checked })} />Hide map and block address</label>
+        <label className="check"><input type="checkbox" checked={!!share.hideMap} disabled={busy} onChange={(e) => call("PUT", { hideMap: e.target.checked })} />Hide map, address and window view</label>
         <span className="grow" />
         <button className="ghost" disabled={busy} onClick={() => window.confirm("Make a new link? The current one stops working.") && call("PUT", { renew: true })}>New link</button>
         <button className="ghost danger" disabled={busy} onClick={() => window.confirm("Stop sharing? The link stops working.") && call("DELETE")}>Stop sharing</button>
@@ -228,7 +228,7 @@ export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) 
         The link shows everything below, read-only{opts.hidePrices ? ", without prices" : ""}{opts.showDropped ? "" : " and without dropped ideas"}.
         {kept > 0 && ` ${kept} idea${kept > 1 ? "s are" : " is"} kept off the board.`} To keep one off, edit it.
       </p>
-      <BoardView board={board} img={imgUrl} title="Our renovation ideas" map={<HomeMap note={opts.hideMap ? "Hidden from the share link." : "The share link shows this map with the block only, not our unit number."} />} onEditStyle={() => setStyling(true)} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />
+      <BoardView board={board} img={imgUrl} title="Our renovation ideas" map={<HomeMap note={opts.hideMap ? "Hidden from the share link, with the view from our windows." : "The share link shows this map, and the view from our windows in 3D."} />} onEditStyle={() => setStyling(true)} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />
       {styling && <StyleForm onClose={() => setStyling(false)} />}
     </>
   );

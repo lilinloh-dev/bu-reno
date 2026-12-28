@@ -4,10 +4,12 @@
  * No DOM or React here: the Worker imports this file.
  */
 import { stripPrices, type BoardOptions } from "./board";
+import { unitOf } from "./place";
 import { furnitureOf, itemOf, lookWords } from "./furniture3d";
 import type { Home, LayoutVersion, Product, Render, Room } from "./types";
 
-export type SharedFlat = { home: Pick<Home, "northDeg" | "layout3d">; rooms: Room[]; products: Product[]; layouts: LayoutVersion[]; renders: Render[] };
+/** `home.address` is only the unit number, for the view from its windows; left out when the map and address are hidden. */
+export type SharedFlat = { home: Pick<Home, "northDeg" | "layout3d" | "address">; rooms: Room[]; products: Product[]; layouts: LayoutVersion[]; renders: Render[] };
 
 /** The finished 360° designs, which the virtual tour shows. */
 export const sharedTours = (renders: Render[]) => renders.filter((r) => r.kind === "tour" && r.status === "done" && r.faces?.length === 6);
@@ -17,7 +19,7 @@ export function buildFlat(home: Home, rooms: Room[], products: Product[], layout
   // Only the Buy list items that stand in the 3D view, or that a piece in it stands for.
   const used = new Set(furnitureOf(home, products).placed.map((p) => itemOf(p, products)?.id));
   return {
-    home: { northDeg: home.northDeg, layout3d: home.layout3d },
+    home: { northDeg: home.northDeg, layout3d: home.layout3d, address: opts.hideMap ? undefined : unitOf(home.address) },
     rooms: rooms.map((r) => ({ id: r.id, name: r.name, order: r.order })),
     products: products.filter((p) => used.has(p.id)).map((p): Product => ({
       id: p.id, name: clean(p.name) || p.name, kind: p.kind, status: p.status, brand: p.brand, model: p.model, supplier: p.supplier, link: p.link,
