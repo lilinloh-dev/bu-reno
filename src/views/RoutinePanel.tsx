@@ -1,13 +1,14 @@
 import { ACTIVITIES, COLOURS, type Plan } from "../routine3d";
 import { FIGURES } from "../person3d";
 import { clock } from "../sun3d";
+import type { ReactNode } from "react";
 import type { Routine, RoutineStep } from "../types";
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
 /** The morning routine: play it, and set who does what when. Changes are saved for both of you. */
-export default function RoutinePanel({ routine, isExample, plan, min, playing, fast, daylight, onPlay, onScrub, onFast, onDaylight, onChange }: {
-  routine: Routine; isExample: boolean; plan: Plan; min: number; playing: boolean; fast: boolean; daylight: boolean;
+export default function RoutinePanel({ watchFrom, routine, isExample, plan, min, playing, fast, daylight, onPlay, onScrub, onFast, onDaylight, onChange }: {
+  /** The choice of whose eyes to see it through. */ watchFrom: ReactNode; routine: Routine; isExample: boolean; plan: Plan; min: number; playing: boolean; fast: boolean; daylight: boolean;
   onPlay: () => void; onScrub: (min: number) => void; onFast: (on: boolean) => void; onDaylight: (on: boolean) => void; onChange: (r: Routine | null) => void;
 }) {
   const edit = (who: number, patch: Partial<Routine["people"][number]>) => onChange({ people: routine.people.map((p, i) => (i === who ? { ...p, ...patch } : p)) });
@@ -16,6 +17,7 @@ export default function RoutinePanel({ routine, isExample, plan, min, playing, f
     <div className="arr routine">
       {isExample && <p>This is an <b>example</b> morning. Change the times and steps to yours; it saves for both of you.</p>}
       <label>Time <b>{clock(Math.floor(min))}</b><input type="range" min={plan.from} max={plan.to} step={0.25} value={min} onChange={(e) => onScrub(+e.target.value)} /></label>
+      {watchFrom}
       <div className="arr-actions">
         <button className="on" onClick={onPlay}>{playing ? "⏸ Pause" : "▶ Play the morning"}</button>
         <button className={fast ? "on" : ""} aria-pressed={fast} onClick={() => onFast(!fast)}>2× speed</button>

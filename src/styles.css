@@ -1180,7 +1180,7 @@ h2.editable { margin: 0 -.2rem; }
 @media (min-width: 761px) and (min-height: 501px) { .with-bar .mini-map { bottom: 9rem; } }
 .mini-person { stroke: #fff; stroke-width: 80; }
 .with-bar.walking .walk-stick, .with-bar.walking .tour-zoom { bottom: 5rem; }
-.tall-bar.walking .walk-stick, .tall-bar.walking .tour-zoom { bottom: 8.2rem; }
+.tall-bar.walking .walk-stick, .tall-bar.walking .tour-zoom { bottom: 10.4rem; }
 .routine h4 { display: flex; align-items: center; text-transform: none; opacity: 1; }
 .routine h4 input { min-height: 0; padding: .2rem .4rem; font-weight: 700; }
 .routine ol { list-style: none; margin: .2rem 0; padding: 0; }

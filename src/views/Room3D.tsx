@@ -901,6 +901,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   /** Walking as one of us: the view is from their eye level. */
   const [pov, setPov] = useState<number | null>(() => { const p = localStorage.getItem("reno.3dPov"); return !isGuest() && (p === "0" || p === "1") ? +p : null; });
   useEffect(() => { localStorage.setItem("reno.3dPov", `${pov}`); }, [pov]);
+  // Walking while the routine is on is always through someone's eyes.
+  useEffect(() => { if (routineOn && walk && follow === null) setFollow(pov ?? 0); if (routineOn) Object.assign(stick.current, { x: 0, y: 0 }); }, [routineOn, walk, follow, pov]);
   const peopleDots = useRef<SVGGElement>(null);
   /** The Christmas film on the TV. */
   const [film, setFilm] = useState(() => localStorage.getItem("reno.3dFilm") !== "off");
@@ -1087,10 +1089,11 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       me.pitch = Math.max(-1.4, Math.min(1.4, me.pitch + (on("KeyR") - on("KeyF")) * turn));
       let ahead = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown") - stick.current.y;
       let side = on("KeyD") - on("KeyA") + stick.current.x;
-      const push = Math.hypot(ahead, side);
+      // The routine does the walking.
+      const push = routineNow.current.plan ? 0 : Math.hypot(ahead, side);
       if (push > 1) { ahead /= push; side /= push; }
-      // Walking off by yourself, from where they stood.
-      if (ride && (push || routineNow.current.follow !== ride.who || !routineNow.current.plan)) { ride = null; [me.x, me.y] = off; setFollow(null); }
+      // Done looking through their eyes: left standing where they stood.
+      if (ride && (routineNow.current.follow !== ride.who || !routineNow.current.plan)) { ride = null; [me.x, me.y] = off; }
       if (push) {
         const step = (on("ShiftLeft", "ShiftRight") ? 3 : 1.5) * 1000 * dt, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
         const to = walkStep([me.x, me.y], (ahead * sin + side * cos) * step, (side * sin - ahead * cos) * step, live.current.showFurniture ? live.current.shown : [], live.current.yardOpen);
@@ -1749,6 +1752,14 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     save("products", { ...p, dims });
   }
 
+  /** Where the routine is watched from: outside, or through the eyes of one of us. */
+  const watchFrom = (
+    <div className="play-pov" role="group" aria-label="Watch from">
+      <span>👁 Watch as</span>
+      {routine.people.map((p, i) => <button key={i} className={walk && follow === i ? "on" : ""} aria-pressed={walk && follow === i} title={`Through ${p.name}'s eyes`} onClick={() => { setPov(i); setFollow(i); if (!walk) pickView("walk"); }}>{p.name}</button>)}
+      <button className={walk ? "" : "on"} aria-pressed={!walk} onClick={() => { if (!walk) return; setFollow(null); pickView("overview"); setFocus(WHOLE_FLAT); }}>Whole flat</button>
+    </div>
+  );
   /** Changes the view; a walk that began in a room ends in the one you walked to. */
   function pickView(v: ViewName) {
     if (v === "top" && !toolOn) setShowInfo(false);
@@ -1758,7 +1769,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   }
   function pickRoom(id: string) {
     if (!walk) return setFocus(id);
-    if (id !== WHOLE_FLAT) { setFollow(null); return api.current?.goTo(id); }
+    if (id !== WHOLE_FLAT) { if (!routineOn) api.current?.goTo(id); return; }
     setFocus(id);
     setView("overview");
   }
@@ -1862,7 +1873,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           {sunOn ? (
             <SunPanel day={sunDay} min={sunMin} north={north} northSet={home.northDeg !== undefined} windows={windows} onDay={setSunDay} onMin={(m) => { setPlaying(false); setSunMin(m); }} playing={playing} onPlay={togglePlay} />
           ) : routineOn ? (
-            plan && <RoutinePanel routine={routine} isExample={!home.routine?.people} plan={plan} min={routineMin} playing={playing} fast={fast} daylight={daylight}
+            plan && <RoutinePanel watchFrom={watchFrom} routine={routine} isExample={!home.routine?.people} plan={plan} min={routineMin} playing={playing} fast={fast} daylight={daylight}
               onPlay={togglePlay} onScrub={(t) => { setPlaying(false); scrub(t); }} onFast={setFast} onDaylight={setDaylight} onChange={(r) => saveHome({ routine: r })} />
           ) : lookOut ? (
             <LookOutPanel windows={windows} storey={storey} known={ourStorey !== null} onStand={(w) => { standAt(w); if (matchMedia(SMALL_VIEW).matches) setShowInfo(false); }}
@@ -1916,16 +1927,13 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
             {plan.people.map((p, i) => {
               const now = personAt(plan, i, routineMin);
               return (
-                <button key={i} className={follow === i ? "on" : ""} aria-pressed={follow === i} onClick={() => { setFollow(follow === i ? null : i); if (walk) setPov(i); }} title={walk ? `See through ${p.name}'s eyes` : `Follow ${p.name}`}>
+                <button key={i} className={follow === i ? "on" : ""} aria-pressed={follow === i} onClick={() => { if (walk) { setPov(i); setFollow(i); } else setFollow(follow === i ? null : i); }} title={walk ? `See through ${p.name}'s eyes` : `Follow ${p.name}`}>
                   <i style={{ background: COLOURS[i] }} /><b>{p.name}</b> <span>{!now ? "Nothing yet" : now.out ? "👋 Out" : `${now.act.icon} ${now.act.label}`}</span>
                 </button>
               );
             })}
           </div>
-          {!walk && <div className="play-pov">
-            <span>👁 Walk as</span>
-            {plan.people.map((p, i) => <button key={i} title={`See it through ${p.name}'s eyes`} onClick={() => { setPov(i); setFollow(i); pickView("walk"); }}>{p.name}</button>)}
-          </div>}
+          {watchFrom}
         </PlayBar>
       ))}
       {!guide && !bar && <footer className="tour-foot">
@@ -1939,7 +1947,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           {routine.people.map((p, i) => <button key={i} className={pov === i ? "on" : ""} aria-pressed={pov === i} title={`From ${p.name}'s eye level`} onClick={() => setPov(pov === i ? null : i)}>{p.name}</button>)}
         </div>
       )}
-      {walk && !error && <Stick to={stick.current} />}
+      {walk && !error && !routineOn && <Stick to={stick.current} />}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>
     {adding && <AddFurniture room={at === WHOLE_FLAT || at === "r_entrance" || at === "r_corridor" ? undefined : at} onClose={closeAdding} onPlaced={showPlaced} />}
