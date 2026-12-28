@@ -8,6 +8,8 @@ import { isGuest, save, saveHome, uid, useApp } from "../store";
 import { clampPlace, footprint, furnitureOf, gaps, isConfirmed, itemOf, listName, type Dims, type Part, type Piece } from "../furniture3d";
 import { downloadDxf3d, label, partGeometry } from "../mesh3d";
 import { CLOTH, skinTexture } from "../skins3d";
+import { slabUv, stoneName, stoneOf, stoneTexture, type Stone } from "../stones";
+import StoneBar from "./StoneBar";
 import { airAt, inside, leadsOut, roomAt, walkStep } from "../walk3d";
 import { clippedAt, findSnap, type Snap } from "../snap3d";
 import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
@@ -598,7 +600,7 @@ const REST = new THREE.Vector3();
 function mergeBoxes(parts: Part[]): { part: Part; geo?: THREE.BufferGeometry; edges?: THREE.Vector3[] }[] {
   const same = new Map<string, Part[]>(), out: ReturnType<typeof mergeBoxes> = [];
   for (const b of parts) {
-    if ((b.shape && b.shape !== "box") || b.skin || b.opacity || b.tilt) { out.push({ part: b }); continue; }
+    if ((b.shape && b.shape !== "box") || b.skin || b.stone || b.opacity || b.tilt) { out.push({ part: b }); continue; }
     const key = [b.color, b.rough, b.metal, b.glow, b.osc, b.door?.id].join();
     same.set(key, [...(same.get(key) ?? []), b]);
   }
@@ -719,7 +721,7 @@ function drawWind(room: ReturnType<typeof buildScene>, pieces: Piece[], yardOpen
 }
 
 /** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
-function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { extras: boolean; labels: boolean; showLabels: boolean; selected: string | null; doors: Doors }) {
+function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { extras: boolean; stone?: Stone; labels: boolean; showLabels: boolean; selected: string | null; doors: Doors }) {
   for (const c of [...into.children]) { c.userData.gone = true; c.traverse((o) => { o.userData.gone = true; }); disposeTree(c); into.remove(c); }
   for (const p of pieces) {
     const g = new THREE.Group();
@@ -745,16 +747,19 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
         if (b.skin === "samsung" || b.skin === "knob" || b.skin === "drum") mat.transparent = true;
         if (CLOTH[b.skin]) { mat.bumpMap = mat.map; mat.bumpScale = b.skin === "quilt" ? 3 : 0.4; }
       }
+      const stone = b.stone && opts.stone;
+      if (stone) { mat.map = stoneTexture(stone); mat.color.set(mat.map ? "#fff" : stone.hex); mat.roughness = stone.rough; }
       if (b.glow) { mat.emissive.copy(mat.color); mat.emissiveMap = mat.map; mat.emissiveIntensity = b.glow; }
       if (p.key === opts.selected) {
         // A lighter touch on finishes that glow by themselves (dark ones), which the orange would drown.
         mat.emissive.set("#ff8a3d"); mat.emissiveMap = null; mat.emissiveIntensity = b.glow ? 0.05 : 0.18;
       }
       if (b.opacity) { mat.transparent = true; mat.opacity = b.opacity; mat.depthWrite = false; }
-      const cloth = b.skin && CLOTH[b.skin], geo = merged ?? (cloth ? clothUv(partGeometry(b), cloth) : partGeometry(b));
+      const cloth = b.skin && CLOTH[b.skin], geo = merged ?? (stone ? slabUv(partGeometry(b), stone, p.x + (b.x0 + b.x1) / 2, p.y + (b.y0 + b.y1) / 2, p.d > p.w ? "y" : "x") : cloth ? clothUv(partGeometry(b), cloth) : partGeometry(b));
       if (b.skin === "brushed") spreadUv(geo, b, p);
       if (b.skin === "gloss") spreadUv(geo, { ...b, x0: 0, x1: 0, z0: 0, z1: b.z1 - b.z0 }, { w: b.x1 - b.x0, h: b.z1 - b.z0 });
       const mesh = new THREE.Mesh(geo, mat);
+      if (b.stone) mesh.userData.stone = true;
       if (b.mirror) mesh.userData.mirror = b.mirror;
       if (edges) mesh.userData.edges = edges; // for the ruler to snap to
       mesh.position.set((b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000);
@@ -952,6 +957,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   /** Adding furniture from a shop's page. */
   const [adding, setAdding] = useState(false);
   /** The furniture library: to add something, or to replace this piece. */
+  const [stoneOn, setStoneOn] = useState(false);
   const [library, setLibrary] = useState<{ replacing?: Piece } | null>(null);
   /** What was just added or replaced, and how to put it back. */
   const [undo, setUndo] = useState<{ text: string; layout: Record<string, Place3D | null> } | null>(null);
@@ -1334,7 +1340,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       let o: THREE.Object3D | null = hit?.object ?? null;
       const door = doorOf(o);
       while (o && !o.userData.key) o = o.parent;
-      return o ? { key: o.userData.key as string, door } : null;
+      return o ? { key: o.userData.key as string, door, stone: !!hit?.object.userData.stone } : null;
     };
     let press: { id: number; x: number; y: number; hold: number } | null = null;
     const dropPress = () => { clearTimeout(press?.hold); press = null; };
@@ -1365,7 +1371,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       // Furniture without doors shows its card on a tap too.
       if (hit && !hit.door && !was) {
         const p = live.current.shown.find((q) => q.key === hit.key), r = el.getBoundingClientRect();
-        if (p && (p.product || replaceType(p))) { setPicked({ key: hit.key, x: e.clientX - r.left, y: e.clientY - r.top }); didMove.current("hold"); }
+        if (p && (p.product || hit.stone || replaceType(p))) { setPicked({ key: hit.key, x: e.clientX - r.left, y: e.clientY - r.top }); didMove.current("hold"); }
       }
       if (!hit?.door) return;
       if (!open.delete(hit.door)) open.add(hit.door);
@@ -1681,8 +1687,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   // The furniture, made again whenever it moves, changes or the selection does.
   useEffect(() => {
     const a = api.current;
-    if (a) addPieces(a.room.furniture, shown, a.room.P, { extras: showExtras, labels: !flat || walk, showLabels, selected, doors: doors.current });
-  }, [shown, selected, showLabels, showExtras, sceneId, yardOpen]);
+    if (a) addPieces(a.room.furniture, shown, a.room.P, { extras: showExtras, stone: stoneOf(home.worktop), labels: !flat || walk, showLabels, selected, doors: doors.current });
+  }, [shown, selected, showLabels, showExtras, home.worktop, sceneId, yardOpen]);
 
   // The Christmas film, on a pane just in front of the TV's screen.
   const screen = useRef<THREE.Mesh | null>(null);
@@ -1875,11 +1881,17 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const inUse = measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) } : routineOn ? { name: "🚶 Routine", stop: () => setRoutineOn(false) } : lookOut ? { name: "🪟 Window view", stop: () => setLookOut(false) }
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   /** The slim bar in place of the panel while the sun or the routine is on. */
+  /** The colours take the place of whatever tool was open, and the other way round. */
+  function openStones() {
+    setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); if (guide) endGuide();
+    setShowFurniture(true); setShowInfo(false); setStoneOn(true);
+  }
+  useEffect(() => { if (toolOn) setStoneOn(false); }, [toolOn]);
   const bar = !showInfo && (sunOn || !!plan);
   const ids = Object.keys(ROOMS3D);
   const title = at === WHOLE_FLAT ? "Whole flat" : names(at);
   return (<>
-    <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}${showInfo && toolOn ? " with-panel" : ""}${bar ? " with-bar" : ""}${bar && routineOn ? " tall-bar" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
+    <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}${showInfo && toolOn ? " with-panel" : ""}${bar || stoneOn ? " with-bar" : ""}${stoneOn || (bar && routineOn) ? " tall-bar" : ""}${stoneOn ? " stones-on" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
       <div ref={host} className="room3d-host" onPointerDownCapture={tuck} />
       <header className={`tour-bar room3d-bar${tools ? " open" : ""}`}>
         {/* Lets go of the picker once used, so the arrow keys walk instead of changing room. */}
@@ -1905,6 +1917,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           )}
           <span className="grow" />
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setPicked(null); if (guide) endGuide(); setLibrary({}); tuck(); }}>🛋 Furniture library</button>}
+          {!isGuest() && hasFurniture && <button className={`tour-plan-btn${stoneOn ? " on" : ""}`} onClick={() => { if (stoneOn) setStoneOn(false); else { openStones(); if (!KITCHEN.includes(at)) pickRoom("r_kitchen"); } tuck(); }} aria-pressed={stoneOn}>🪨 Kitchen top</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setLayers(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
           <button className="tour-plan-btn" onClick={() => { setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining"); tuck(); }}>📷 Virtual tour</button>
@@ -1971,7 +1984,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       {pickedPiece && (
         <PieceCard key={pickedPiece.key} piece={pickedPiece} product={itemOf(pickedPiece, products)} room={names(pickedPiece.room)} at={picked!} host={host.current}
           onClose={() => setPicked(null)} onHide={() => { setOff(new Set([...off, pickedPiece.key])); setPicked(null); setUndo(null); setJustHid(pickedPiece); }}
-          onReplace={!isGuest() && replaceType(pickedPiece) ? () => { setPicked(null); setLibrary({ replacing: pickedPiece }); } : undefined} />
+          onReplace={!isGuest() && replaceType(pickedPiece) ? () => { setPicked(null); setLibrary({ replacing: pickedPiece }); } : undefined}
+          stone={pickedPiece.parts.some((b) => b.stone) ? (stoneOf(home.worktop) ?? null) : undefined} onStone={isGuest() ? undefined : openStones} />
       )}
       {undo && <div className="piece-hid" role="status">{undo.text}. <button className="link" onClick={() => { saveHome({ layout3d: { ...(live.current.home.layout3d ?? {}), ...undo.layout } }); setUndo(null); }}>Undo</button></div>}
       {!undo && justHid && off.has(justHid.key) && (
@@ -1982,6 +1996,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         <Guide3D onMove={didMove} walk={walk} cardOpen={!!pickedPiece} onView={pickView} onFurniture={() => setShowFurniture(true)}
           spotFor={(what) => api.current?.spotFor(what) ?? null} onEnd={endGuide} />
       )}
+      {stoneOn && !error && <StoneBar now={home.worktop} onPick={(id) => saveHome({ worktop: id })} onClose={() => setStoneOn(false)} />}
       {bar && !error && (sunOn ? (
         <PlayBar name="Sunlight" min={sunMin} from={405} to={1155} step={5} playing={playing} onPlay={togglePlay} onScrub={(m) => { setPlaying(false); setSunMin(m); }} onPanel={() => setShowInfo(true)} onStop={() => setSunOn(false)} />
       ) : plan && (
@@ -1999,12 +2014,12 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           {watchFrom}
         </PlayBar>
       ))}
-      {!guide && !bar && <footer className="tour-foot">
+      {!guide && !bar && !stoneOn && <footer className="tour-foot">
         <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : viewNow === "top" ? "Drag to move the plan · pinch or scroll to zoom" : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · tap furniture for its details and shop link" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>}
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}
-      {walk && !error && !bar && !isGuest() && (
+      {walk && !error && !bar && !stoneOn && !isGuest() && (
         <div className="walk-as" role="group" aria-label="Walk as">
           <span>👁 Walk as</span>
           {routine.people.map((p, i) => <button key={i} className={pov === i ? "on" : ""} aria-pressed={pov === i} title={`From ${p.name}'s eye level`} onClick={() => setPov(pov === i ? null : i)}>{p.name}</button>)}
@@ -2021,6 +2036,9 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     {touring && <Tour startRoom={touring} onClose={() => setTimeout(() => setTouring(null))} />}
   </>);
 }
+
+/** Rooms the kitchen top can be seen from. */
+const KITCHEN = ["r_kitchen", "r_service_yard", "r_living_dining"];
 
 /** An on-screen joystick: writes how far it's pushed (-1..1 each way, y down) into `to`. */
 function Stick({ to }: { to: { x: number; y: number } }) {
@@ -2129,14 +2147,15 @@ function SunPanel({ day, min, north, northSet, windows, onDay, onMin, playing, o
 }
 
 /** A piece's details, by where it was held: what the Buy list says about it, its size, and a button to hide it. */
-function PieceCard({ piece, product: p, room, at, host, onClose, onHide, onReplace }: {
+function PieceCard({ piece, product: p, room, at, host, onClose, onHide, onReplace, stone, onStone }: {
+  /** The stone on its top (null = plain white), if it has one. */ stone?: Stone | null; onStone?: () => void;
   piece: Piece; product?: Product; room: string; at: { x: number; y: number }; host: HTMLElement | null; onClose: () => void; onHide: () => void; onReplace?: () => void;
 }) {
   const W = host?.clientWidth ?? innerWidth, H = host?.clientHeight ?? innerHeight, wide = Math.min(300, W - 24);
   const left = at.x + 16 + wide < W - 12 ? at.x + 16 : Math.max(12, at.x - 16 - wide), low = at.y > H / 2;
   const rows: [string, React.ReactNode][] = [
     ["Brand", p?.brand ?? piece.lib?.brand], ["Type", piece.lib && LIB_TYPES[piece.lib.type].label], ["Instead of", piece.was], ["Model", p?.model], ["Price", p && !(isGuest() && !cost(p)) && <PriceText p={p} />], ["Status", p && PRODUCT_STATUS[p.status]],
-    ["Size in 3D", `${cm(piece.w)} × ${cm(piece.d)} × ${cm(piece.h - (piece.z0 ?? 0))} cm${piece.approx ? " (≈)" : ""}`], ["Colour", p?.colour ?? piece.lib?.colour], ["Supplier", p?.supplier], ["Warranty", p?.warranty], ["Room", room],
+    ["Size in 3D", `${cm(piece.w)} × ${cm(piece.d)} × ${cm(piece.h - (piece.z0 ?? 0))} cm${piece.approx ? " (≈)" : ""}`], ["Colour", p?.colour ?? piece.lib?.colour], ["Top", stone === null ? "Plain white" : stone && <a href={stone.page} target="_blank" rel="noreferrer">{stoneName(stone)} ↗</a>], ["Supplier", p?.supplier], ["Warranty", p?.warranty], ["Room", room],
   ];
   const specs = specLines(p?.specs), source = piece.src && SOURCE[piece.src];
   return (
@@ -2149,6 +2168,7 @@ function PieceCard({ piece, product: p, room, at, host, onClose, onHide, onRepla
       {!p && !piece.lib && !isGuest() && <p className="muted">No brand or price yet. Add “{listName(piece)}” to the Buy list and they'll show here.</p>}
       <div className="arr-actions">
         {onReplace && <button className="primary" onClick={onReplace}>⇄ Replace</button>}
+        {stone !== undefined && onStone && <button className="primary" onClick={onStone}>🪨 Change stone</button>}
         {piece.lib && <a className="button-like" href={shopLink(piece.lib)} target="_blank" rel="noreferrer">Shop page ↗</a>}
         {piece.lib && <a className="button-like" href={similarLink(piece.lib)} target="_blank" rel="noreferrer">Similar in SG ↗</a>}
         {piece.lib && !isGuest() && <a className="button-like" href={piece.cad} download={`${piece.lib.name}.glb`}>⬇ 3D file</a>}

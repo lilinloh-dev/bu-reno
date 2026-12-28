@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-28
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 34 | 34 | 0 |
+| Frontend — Pages & Navigation | 35 | 35 | 0 |
 | Frontend — UI & Interactions | 64 | 64 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-28
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **207** | **206** | **1** |
+| **Total** | **208** | **207** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -79,6 +79,8 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/views/Room3D.tsx`, `src/toilet3d.ts` · Added 2026-12-24
 - **3D view: Sunlight** (`live`, user) — ☀️ Sunlight shows where the sun comes from on any day and time in Singapore, with beams and light patches through the windows it shines into (drawn curtains stop them), the sun's path and compass, a Play the day button (the panel shrinks to a slim bar while it plays), each window's hours of direct sun, and hours a day by month. Uses the north set on the floor plan. _Counts our own walls and window fins, not nearby blocks or clouds._
   Files: `src/sun3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts`, `src/styles.css`, `src/views/PlayBar.tsx` · Added 2026-12-24
+- **3D view: try sintered stone on the kitchen top** (`live`, user) — 🪨 Kitchen top shows 30 sintered stone colours sold in Singapore (Dekton at Cosentino, Mysa at Aurastone, Lapitec at Hafary), each with its supplier's page. Tapping one puts the real slab picture, at its real size, on the counters, island, pantry and yard tops. The choice is saved for both of you and shows on the shared mood board's 3D view. _Slab pictures load from the suppliers' sites and are not copied here. Lapitec colours are plain and measured from small pictures; Mysa slabs' scale is assumed. Screens can't show exact colours: check a real sample._
+  Files: `src/stones.ts`, `src/views/StoneBar.tsx`, `src/views/Room3D.tsx` · Added 2026-12-28
 - **App shell with tab navigation** (`live`, user) — Six tabs (Home, Rooms, To-do, IDs, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px. Furniture & appliances live in the Rooms tab.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
 - **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #todos…) via history.replaceState, so reloads and bookmarks land on the same tab. #buy (the old Buy list tab) opens Rooms → Furniture.
@@ -489,6 +491,7 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-28 — 3D view: try 30 sintered stone colours from Singapore suppliers on the kitchen top
 - 2026-12-28 — 3D view: everyday accessories around the flat (toothbrushes, wok, towels, dishes), with a button to hide them all
 - 2026-12-28 — 3D view: mirrors reflect the room, and the person whose eyes you're seeing through
 - 2026-12-28 — Morning routine: choose whose eyes to watch through before or while it plays, with no walking by hand

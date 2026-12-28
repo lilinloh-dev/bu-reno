@@ -33,6 +33,7 @@ export type Part = {
   mirror?: 1 | -1;
   /** Leans the part back by this many degrees (about plan x, top towards -y). */
   tilt?: number; rough?: number; metal?: number; skin?: Skin;
+  /** Kitchen top: drawn in the sintered stone chosen for it (src/stones.ts). */ stone?: true;
   /** How much of its own colour shows whatever the light (0–1), so dark finishes don't go flat black in the shade. */
   glow?: number;
   /** See-through parts (glass shelves, clear drawers): 0–1. */

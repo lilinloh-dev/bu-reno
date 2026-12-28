@@ -352,6 +352,22 @@
       "addedOn": "2026-12-24"
     },
     {
+      "id": "room-3d-kitchen-top",
+      "name": "3D view: try sintered stone on the kitchen top",
+      "description": "🪨 Kitchen top shows 30 sintered stone colours sold in Singapore (Dekton at Cosentino, Mysa at Aurastone, Lapitec at Hafary), each with its supplier's page. Tapping one puts the real slab picture, at its real size, on the counters, island, pantry and yard tops. The choice is saved for both of you and shows on the shared mood board's 3D view.",
+      "files": [
+        "src/stones.ts",
+        "src/views/StoneBar.tsx",
+        "src/views/Room3D.tsx"
+      ],
+      "notes": "Slab pictures load from the suppliers' sites and are not copied here. Lapitec colours are plain and measured from small pictures; Mysa slabs' scale is assumed. Screens can't show exact colours: check a real sample.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-28"
+    },
+    {
       "id": "nav-shell",
       "name": "App shell with tab navigation",
       "category": "Frontend — Pages & Navigation",
@@ -3126,6 +3142,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-28",
+      "summary": "3D view: try 30 sintered stone colours from Singapore suppliers on the kitchen top"
+    },
     {
       "date": "2026-12-28",
       "summary": "3D view: everyday accessories around the flat (toothbrushes, wok, towels, dishes), with a button to hide them all"

@@ -22,6 +22,9 @@ const OAK = "#b98d5f", OAK_DARK = "#8f6740", CREAM = "#e9e1d3", STONE = "#f2efea
 type More = Partial<Part>;
 type Info = { cat: Category; src: Source; note?: string; quiet?: boolean; passable?: boolean; cool?: { spread: number; far: number } };
 
+/** Kitchen tops, drawn in the sintered stone chosen for them. */
+const SLAB: More = { rough: 0.3, stone: true };
+
 /** A part by its extents: x0–x1 across the plan, y0–y1 down it, z0–z1 off the floor. */
 const b = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string, more: More = {}): Part => ({ x0, x1, y0, y1, z0, z1, color, ...more });
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -117,10 +120,10 @@ const rack = (x0: number, x1: number, y0: number, y1: number, z: number, n = 9):
 ];
 
 /** A worktop with a rectangle cut out of it (for a sink or hob). */
-const topWith = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, h: [number, number, number, number], color = STONE): Part[] => [
-  b(x0, h[0], y0, y1, z0, z1, color, { rough: 0.3 }), b(h[1], x1, y0, y1, z0, z1, color, { rough: 0.3 }),
-  b(h[0], h[1], y0, h[2], z0, z1, color, { rough: 0.3 }), b(h[0], h[1], h[3], y1, z0, z1, color, { rough: 0.3 }),
-];
+const topWith = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, h: [number, number, number, number], color = STONE): Part[] => { const more = color === STONE ? SLAB : { rough: 0.3 }; return [
+  b(x0, h[0], y0, y1, z0, z1, color, more), b(h[1], x1, y0, y1, z0, z1, color, more),
+  b(h[0], h[1], y0, h[2], z0, z1, color, more), b(h[0], h[1], h[3], y1, z0, z1, color, more),
+]; };
 /** A sink bowl under a cut-out, `deep` below z. */
 const bowl = ([x0, x1, y0, y1]: [number, number, number, number], z: number, deep: number, color = STEEL): Part[] => {
   const m: More = color === STEEL ? { metal: 0.4, rough: 0.35 } : { rough: 0.25 }, t = 8;
@@ -338,24 +341,24 @@ function build(): Piece[] {
 
   // ── Kitchen ────────────────────────────────────────────────────────────────
   plan(K, "Side pull-out by the fridge", { cat: "Kitchen", src: "meeting", note: "200 wide; helps the fridge door open" }, cabinet(4647, 5297, 8120, 8320, 0, 2100, "right", 1, { pull: true, color: CREAM }));
-  plan(K, "Corner base cabinets", { cat: "Kitchen", src: "plan" }, [...cabinet(4647, 5247, 8324, 9032, 0, TOP - TH, "right", 1, { rows: 3, drawers: true }), b(4647, 5227, 9032, 9652, 90, TOP - TH, OAK_DARK), b(4647, 5267, 8324, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
-  plan(K, "Drawers beside the hob", { cat: "Kitchen", src: "plan" }, [...cabinet(5270, 6100, 9052, 9652, 0, TOP - TH, "up", 1, { rows: 3, drawers: true }), b(5267, 6100, 9032, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
+  plan(K, "Corner base cabinets", { cat: "Kitchen", src: "plan" }, [...cabinet(4647, 5247, 8324, 9032, 0, TOP - TH, "right", 1, { rows: 3, drawers: true }), b(4647, 5227, 9032, 9652, 90, TOP - TH, OAK_DARK), b(4647, 5267, 8324, 9652, TOP - TH, TOP, STONE, SLAB)]);
+  plan(K, "Drawers beside the hob", { cat: "Kitchen", src: "plan" }, [...cabinet(5270, 6100, 9052, 9652, 0, TOP - TH, "up", 1, { rows: 3, drawers: true }), b(5267, 6100, 9032, 9652, TOP - TH, TOP, STONE, SLAB)]);
   plan(K, "Hob", { cat: "Appliances", src: "plan", note: "780 wide, over the oven" }, [
     b(6160, 6940, 9100, 9550, TOP, TOP + 8, BLACK, { rough: 0.15 }), ...[[6330, 9225], [6770, 9225], [6330, 9430], [6770, 9430]].map(([x, y], i) => b(x - (i % 3 ? 85 : 105), x + (i % 3 ? 85 : 105), y - (i % 3 ? 85 : 105), y + (i % 3 ? 85 : 105), TOP + 8, TOP + 10, "#55565a", { shape: "cylZ" })),
   ]);
-  plan(K, "Oven cabinet", { cat: "Kitchen", src: "plan" }, [b(6100, 7000, 9102, 9652, 0, 90, BLACK), b(6100, 6245, 9052, 9652, 90, TOP - TH, OAK), b(6855, 7000, 9052, 9652, 90, TOP - TH, OAK), b(6245, 6855, 9070, 9652, 90, 250, OAK), b(6100, 7000, 9032, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
+  plan(K, "Oven cabinet", { cat: "Kitchen", src: "plan" }, [b(6100, 7000, 9102, 9652, 0, 90, BLACK), b(6100, 6245, 9052, 9652, 90, TOP - TH, OAK), b(6855, 7000, 9052, 9652, 90, TOP - TH, OAK), b(6245, 6855, 9070, 9652, 90, 250, OAK), b(6100, 7000, 9032, 9652, TOP - TH, TOP, STONE, SLAB)]);
   const ovenDoor = { id: "oven", x: 0, y: 9072, swing: -85, tip: 256 };
   plan(K, "Built-in oven", { cat: "Appliances", src: "plan", note: "595 × 595, under the hob; tap its door" }, [
     ...hollow(6252, 6848, 9075, 9620, 256, 752, 30, "#2d2d30", {}, true), ...rack(6290, 6810, 9085, 9560, 470), b(6310, 6790, 9100, 9540, 380, 390, "#18181a"), b(6252, 6848, 9075, 9620, 752, 852, "#2d2d30"),
     b(6252, 6848, 9050, 9072, 256, 750, BLACK, { rough: 0.15, door: ovenDoor }), b(6300, 6800, 9025, 9040, 700, 715, STEEL, { shape: "cylX", metal: 0.4, door: ovenDoor }), b(6252, 6848, 9050, 9075, 755, 852, "#3a3a3d", { rough: 0.3 }), b(6480, 6620, 9047, 9050, 785, 825, "#8fd0e0", { glow: 0.8 }),
   ]);
-  plan(K, "Spice pull-out", { cat: "Kitchen", src: "meeting", quiet: true, note: "Keeps the dishwasher clear of the hob" }, [...cabinet(7000, 7150, 9052, 9652, 0, TOP - TH, "up", 1, { pull: true }), b(7000, 7150, 9032, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
+  plan(K, "Spice pull-out", { cat: "Kitchen", src: "meeting", quiet: true, note: "Keeps the dishwasher clear of the hob" }, [...cabinet(7000, 7150, 9052, 9652, 0, TOP - TH, "up", 1, { pull: true }), b(7000, 7150, 9032, 9652, TOP - TH, TOP, STONE, SLAB)]);
   const washDoor = { id: "dishwasher", x: 0, y: 9075, swing: -85, tip: 100 };
   plan(K, "Dishwasher", { cat: "Appliances", src: "plan", note: "600 wide, between the hob and sink; tap its door" }, [
     ...hollow(7152, 7748, 9075, 9640, 90, 865, 25, STEEL, { metal: 0.3, rough: 0.4 }, true), b(7170, 7730, 9120, 9640, 10, 90, BLACK), ...rack(7190, 7710, 9085, 9600, 230), ...rack(7190, 7710, 9085, 9600, 520), ...[0, 1, 2, 3, 4, 5].map((i) => b(7240 + i * 60, 7248 + i * 60, 9200, 9440, 240, 460, WHITE, { shape: "cylX" })),
     b(7152, 7748, 9050, 9075, 100, 865, "#5b5d61", { metal: 0.3, rough: 0.35, door: washDoor }), b(7220, 7680, 9025, 9040, 790, 805, STEEL, { shape: "cylX", metal: 0.4, door: washDoor }),
   ]);
-  plan(K, "Worktop over the dishwasher", { cat: "Kitchen", src: "plan", quiet: true }, [b(7150, 7750, 9032, 9652, TOP - TH, TOP, STONE, { rough: 0.3 })]);
+  plan(K, "Worktop over the dishwasher", { cat: "Kitchen", src: "plan", quiet: true }, [b(7150, 7750, 9032, 9652, TOP - TH, TOP, STONE, SLAB)]);
   const kSink: [number, number, number, number] = [7820, 8520, 9130, 9530];
   plan(K, "Kitchen sink and cabinet", { cat: "Kitchen", src: "plan", note: "700 × 400 bowl" }, [...cabinet(7750, 8600, 9052, 9652, 0, 640, "up", 2, { empty: true }), b(7750, 8600, 9052, 9072, 640, TOP - TH, OAK), ...topWith(7750, 8600, 9032, 9652, TOP - TH, TOP, kSink), ...bowl(kSink, TOP - TH, 200), tap(8170, 9585, TOP, 0, -210, 360)]);
   plan(K, "Hot and cold water tap", { cat: "Appliances", src: "meeting", quiet: true, note: "Heater and filter in the cabinet below" }, [tap(7850, 9590, TOP, 0, -130, 280, STEEL), b(8230, 8480, 9400, 9640, 110, 480, WHITE, { shape: "round", r: 16 })]);
@@ -374,7 +377,7 @@ function build(): Piece[] {
     ...Array.from({ length: 9 }, (_, i): [number, number] => { const a = (i / 8) * (Math.PI / 2); return [x0 + r - r * Math.cos(a), y0 + r - r * Math.sin(a)]; }),
   ];
   plan(K, "Kitchen island (1.5 × 0.8 m)", { cat: "Kitchen", src: "plan", note: "250 overhang on the stool side" }, [
-    { ...b(6490, 7990, 7090, 7890, TOP - 40, TOP, STONE, { rough: 0.3 }), shape: "prismZ", outline: isl(6490, 250, 7090, 7890) },
+    { ...b(6490, 7990, 7090, 7890, TOP - 40, TOP, STONE, SLAB), shape: "prismZ", outline: isl(6490, 250, 7090, 7890) },
     ...cabinet(6760, 7990, 7340, 7870, 0, TOP - 40, "down", 3, { rows: 3, drawers: true }), { ...b(6530, 6760, 7340, 7870, 0, TOP - 40, OAK, { rough: 0.6 }), shape: "prismZ", outline: [[6760, 7340], [6760, 7870], ...Array.from({ length: 9 }, (_, i): [number, number] => { const a = (i / 8) * Math.PI; return [6760 - 230 * Math.sin(a), 7605 + 265 * Math.cos(a)]; })] },
     b(7900, 7985, 7336, 7340, 700, 785, WHITE),
   ]);
@@ -389,7 +392,7 @@ function build(): Piece[] {
     ...hollow(8040, 8440, 7480, 7868, 1158, 1450, 14, "#c9cacb"), b(8440, 8555, 7480, 7870, 1158, 1450, "#2b2b2e", { rough: 0.3 }), b(8150, 8330, 7600, 7780, 1174, 1180, "#e8eef0", { shape: "cylZ" }), b(8042, 8436, 7870, 7884, 1162, 1446, "#101113", { rough: 0.1, door: micro }), b(8450, 8545, 7870, 7874, 1380, 1425, "#8fd0e0", { glow: 0.8 }),
   ]);
   plan(K, "Air fryer", { cat: "Appliances", src: "meeting", quiet: true }, [b(8130, 8460, 7480, 7850, 778, 1090, "#333336", { shape: "round", r: 50, rough: 0.4 }), b(8240, 8350, 7845, 7900, 880, 910, STEEL)]);
-  plan(L, "Pantry and coffee counter", { cat: "Carpentry", src: "plan", note: "600 deep along the bathroom wall" }, [...cabinet(8000, 8600, 5185, 7050, 0, TOP - TH, "left", 4), b(7980, 8600, 5183, 7052, TOP - TH, TOP, STONE, { rough: 0.3 }), b(8592, 8600, 5185, 7050, TOP, 1450, "#d9d2c4", { rough: 0.2 })]);
+  plan(L, "Pantry and coffee counter", { cat: "Carpentry", src: "plan", note: "600 deep along the bathroom wall" }, [...cabinet(8000, 8600, 5185, 7050, 0, TOP - TH, "left", 4), b(7980, 8600, 5183, 7052, TOP - TH, TOP, STONE, SLAB), b(8592, 8600, 5185, 7050, TOP, 1450, "#d9d2c4", { rough: 0.2 })]);
   plan(L, "Pantry fluted-glass cabinets", { cat: "Carpentry", src: "plan", note: "350 deep, lit inside" }, cabinet(8250, 8600, 5185, 7050, 1450, 2400, "left", 4, { glass: true }));
   plan(L, "Coffee machine", { cat: "Appliances", src: "meeting", quiet: true, note: "Water in only; a drain is harder here" }, [b(8180, 8540, 6480, 6780, TOP, 1290, "#c9cacb", { shape: "round", r: 16, metal: 0.3, rough: 0.35 }), b(8130, 8200, 6500, 6760, TOP, 950, BLACK), b(8130, 8190, 6595, 6665, 1120, 1160, BLACK, { shape: "cylX" })]);
   plan(L, "Rice cooker", { cat: "Appliances", src: "meeting", quiet: true }, [b(8210, 8500, 5480, 5740, TOP, 1120, WHITE, { shape: "round", r: 60, rough: 0.35 }), b(8208, 8212, 5570, 5650, 980, 1030, "#8fd0e0", { glow: 0.8 })]);
@@ -409,7 +412,7 @@ function build(): Piece[] {
   at(Y, "Dreame X60 robot vacuum", { cat: "Appliances", src: "plan", quiet: true, passable: true, note: "About 350 across, 80 high; needs about 600 mm clear in front of the dock" }, 8975, 8780, 180, [
     b(-175, 175, -175, 175, 12, 78, "#2c2c30", { shape: "cylZ", rough: 0.35 }), b(-165, 165, -165, 165, 78, 80, "#3a3a3f", { shape: "cylZ", rough: 0.2 }), b(-45, 45, -80, 10, 80, 82, "#55555b", { shape: "cylZ" }), b(-60, 60, 160, 174, 32, 58, "#0f0f12", { rough: 0.1 }),
   ]);
-  plan(Y, "Worktop over the washer", { cat: "Carpentry", src: "plan", quiet: true }, [b(9450, 10072, 8888, 9508, TOP - TH, TOP, STONE, { rough: 0.3 })]);
+  plan(Y, "Worktop over the washer", { cat: "Carpentry", src: "plan", quiet: true }, [b(9450, 10072, 8888, 9508, TOP - TH, TOP, STONE, SLAB)]);
   plan(Y, "Ceiling laundry rack (1.8 m)", { cat: "Appliances", src: "meeting", note: "Steigen-type, for king-size bedding" }, [
     b(9500, 9760, 7950, 8950, 2520, 2600, WHITE, { shape: "round", r: 20 }), ...[0, 1, 2, 3].map((k) => b(9320 + k * 195, 9345 + k * 195, 7480, 9280, 2150, 2175, WHITE, { shape: "cylY" })), ...[7700, 9050].map((y) => b(9320, 9930, y, y + 25, 2175, 2200, WHITE)), ...[[9500, 8050], [9745, 8050], [9500, 8830], [9745, 8830]].map(([x, y]) => b(x, x + 8, y, y + 8, 2190, 2520, STEEL)),
   ]);

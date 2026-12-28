@@ -22,6 +22,8 @@ export type Home = {
   docFolders?: DocFolder[];
   /** Where furniture stands in the 3D view, by piece ("m:<room>:<piece>" for the model's rough furniture, "p:<product id>" for Buy list items). null = back to the default. */
   layout3d?: Record<string, Place3D | null>;
+  /** The kitchen top's sintered stone, by its id in src/stones.ts; none or null = plain white. */
+  worktop?: string | null;
   /** The daily routine acted out in the 3D view (src/routine3d.ts); none or null = the example. */
   routine?: Routine | null;
 };
