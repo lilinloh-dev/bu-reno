@@ -158,7 +158,7 @@ export function shapeParts(look: Shape3D, { w, d, h }: Dims, text = ""): Part[] 
         ...Array.from({ length: n + 1 }, (_, i) => { const z = ((h - t) * i) / n; return b(-X + t, X - t, -Y + 8, Y - 4, z, z + t, color, { rough: 0.6 }); })];
     }
     case "mirror":
-      return [b(-X, X, -Y, Y - Math.min(6, d * 0.2), 0, h, wood, { rough: 0.6 }), b(-X + 25, X - 25, Y - Math.min(6, d * 0.2), Y, 25, h - 25, "#dfe9ee", { rough: 0.05, metal: 0.7, glow: 0.25 })];
+      return [b(-X, X, -Y, Y - Math.min(6, d * 0.2), 0, h, wood, { rough: 0.6 }), b(-X + 25, X - 25, Y - Math.min(6, d * 0.2), Y, 25, h - 25, "#dfe9ee", { mirror: 1, rough: 0.05, metal: 0.7, glow: 0.25 })];
     case "rug": return [b(-X, X, -Y, Y, 0, h, color, { rough: 1 })];
     case "lamp": {
       const shade = at(320, h * 0.22);

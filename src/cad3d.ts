@@ -1,3 +1,4 @@
+import { LIB_GLASS, type Glass } from "./mirror3d";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -28,7 +29,7 @@ function load(cad: string): Promise<Model> {
 }
 
 /** A model stood on the floor, centred, and filling exactly this size (mm). `glow` tints it as selected. */
-function stand({ scene, box }: Model, d: Dims, selected: boolean): THREE.Group {
+function stand({ scene, box }: Model, d: Dims, selected: boolean, glass?: Glass): THREE.Group {
   const g = new THREE.Group(), body = scene.clone(true), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   g.add(body);
   body.position.sub(new THREE.Vector3(mid.x, box.min.y, mid.z));
@@ -51,6 +52,7 @@ function stand({ scene, box }: Model, d: Dims, selected: boolean): THREE.Group {
     });
     mesh.material = Array.isArray(mesh.material) ? list : list[0];
     mesh.castShadow = mesh.receiveShadow = true;
+    if (glass && !Array.isArray(mesh.material)) mesh.userData.mirror = glass;
     // The ruler snaps to the box round it, carried by one of its meshes.
     mesh.userData.edges = outlined ? [] : boxEdges(d, mesh);
     outlined = true;
@@ -67,14 +69,14 @@ function boxEdges(d: Dims, mesh: THREE.Mesh): THREE.Vector3[] {
 
 /** Puts the model in `into`: at once if it's loaded, otherwise over the stand-in there (whose place it takes) once it is. */
 export function addCad(into: THREE.Group, cad: string, dims: Dims, opts: { selected?: boolean; standIn: () => THREE.Object3D[]; done?: () => void }) {
-  const now = ready.get(cad);
-  if (now) { into.add(stand(now, dims, !!opts.selected)); return; }
+  const now = ready.get(cad), glass = Object.entries(LIB_GLASS).find(([id]) => cad.includes(id))?.[1];
+  if (now) { into.add(stand(now, dims, !!opts.selected, glass)); return; }
   const old = opts.standIn();
   for (const o of old) into.add(o);
   load(cad).then((m) => {
     if (into.userData.gone) return;
     for (const o of old) { into.remove(o); o.traverse((x) => { (x as THREE.Mesh).geometry?.dispose(); }); }
-    into.add(stand(m, dims, !!opts.selected));
+    into.add(stand(m, dims, !!opts.selected, glass));
     opts.done?.();
   }).catch(() => { /* the stand-in stays */ });
 }

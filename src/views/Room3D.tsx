@@ -29,6 +29,7 @@ import { clock, dateOf, dayOf, isLit, litShare, spots, sunAt, sunDir, sunnyHours
 import { buildEstate, facing, floorHeight, storeyOf } from "../estate3d";
 import { unitOf } from "../place";
 import { christmasFilm } from "../christmas3d";
+import { mirrors } from "../mirror3d";
 import { eyesIn, eyesOf, makeFigure } from "../person3d";
 import { COLOURS, doorsAt, personAt, planRoutine, playOn, routineOf, type Person } from "../routine3d";
 import PlayBar from "./PlayBar";
@@ -730,6 +731,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       if (b.skin === "brushed") spreadUv(geo, b, p);
       if (b.skin === "gloss") spreadUv(geo, { ...b, x0: 0, x1: 0, z0: 0, z1: b.z1 - b.z0 }, { w: b.x1 - b.x0, h: b.z1 - b.z0 });
       const mesh = new THREE.Mesh(geo, mat);
+      if (b.mirror) mesh.userData.mirror = b.mirror;
       if (edges) mesh.userData.edges = edges; // for the ruler to snap to
       mesh.position.set((b.x0 + b.x1) / 2000, (b.z0 + b.z1) / 2000, (b.y0 + b.y1) / 2000);
       if (b.tilt) mesh.rotation.x = -(b.tilt * Math.PI) / 180;
@@ -1060,6 +1062,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       enter(id);
     };
     let coneFov = 0;
+    /** How far you've walked (m), and whether you're walking now: your legs, in a mirror. */
+    let strode = 0, stepping = false;
     /** Seeing through someone's eyes in the routine: whose, and which way they faced a moment ago. */
     let ride: { who: number; yaw: number; tilt: number } | null = null, off: [number, number] = [0, 0], eyes = EYE;
     const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -1094,10 +1098,12 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       if (push > 1) { ahead /= push; side /= push; }
       // Done looking through their eyes: left standing where they stood.
       if (ride && (routineNow.current.follow !== ride.who || !routineNow.current.plan)) { ride = null; [me.x, me.y] = off; }
+      stepping = push > 0;
       if (push) {
         const step = (on("ShiftLeft", "ShiftRight") ? 3 : 1.5) * 1000 * dt, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
         const to = walkStep([me.x, me.y], (ahead * sin + side * cos) * step, (side * sin - ahead * cos) * step, live.current.showFurniture ? live.current.shown : [], live.current.yardOpen);
         didMove.current("step", Math.hypot(to[0] - me.x, to[1] - me.y) / 1200);
+        strode += Math.hypot(to[0] - me.x, to[1] - me.y) / 1000;
         [me.x, me.y] = to;
         const id = roomAt(to);
         if (id) enter(id);
@@ -1464,6 +1470,39 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     let shownKey = "", followed: number | null = null;
     room.people.add(...figures.map((f) => f.root));
     let drawn = routineNow.current.looks.join();
+    const redraw = () => {
+      if (drawn === routineNow.current.looks.join()) return;
+      drawn = routineNow.current.looks.join();
+      figures.forEach((f, i) => {
+        disposeTree(f.root); room.people.remove(f.root);
+        figures[i] = makeFigure(routineNow.current.looks[i]); tags[i] = { text: "", sprite: null };
+        room.people.add(figures[i].root);
+      });
+    };
+    // In a mirror you see yourself, head and all: whoever's eyes these are, or whoever you're walking as.
+    const glass = mirrors(room.scene, room.furniture, (draw) => {
+      const { plan, follow, pov: as } = routineNow.current, who = plan ? follow : as, labels = room.labels.visible, people = room.people.visible;
+      const signs = tags.map((t) => t.sprite?.visible), seen = figures.map((f) => f.root.visible);
+      if (!plan) redraw();
+      const self = walk && who !== null ? figures[who] : null, head = self?.head.visible;
+      for (const t of tags) if (t.sprite) t.sprite.visible = false;
+      room.labels.visible = false;
+      if (self) {
+        self.head.visible = true;
+        if (!plan) {
+          figures.forEach((f) => { f.root.visible = f === self; });
+          room.people.visible = true;
+          self.root.position.copy(room.P(me.x - Math.sin(me.yaw) * 90, me.y + Math.cos(me.yaw) * 90)); self.root.rotation.y = -me.yaw;
+          self.dress(true); self.mug.visible = false;
+          self.set("stand", undefined, 0, stepping ? strode : null, 0);
+        }
+      }
+      draw();
+      if (self) self.head.visible = head!;
+      figures.forEach((f, i) => { f.root.visible = seen[i]; });
+      tags.forEach((t, i) => { if (t.sprite) t.sprite.visible = !!signs[i]; });
+      room.labels.visible = labels; room.people.visible = people;
+    });
     const actOut = (dt: number, secs: number) => {
       const { plan, playing, fast, follow, focus: only } = routineNow.current, { open } = doors.current;
       room.people.visible = !!plan;
@@ -1483,14 +1522,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         if (turned.has(d)) open.add(d); else open.delete(d);
       }
       let key = "";
-      if (drawn !== routineNow.current.looks.join()) {
-        drawn = routineNow.current.looks.join();
-        figures.forEach((f, i) => {
-          disposeTree(f.root); room.people.remove(f.root);
-          figures[i] = makeFigure(routineNow.current.looks[i]); tags[i] = { text: "", sprite: null };
-          room.people.add(figures[i].root);
-        });
-      }
+      redraw();
       figures.forEach((f, i) => {
         const p = personAt(plan, i, t), dot = peopleDots.current?.children[i] as SVGElement | undefined;
         const here = p && !p.out && (!only || roomAt([p.x, p.y]) === only);
@@ -1570,6 +1602,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       room.ceiling.visible = inRoom || walk;
       room.setEstate(inRoom || walk ? estateNow.current.storey : null, estateNow.current.named);
       room.dims.visible = !inRoom && room.labels.visible;
+      glass.update(renderer, camera, now, (inRoom || walk) && !flatPlan);
       renderer.render(room.scene, camera);
     };
     tick();
@@ -1585,6 +1618,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     document.body.style.overflow = "hidden";
     return () => {
       cancelAnimationFrame(frame);
+      glass.drop();
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", onKey);
       el.removeEventListener("pointerdown", onDown, true);

@@ -208,7 +208,7 @@ const vanity = (w: number, d: number): Part[] => {
   ];
 };
 /** A round backlit mirror, back to the wall. */
-const mirror = (r: number): Part[] => [b(-r - 12, r + 12, -20, -5, 1500 - r - 12, 1500 + r + 12, WARM, { shape: "cylY", glow: 1 }), b(-r, r, -5, 10, 1500 - r, 1500 + r, "#c9d6da", { shape: "cylY", rough: 0.05, metal: 0.6 })];
+const mirror = (r: number): Part[] => [b(-r - 12, r + 12, -20, -5, 1500 - r - 12, 1500 + r + 12, WARM, { shape: "cylY", glow: 1 }), b(-r, r, -5, 10, 1500 - r, 1500 + r, "#c9d6da", { shape: "cylY", mirror: 1, rough: 0.05, metal: 0.6 })];
 /** Rain shower, hand shower and a mixer on a rail. */
 const shower = (): Part[] => [
   b(-12, 12, -60, -36, 1000, 2150, BLACK, { shape: "cylZ" }), b(-10, 10, -60, 330, 2140, 2160, BLACK, { shape: "cylY" }), b(-125, 125, 180, 430, 2120, 2135, BLACK, { shape: "cylZ" }),
@@ -426,7 +426,7 @@ function build(): Piece[] {
   plan(M, "Dressing table (0.7 m)", { cat: "Furniture", src: "plan", note: "Beside the bathroom door, 450 deep" }, [
     b(12410, 13110, 4685, 5135, 720, 750, OAK, { rough: 0.5 }), b(12420, 13100, 4695, 5130, 600, 720, CREAM), b(12420, 12450, 4695, 4725, 0, 600, OAK), b(13070, 13100, 4695, 4725, 0, 600, OAK), b(12420, 12450, 5100, 5130, 0, 600, OAK), b(13070, 13100, 5100, 5130, 0, 600, OAK),
   ]);
-  plan(M, "Dressing mirror", { cat: "Furniture", src: "guess", quiet: true, note: "Faces up the room: check it doesn't reflect the bed" }, [b(12510, 13010, 5105, 5120, 950, 1550, WARM, { shape: "round", r: 7, glow: 0.8 }), b(12520, 13000, 5095, 5106, 960, 1540, "#c9d6da", { shape: "round", r: 5, metal: 0.6, rough: 0.05 })]);
+  plan(M, "Dressing mirror", { cat: "Furniture", src: "guess", quiet: true, note: "Faces up the room: check it doesn't reflect the bed" }, [b(12510, 13010, 5105, 5120, 950, 1550, WARM, { shape: "round", r: 7, glow: 0.8 }), b(12520, 13000, 5095, 5106, 960, 1540, "#c9d6da", { shape: "round", mirror: -1, r: 5, metal: 0.6, rough: 0.05 })]);
   at(M, "Dressing stool", { cat: "Furniture", src: "plan", quiet: true }, 12760, 4480, 0, [b(-170, 170, -170, 170, 380, 450, FABRIC, { shape: "cylZ", rough: 0.95 }), b(-130, 130, -130, 130, 0, 380, OAK, { shape: "cylZ" })]);
   plan(M, "Blackout curtain", { cat: "Curtains & rugs", src: "plan", quiet: true, note: "Takes 50 of the 650 between the window and the bed" }, curtain(12620, 14430, 396, 20, 2450, "#a89f92"));
   acAt(M, "Aircon: master bedroom", 11784, 3100, 270, aircon("12k", "System 2", "meeting", "; where the tour photos show it (≈)"));
@@ -474,7 +474,7 @@ function build(): Piece[] {
   plan(B2, "Dumbbell rack", { cat: "Furniture", src: "guess", quiet: true }, [
     ...[950, 1960].map((y) => b(5760, 6120, y, y + 40, 0, 800, BLACK)), ...[300, 680].flatMap((z, k) => [b(5780, 6100, 990, 1960, z, z + 30, "#4b4b4d"), ...Array.from({ length: 5 }, (_, i) => { const y = 1020 + i * 190, r = 75 - k * 15; return [b(5840, 5910, y, y + 2 * r, z + 30, z + 30 + 2 * r, "#2b2b2e", { shape: "cylX" as const }), b(5910, 5990, y + r - 14, y + r + 14, z + 16 + r, z + 44 + r, STEEL, { shape: "cylX" as const }), b(5990, 6060, y, y + 2 * r, z + 30, z + 30 + 2 * r, "#2b2b2e", { shape: "cylX" as const })]; }).flat()]),
   ]);
-  plan(B2, "Gym wall mirror", { cat: "Furniture", src: "guess", quiet: true }, [b(5900, 7400, 3877, 3885, 250, 2050, "#c9d6da", { metal: 0.6, rough: 0.05 })]);
+  plan(B2, "Gym wall mirror", { cat: "Furniture", src: "guess", quiet: true }, [b(5900, 7400, 3877, 3885, 250, 2050, "#c9d6da", { mirror: -1, metal: 0.6, rough: 0.05 })]);
   plan(B2, "Curtains (bedroom 2)", { cat: "Curtains & rugs", src: "guess", quiet: true }, curtain(6270, 8105, 396, 20, 2450, LINEN));
   acAt(B2, "Aircon: bedroom 2", 8483, 2000, 90, aircon("9k", "System 2", "meeting"));
 

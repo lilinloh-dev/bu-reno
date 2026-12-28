@@ -30,6 +30,7 @@ export type Part = {
   /** tube = a pipe of radius r through these [x, y, z] points. */
   path?: [number, number, number][];
   /** Leans the part back by this many degrees (about plan x, top towards -y). */
+  /** Mirror glass, facing +y (1) or -y (-1): it reflects up close (src/mirror3d.ts). */ mirror?: 1 | -1;
   tilt?: number; rough?: number; metal?: number; skin?: Skin;
   /** How much of its own colour shows whatever the light (0–1), so dark finishes don't go flat black in the shade. */
   glow?: number;

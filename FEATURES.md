@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-28
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 32 | 32 | 0 |
+| Frontend — Pages & Navigation | 33 | 33 | 0 |
 | Frontend — UI & Interactions | 64 | 64 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-28
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **205** | **204** | **1** |
+| **Total** | **206** | **205** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -69,6 +69,8 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: look out of the windows** (`live`, user) — From inside the 3D flat, the windows look out on the estate from our own storey: Parc Meadow's blocks, carparks, linkways, porches, roads and trees, and the blocks beyond. 🪟 Window view lists the bedroom and living room windows with the block each one faces and how far it is, and stands you at the one you pick. The estate can be switched off and its block names on (reno.3dEstate, reno.3dShowBlocks). The storey comes from the unit number in the home's address. On the mood board's share link too, unless the map and address are hidden there. _Block outlines traced from OneMap; storeys, linkways and gardens from the site plan in HDB's sales brochure. Heights, colours and most trees are approximate, blocks outside the precinct are all drawn 14 storeys high, and the future high-rise site to the west is shown empty._
   Files: `src/estate3d.ts`, `src/data/estate.json`, `src/views/Room3D.tsx`, `src/styles.css`, `src/sharedFlat.ts` · Added 2026-12-28
+- **3D view: mirrors that reflect** (`live`, user) — Standing in the flat, the nearest mirror in view shows the room and whoever you're walking or watching as: the bathroom, dressing and gym mirrors, and mirrors from the furniture library. _One mirror at a time, within 6 m: each reflection costs as much to draw as the view._
+  Files: `src/mirror3d.ts`, `src/views/Room3D.tsx` · Added 2026-12-28
 - **3D view: Morning routine** (`live`, user) — 🚶 Routine plays the morning with two animated figures drawn like us (a black shirt and khakis, a coral dress and long hair; which is whose can be changed): they sleep, get up, use the bathrooms, dress, cook, eat and leave, walking round the furniture and using the doors, lids and curtains. Play, pause, 2× speed, a time slider, follow one of them, dots on the walk-through map, and a warning when both need the same thing at once. Names, times and steps can be changed and are saved for both of us. 👁 Watch as either of us, from the panel or while it plays: the view goes along by itself, seeing what they see (drag to look about). Without the routine, the walk-through can be from either one's eye level. _Starts from an example morning. Not on the mood board's share link._
   Files: `src/routine3d.ts`, `src/person3d.ts`, `src/views/RoutinePanel.tsx`, `src/views/PlayBar.tsx`, `src/views/Room3D.tsx`, `src/walk3d.ts` · Added 2026-12-28
 - **3D view: open cabinets, drawers and curtains** (`live`, user) — Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it. Both bathrooms have HDB's two-panel folding door from the virtual tour, which folds and unfolds when tapped. Tap a toilet to lift its lid.
@@ -485,6 +487,7 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-28 — 3D view: mirrors reflect the room, and the person whose eyes you're seeing through
 - 2026-12-28 — Morning routine: choose whose eyes to watch through before or while it plays, with no walking by hand
 - 2026-12-28 — 3D view: walk through as either of us, from their eye level or through their eyes in the routine
 - 2026-12-28 — 3D view: furniture library with 110 real 3D models, shop links, and replacing any piece with others of its type
