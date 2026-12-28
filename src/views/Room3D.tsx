@@ -23,7 +23,12 @@ import { planDxf } from "../dxf";
 import { clock, dateOf, dayOf, isLit, litShare, spots, sunAt, sunDir, sunnyHours, sunnyTimes, sunWindows, type SunWindow } from "../sun3d";
 import { buildEstate, facing, floorHeight, storeyOf } from "../estate3d";
 import { unitOf } from "../place";
-import type { Place3D, Product } from "../types";
+import { christmasFilm } from "../christmas3d";
+import { makeFigure } from "../person3d";
+import { COLOURS, doorsAt, personAt, planRoutine, playOn, routineOf } from "../routine3d";
+import PlayBar from "./PlayBar";
+import RoutinePanel from "./RoutinePanel";
+import type { AppState, Place3D, Product } from "../types";
 
 /**
  * The flat in 3D, from src/model3d.ts: one room at a time, or the whole flat.
@@ -42,6 +47,9 @@ const STUB = 120; // height of a cut-away wall, mm
 const LOW = 1200; // height of the walls in the whole flat's low-wall view, mm
 const MARGIN = 400; // how far past a room's edge its walls reach, mm (thicker than any wall)
 const EYE = 1.6; // eye level, m
+const NEAR = 0.05, FAR = 4000; // how close and far the camera sees, m
+const PLAN_CUT = 1400; // the 2D plan leaves out what starts higher than this, mm
+const PLAN_FOV = 1.5; // so narrow, from so far up, that the 2D view has no perspective, degrees
 const WALK_START = "r_entrance"; // where a walk of the whole flat begins
 const WALK_FOV = { in: 25, start: 70, out: 95 }; // field of view while walking (degrees): zoomed right in, at first, right out
 const AT_WINDOW = 250; // how far back from a window you stand to look out of it, mm
@@ -264,9 +272,10 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 20 + size * 2 });
   sun.shadow.bias = -0.0005;
   scene.add(sun);
+  const people = new THREE.Group();
   const sunMarks = new THREE.Group(), usual = { at: sun.position.clone(), far: sun.shadow.camera.far };
   const wind = new THREE.Group();
-  scene.add(sunMarks, wind);
+  scene.add(sunMarks, wind, people);
 
   const shapeOf = (poly: Pt[]) => new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x / 1000 - cx, -(y / 1000 - cz))));
   const floors = floorMaterials();
@@ -474,7 +483,7 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
     frameMats.glass.opacity = storey !== null ? 0.08 : 0.35;
   };
   const toPlan = (v: THREE.Vector3): Pt => [(v.x + cx) * 1000, (v.z + cz) * 1000];
-  return { scene, wind, sunMarks, setSun, setEstate, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
+  return { scene, sun, wind, people, sunMarks, setSun, setEstate, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
 }
 
 function disposeTree(root: THREE.Object3D) {
@@ -685,6 +694,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
   for (const p of pieces) {
     const g = new THREE.Group();
     g.userData.key = p.key;
+    g.userData.high = (p.z0 ?? 0) > PLAN_CUT;
     const hung = new Map<string, THREE.Group>();
     let head: THREE.Group | null = null;
     for (const { part: b, geo: merged, edges } of mergeBoxes(p.parts)) {
@@ -834,7 +844,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const tuck = () => { if (matchMedia(SMALL_VIEW).matches) setTools(false); };
   const [error, setError] = useState("");
   const [openings, setOpenings] = useState<Opening[]>([]);
-  const { home, products } = useApp();
+  const app = useApp(), { home, products } = app;
   const furniture = useMemo(() => furnitureOf(home, products), [home, products]);
   /** Layers: the pieces switched off (on this device), and whether the wall to the yard is taken out as marked on our plan. */
   const [layers, setLayers] = useState(false);
@@ -862,6 +872,21 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
    * board's share link, only when it says which unit is ours (not when the map and address are hidden).
    */
   const [lookOut, setLookOut] = useState(false);
+  /** Whether the sun or the routine is playing. */
+  const [playing, setPlaying] = useState(false);
+  /** The daily routine: its clock (minutes after midnight) runs in the drawing loop; `routineMin` follows it for the page. */
+  const [routineOn, setRoutineOn] = useState(false);
+  const routineAt = useRef(0);
+  const [routineMin, setRoutineMin] = useState(0);
+  const [fast, setFast] = useState(false);
+  const [daylight, setDaylight] = useState(() => localStorage.getItem("reno.3dRoutineSun") === "on");
+  useEffect(() => { localStorage.setItem("reno.3dRoutineSun", daylight ? "on" : "off"); }, [daylight]);
+  /** Whose steps the view keeps to. */
+  const [follow, setFollow] = useState<number | null>(null);
+  const peopleDots = useRef<SVGGElement>(null);
+  /** The Christmas film on the TV. */
+  const [film, setFilm] = useState(() => localStorage.getItem("reno.3dFilm") !== "off");
+  useEffect(() => { localStorage.setItem("reno.3dFilm", film ? "on" : "off"); }, [film]);
   const [showEstate, setShowEstate] = useState(() => localStorage.getItem("reno.3dEstate") !== "off");
   const [showBlocks, setShowBlocks] = useState(() => localStorage.getItem("reno.3dShowBlocks") === "on");
   useEffect(() => { localStorage.setItem("reno.3dEstate", showEstate ? "on" : "off"); localStorage.setItem("reno.3dShowBlocks", showBlocks ? "on" : "off"); }, [showEstate, showBlocks]);
@@ -887,6 +912,13 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   useEffect(() => { localStorage.setItem("reno.3dSnap", snap ? "on" : "off"); }, [snap]);
   const inView = useMemo(() => furniture.placed.filter((p) => flat || walk || p.room === focus), [furniture, flat, walk, focus]);
   const shown = useMemo(() => inView.filter((p) => !off.has(p.key)), [inView, off]);
+  const routine = useMemo(() => routineOf(home.routine ?? undefined, whoWeAre(app)), [home.routine, app.worries, app.products, app.ideas]);
+  // In the whole flat, whatever the view shows: they walk through all of it.
+  const plan = useMemo(() => (routineOn ? planRoutine(routine, furniture.placed.filter((p) => !off.has(p.key)), yardOpen) : null), [routineOn, routine, furniture, off, yardOpen]);
+  const scrub = (min: number) => { routineAt.current = min; setRoutineMin(min); };
+  useEffect(() => { if (plan && (routineAt.current < plan.from || routineAt.current > plan.to)) scrub(plan.from); }, [plan]);
+  const routineNow = useRef({ plan, playing, fast, follow, focus: focus as string | null });
+  routineNow.current = { plan, playing: playing && routineOn, fast, follow, focus: flat || walk ? null : focus };
   /** The piece held on, and where on the view: its card opens there. And the one just hidden from its card. */
   const [picked, setPicked] = useState<{ key: string; x: number; y: number } | null>(null);
   const [justHid, setJustHid] = useState<Piece | null>(null);
@@ -904,11 +936,34 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
 
   useEffect(() => { localStorage.setItem("reno.3dFurniture", showFurniture ? "on" : "off"); if (api.current) api.current.room.furniture.visible = showFurniture; }, [showFurniture]);
   useEffect(() => { localStorage.setItem("reno.3dShowLabels", showLabels ? "on" : "off"); if (api.current) api.current.room.labels.visible = showLabels; }, [showLabels]);
-  useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); setMeasure(false); setLayers(false); setSunOn(false); setLookOut(false); } else setSelected(null); }, [arrange]);
-  useEffect(() => { if (measure) { setArrange(false); setLayers(false); setSunOn(false); setLookOut(false); setShowInfo(true); } else api.current?.cancelRuler(); }, [measure]);
-  useEffect(() => { if (layers) { setArrange(false); setMeasure(false); setSunOn(false); setLookOut(false); setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [layers]);
-  useEffect(() => { if (sunOn) { setArrange(false); setMeasure(false); setLayers(false); setLookOut(false); setShowInfo(true); } }, [sunOn]);
-  useEffect(() => { if (lookOut) { setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setShowInfo(true); } }, [lookOut]);
+  useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); setMeasure(false); setLayers(false); setSunOn(false); setRoutineOn(false); setLookOut(false); } else setSelected(null); }, [arrange]);
+  useEffect(() => { if (measure) { setArrange(false); setLayers(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setShowInfo(true); } else api.current?.cancelRuler(); }, [measure]);
+  useEffect(() => { if (layers) { setArrange(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [layers]);
+  useEffect(() => { if (sunOn) { setArrange(false); setMeasure(false); setLayers(false); setRoutineOn(false); setLookOut(false); setShowInfo(true); } }, [sunOn]);
+  useEffect(() => {
+    setFollow(null);
+    if (!routineOn) return;
+    setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setLookOut(false); setShowFurniture(true); setShowInfo(true);
+    if (!flat && !walk) { setView("overview"); setFocus(WHOLE_FLAT); }
+  }, [routineOn]);
+  // Playing is for one of them at a time, and stops when its tool does.
+  useEffect(() => { setPlaying(false); }, [sunOn, routineOn]);
+  const sunMinNow = useRef(sunMin);
+  sunMinNow.current = sunMin;
+  useEffect(() => {
+    if (!playing || !sunOn) return;
+    const t = setInterval(() => setSunMin(sunMinNow.current >= 1155 ? 405 : sunMinNow.current + 5), 120);
+    return () => clearInterval(t);
+  }, [playing, sunOn]);
+  /** Play or pause; playing tucks the panel away so the view is clear. */
+  const togglePlay = () => {
+    if (!playing) {
+      setShowInfo(false);
+      if (routineOn && plan && routineAt.current >= plan.to - 0.01) scrub(plan.from);
+    }
+    setPlaying(!playing);
+  };
+  useEffect(() => { if (lookOut) { setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setRoutineOn(false); setShowInfo(true); } }, [lookOut]);
   // (Closed a moment later, so the Esc that closes the tour doesn't close this view too.) The page stays still under both.
   useEffect(() => { if (!touring && !updating && !adding) document.body.style.overflow = "hidden"; }, [touring, updating, adding]);
   useEffect(() => { setPicked(null); }, [arrange, measure, sceneId]);
@@ -943,7 +998,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     room.furniture.visible = showFurniture;
     room.labels.visible = showLabels;
     room.setLow(low);
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 4000);
+    const camera = new THREE.PerspectiveCamera(50, 1, NEAR, FAR);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
@@ -1004,6 +1059,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       if (cone.current && (wide !== coneFov || !cone.current.dataset.fov)) { cone.current.setAttribute("d", conePath((coneFov = wide))); cone.current.dataset.fov = `${wide}`; }
     };
 
+    let flatPlan = false;
     const setView = (v: ViewName) => {
       grip = null;
       controls.enabled = v !== "walk";
@@ -1025,15 +1081,31 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         camera.position.copy(room.eye);
         controls.target.copy(room.eye).addScaledVector(room.eyeDir, 0.01);
       } else if (v === "top") {
-        camera.fov = 45;
-        controls.target.set(0, 0, 0);
-        camera.position.set(0, (room.size * 1.35 + 2.6) * fit, 0.001);
+        // A flat plan: seen from so far up that nothing leans, up the plan always up the screen.
+        const box = new THREE.Box3().setFromPoints((room.flat ? FLAT.outer : ROOMS3D[focus].outline).map(([x, y]) => room.P(x, y))), w = box.max.x - box.min.x, d = box.max.z - box.min.z;
+        const wide = camera.aspect > 1, half = Math.max(d * (wide ? 0.68 : 0.6), (w / camera.aspect) * 0.54);
+        const far = half / Math.tan((PLAN_FOV * Math.PI) / 360);
+        camera.fov = PLAN_FOV;
+        box.getCenter(controls.target).setY(0);
+        if (wide) controls.target.z -= half * 0.16; // clear of the tools
+        controls.minDistance = far / 12; controls.maxDistance = far * 2.5;
+        // Turned to the top before it's still, or the glide from before would lean it.
+        controls.enableDamping = false;
+        controls.enableRotate = true;
+        camera.position.copy(controls.target).add(new THREE.Vector3(0, far, 0.0001 * far));
+        controls.update();
       } else {
         camera.fov = 50;
         controls.target.set(0, room.flat ? 0 : 0.9, 0);
         const k = room.flat ? 0.75 : 1;
         camera.position.set(room.size * 0.55 * k, room.size * 1.05 * k, room.size * 1.25 * k).multiplyScalar(fit).add(controls.target);
       }
+      flatPlan = v === "top";
+      controls.enableRotate = !flatPlan;
+      controls.enableDamping = !flatPlan;
+      controls.mouseButtons.LEFT = flatPlan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+      controls.touches.ONE = flatPlan ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+      if (!flatPlan) { camera.near = NEAR; camera.far = FAR; }
       camera.updateProjectionMatrix();
       controls.update();
     };
@@ -1333,6 +1405,70 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
 
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0, last = performance.now();
+    // The routine: the two people, moved to where they are at its time, with the doors they use.
+    const figures = COLOURS.map(makeFigure), tags: { text: string; sprite: THREE.Sprite | null }[] = COLOURS.map(() => ({ text: "", sprite: null }));
+    const lent = new Map<string, boolean>(), centre = new THREE.Vector3();
+    let shownKey = "", followed: number | null = null;
+    room.people.add(...figures.map((f) => f.root));
+    const actOut = (dt: number, secs: number) => {
+      const { plan, playing, fast, follow, focus: only } = routineNow.current, { open } = doors.current;
+      room.people.visible = !!plan;
+      if (!plan) {
+        // Doors go back to how they were.
+        for (const [d, was] of lent) { if (was) open.add(d); else open.delete(d); }
+        lent.clear(); shownKey = ""; followed = null;
+        return;
+      }
+      if (playing) {
+        routineAt.current = playOn(plan, routineAt.current, dt * (fast ? 2 : 1));
+        if (routineAt.current >= plan.to) setPlaying(false);
+      }
+      const t = routineAt.current, turned = doorsAt(plan, t);
+      for (const d of plan.doors) {
+        if (!lent.has(d)) lent.set(d, open.has(d));
+        if (turned.has(d)) open.add(d); else open.delete(d);
+      }
+      let key = "";
+      figures.forEach((f, i) => {
+        const p = personAt(plan, i, t), dot = peopleDots.current?.children[i] as SVGElement | undefined;
+        const here = p && !p.out && (!only || roomAt([p.x, p.y]) === only);
+        f.root.visible = !!here;
+        dot?.setAttribute("visibility", here ? "visible" : "hidden");
+        key += p ? `${p.act.id}${p.walkingTo}${p.out}/` : "/";
+        if (!p || !here) return;
+        dot?.setAttribute("transform", `translate(${p.x} ${p.y})`);
+        f.root.position.copy(room.P(p.x, p.y));
+        f.root.rotation.y = -p.yaw;
+        f.dress(p.dressed);
+        f.mug.visible = !!p.act.mug && !p.walkingTo;
+        f.set(p.pose, p.seat, p.k, p.walked === null ? null : p.walked / 1000, still ? 0 : secs);
+        const tag = tags[i], text = `${p.act.icon} ${plan.people[i].name}`;
+        if (tag.text !== text) {
+          if (tag.sprite) { disposeTree(tag.sprite); f.root.remove(tag.sprite); }
+          tag.text = text; tag.sprite = label(text, 0.032, true, true);
+          tag.sprite.material.sizeAttenuation = false;
+          tag.sprite.raycast = () => {}; tag.sprite.userData.edges = [];
+          tag.sprite.center.set(0.5, 0);
+          f.root.add(tag.sprite);
+        }
+        // Sized by the picture, not the lens, whose field is tiny in the 2D view.
+        const h = 0.062 * Math.tan((camera.fov * Math.PI) / 360), was = tag.sprite!.scale;
+        was.set((h * was.x) / was.y, h, 1);
+        tag.sprite!.position.y = p.seat === undefined ? 1.8 : (p.seat / 1000 + 1) * p.k + 1.8 * (1 - p.k);
+        if (follow === i && !walk) {
+          // The view goes along with them, closing in at first.
+          const k = 1 - Math.exp(-5 * dt), far = camera.position.distanceTo(controls.target);
+          centre.copy(f.root.position).setY(flatPlan ? 0 : 0.8).sub(controls.target).multiplyScalar(k);
+          controls.target.add(centre); camera.position.add(centre);
+          if (followed !== i && !flatPlan) {
+            if (far > 6.5) camera.position.sub(controls.target).multiplyScalar(1 - (1 - 6.3 / far) * k).add(controls.target); else followed = i;
+          }
+        }
+      });
+      if (follow === null) followed = null;
+      if (playing) key += Math.floor(t);
+      if (key !== shownKey) { shownKey = key; setRoutineMin(t); }
+    };
     const tick = () => {
       frame = requestAnimationFrame(tick);
       if (live.current.touring) return; // out of sight
@@ -1340,6 +1476,16 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       last = now;
       if (walk) walkOn(dt);
       else controls.update();
+      if (flatPlan) {
+        // Only the heights the flat takes up, so near things don't flicker with far ones.
+        camera.near = Math.max(1, camera.position.y - 6); camera.far = camera.position.y + 6;
+        camera.updateProjectionMatrix();
+      }
+      for (const g of room.furniture.children) g.visible = !(flatPlan && g.userData.high);
+      room.sun.castShadow = !flatPlan || !!sunNow.current;
+      room.wind.visible = !flatPlan && !routineNow.current.plan; // it would hide the plan, and the people
+      actOut(dt, now / 1000);
+      if (screen.current) christmasFilm(still ? 9 : now / 1000);
       swingDoors(dt);
       if (!still) {
         // Fans sweep side to side in 12 seconds, their wind with them.
@@ -1351,7 +1497,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       const inRoom = room.isInside(camera.position);
       if (!room.flat) {
         for (const w of room.groups) {
-          const cut = !inRoom && camera.position.clone().sub(w.mid).setY(0).dot(w.out) > 0.05;
+          const cut = !inRoom && !flatPlan && camera.position.clone().sub(w.mid).setY(0).dot(w.out) > 0.05;
           w.full.visible = w.tags.visible = !cut; w.stub.visible = cut;
         }
       }
@@ -1410,6 +1556,21 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     if (a) addPieces(a.room.furniture, shown, a.room.P, { labels: !flat || walk, showLabels, selected, doors: doors.current });
   }, [shown, selected, showLabels, sceneId, yardOpen]);
 
+  // The Christmas film, on a pane just in front of the TV's screen.
+  const screen = useRef<THREE.Mesh | null>(null);
+  useEffect(() => {
+    const tv = shown.find((p) => /\bTV$|^TV\b(?! (wall|console|cabinet|unit))/i.test(p.label)), g = tv && api.current?.room.furniture.children.find((c) => c.userData.key === tv.key);
+    if (!film || !tv || !g) return;
+    const wide = Math.max(tv.w, tv.d) / 1000 - 0.02, tall = (tv.h - (tv.z0 ?? 0)) / 1000 - 0.02, high = Math.min(tall, (wide * 9) / 16);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), new THREE.MeshBasicMaterial({ map: christmasFilm(0), toneMapped: false }));
+    if (tv.w < tv.d) { mesh.rotation.y = Math.PI / 2; mesh.position.x = tv.w / 2000 + 0.003; } else mesh.position.z = tv.d / 2000 + 0.003;
+    mesh.position.y = (tv.h + (tv.z0 ?? 0)) / 2000;
+    mesh.raycast = () => {}; mesh.userData.edges = [];
+    g.add(mesh);
+    screen.current = mesh;
+    return () => { screen.current = null; g.remove(mesh); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); };
+  }, [film, shown, selected, showLabels, sceneId, yardOpen]);
+
   useEffect(() => {
     const a = api.current;
     if (!a) return;
@@ -1431,8 +1592,10 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
 
   // Sunlight, drawn again when the time, the furniture or the scene changes.
   useEffect(() => {
-    if (api.current) drawSun(api.current.room, sunNow.current);
-  }, [sunOn, sunDay, sunMin, north, windows, shown, showFurniture, sceneId, yardOpen]);
+    if (!api.current) return;
+    drawSun(api.current.room, sunNow.current);
+    if (routineOn && daylight) api.current.room.setSun(sunDir(sunAt(today(), routineMin), north));
+  }, [sunOn, routineOn, daylight, routineMin, sunDay, sunMin, north, windows, shown, showFurniture, sceneId, yardOpen]);
 
   // The ruler's measurements, drawn again whenever one is added or taken away.
   useEffect(() => {
@@ -1480,6 +1643,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
 
   /** Changes the view; a walk that began in a room ends in the one you walked to. */
   function pickView(v: ViewName) {
+    if (v === "top" && !toolOn) setShowInfo(false);
+    if (v !== "walk") tuck();
     if (walk && v !== "walk" && !flat) setFocus(here);
     setView(v);
   }
@@ -1499,7 +1664,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
 
   /** Starts the guide, putting away any tool in use. */
   function startGuide() {
-    setMeasure(false); setSunOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); setShowInfo(false);
+    setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); setShowInfo(false);
     setView("overview");
     setGuide(true);
     tuck();
@@ -1512,7 +1677,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   // Starting a tool leaves the guide: both need the taps.
   // On a phone the tools drop down over the card: away once you're walking.
   useEffect(() => { if (walk && guide) tuck(); }, [walk]);
-  const toolOn = measure || sunOn || lookOut || layers || arrange;
+  const toolOn = measure || sunOn || routineOn || lookOut || layers || arrange;
   useEffect(() => { if (toolOn && guide) endGuide(); }, [toolOn]);
 
   const closeAdding = useCallback(() => { setTimeout(() => setAdding(false)); }, []);
@@ -1525,12 +1690,14 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const sel = shown.find((p) => p.key === selected) ?? null;
   const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
   /** The tool in use, shown in the bar while the tools are tucked away. */
-  const inUse = measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) } : lookOut ? { name: "🪟 Window view", stop: () => setLookOut(false) }
+  const inUse = measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) } : routineOn ? { name: "🚶 Routine", stop: () => setRoutineOn(false) } : lookOut ? { name: "🪟 Window view", stop: () => setLookOut(false) }
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
+  /** The slim bar in place of the panel while the sun or the routine is on. */
+  const bar = !showInfo && (sunOn || !!plan);
   const ids = Object.keys(ROOMS3D);
   const title = at === WHOLE_FLAT ? "Whole flat" : names(at);
   return (<>
-    <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}${showInfo && toolOn ? " with-panel" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
+    <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}${showInfo && toolOn ? " with-panel" : ""}${bar ? " with-bar" : ""}${bar && routineOn ? " tall-bar" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
       <div ref={host} className="room3d-host" onPointerDownCapture={tuck} />
       <header className={`tour-bar room3d-bar${tools ? " open" : ""}`}>
         {/* Lets go of the picker once used, so the arrow keys walk instead of changing room. */}
@@ -1544,7 +1711,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           {size && <span className="tour-size">{m(size.w)} × {m(size.d)} m clear · {m(FLAT.height)} m high</span>}
           <div className="seg" role="group" aria-label="View">
             <button className={viewNow === "overview" ? "on" : ""} onClick={() => pickView("overview")}>3D</button>
-            <button className={viewNow === "top" ? "on" : ""} onClick={() => pickView("top")}>From above</button>
+            <button className={viewNow === "top" ? "on" : ""} onClick={() => pickView("top")}>2D plan</button>
             {!flat && <button className={viewNow === "eye" ? "on" : ""} onClick={() => pickView("eye")}>Stand in it</button>}
             <button data-guide="walk" className={walk ? "on" : ""} onClick={() => pickView("walk")}>Walk through</button>
           </div>
@@ -1556,11 +1723,12 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           )}
           <span className="grow" />
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
-          {!isGuest() && <button className="tour-plan-btn" onClick={() => { setLayers(false); setMeasure(false); setSunOn(false); setLookOut(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
+          {!isGuest() && <button className="tour-plan-btn" onClick={() => { setLayers(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
           <button className="tour-plan-btn" onClick={() => { setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining"); tuck(); }}>📷 Virtual tour</button>
           <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => { setMeasure(!measure); tuck(); }} aria-pressed={measure}>📏 Measure</button>
           {hasEstate && <button className={`tour-plan-btn${lookOut ? " on" : ""}`} onClick={() => { setLookOut(!lookOut); tuck(); }} aria-pressed={lookOut}>🪟 Window view</button>}
           <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => { setSunOn(!sunOn); tuck(); }} aria-pressed={sunOn}>☀️ Sunlight</button>
+          {!isGuest() && <button className={`tour-plan-btn${routineOn ? " on" : ""}`} onClick={() => { setRoutineOn(!routineOn); tuck(); }} aria-pressed={routineOn}>🚶 Routine</button>}
           <button className={`tour-plan-btn${layers ? " on" : ""}`} onClick={() => { setLayers(!layers); tuck(); }} aria-pressed={layers}>👁 Layers</button>
           {!flat && !walk && !isGuest() && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => { setArrange(!arrange); tuck(); }} aria-pressed={arrange}>✋ Arrange</button>}
           {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
@@ -1572,22 +1740,25 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         <button className="icon tour-close" onClick={onClose} aria-label="Close 3D view">✕</button>
       </header>
 
-      {walk && showMap && !error && <MiniMap here={here} yardOpen={yardOpen} names={names} onPick={pickRoom} you={you} cone={cone} />}
+      {walk && showMap && !error && <MiniMap here={here} yardOpen={yardOpen} names={names} onPick={pickRoom} you={you} cone={cone} people={plan && { ref: peopleDots, colours: COLOURS }} />}
 
       {showInfo && (!walk || toolOn) && (
         <aside className="tour-plan room3d-info" aria-label="About this model">
           <div className="tour-plan-head">
-            <b>{sunOn ? "Sunlight" : lookOut ? "Look out of a window" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
+            <b>{sunOn ? "Sunlight" : routineOn ? "Morning routine" : lookOut ? "Look out of a window" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
           {sunOn ? (
-            <SunPanel day={sunDay} min={sunMin} north={north} northSet={home.northDeg !== undefined} windows={windows} onDay={setSunDay} onMin={setSunMin} />
+            <SunPanel day={sunDay} min={sunMin} north={north} northSet={home.northDeg !== undefined} windows={windows} onDay={setSunDay} onMin={(m) => { setPlaying(false); setSunMin(m); }} playing={playing} onPlay={togglePlay} />
+          ) : routineOn ? (
+            plan && <RoutinePanel routine={routine} isExample={!home.routine?.people} plan={plan} min={routineMin} playing={playing} fast={fast} daylight={daylight}
+              onPlay={togglePlay} onScrub={(t) => { setPlaying(false); scrub(t); }} onFast={setFast} onDaylight={setDaylight} onChange={(r) => saveHome({ routine: r })} />
           ) : lookOut ? (
             <LookOutPanel windows={windows} storey={storey} known={ourStorey !== null} onStand={(w) => { standAt(w); if (matchMedia(SMALL_VIEW).matches) setShowInfo(false); }}
               estate={showEstate} onEstate={setShowEstate} blocks={showBlocks} onBlocks={setShowBlocks} />
           ) : layers ? (
-            <LayersPanel pieces={inView} off={off} onOff={setOff} sel={selected} onSelect={setSelected} yardOpen={yardOpen} onYardOpen={setYardOpen} wind={showWind} onWind={setShowWind} cool={showCool} onCool={setShowCool} onDxf={downloadDxf} />
+            <LayersPanel pieces={inView} off={off} onOff={setOff} sel={selected} onSelect={setSelected} yardOpen={yardOpen} onYardOpen={setYardOpen} wind={showWind} onWind={setShowWind} cool={showCool} onCool={setShowCool} film={film} onFilm={setFilm} onDxf={downloadDxf} />
           ) : measure ? (
             <MeasurePanel snap={snap} onSnap={setSnap} rulers={rulers} pending={pending} onRemove={(i) => setRulers(rulers.filter((_, k) => k !== i))} onClear={() => setRulers([])} />
           ) : arrange && !flat ? (
@@ -1624,8 +1795,24 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         <Guide3D onMove={didMove} walk={walk} cardOpen={!!pickedPiece} onView={pickView} onFurniture={() => setShowFurniture(true)}
           spotFor={(what) => api.current?.spotFor(what) ?? null} onEnd={endGuide} />
       )}
-      {!guide && <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · hold on anything for its details" : ""}</span>
+      {bar && !error && (sunOn ? (
+        <PlayBar name="Sunlight" min={sunMin} from={405} to={1155} step={5} playing={playing} onPlay={togglePlay} onScrub={(m) => { setPlaying(false); setSunMin(m); }} onPanel={() => setShowInfo(true)} onStop={() => setSunOn(false)} />
+      ) : plan && (
+        <PlayBar name="Morning routine" min={routineMin} from={plan.from} to={plan.to} step={0.25} playing={playing} onPlay={togglePlay} onScrub={(m) => { setPlaying(false); scrub(m); }} onPanel={() => setShowInfo(true)} onStop={() => setRoutineOn(false)}>
+          <div className="play-who">
+            {plan.people.map((p, i) => {
+              const now = personAt(plan, i, routineMin);
+              return (
+                <button key={i} className={follow === i ? "on" : ""} aria-pressed={follow === i} disabled={walk} onClick={() => setFollow(follow === i ? null : i)} title={walk ? undefined : `Follow ${p.name}`}>
+                  <i style={{ background: COLOURS[i] }} /><b>{p.name}</b> <span>{!now ? "Nothing yet" : now.out ? "👋 Out" : `${now.act.icon} ${now.act.label}`}</span>
+                </button>
+              );
+            })}
+          </div>
+        </PlayBar>
+      ))}
+      {!guide && !bar && <footer className="tour-foot">
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : viewNow === "top" ? "Drag to move the plan · pinch or scroll to zoom" : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · hold on anything for its details" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>}
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}
@@ -1658,6 +1845,13 @@ function Stick({ to }: { to: { x: number; y: number } }) {
   );
 }
 
+/** The two names seen most on what's been added, in order. */
+function whoWeAre({ worries, products, ideas, todos }: Pick<AppState, "worries" | "products" | "ideas" | "todos">) {
+  const count = new Map<string, number>();
+  for (const { by } of [...worries, ...products, ...ideas, ...todos] as { by?: string }[]) if (by) count.set(by, (count.get(by) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([name]) => name).sort().map((n) => n.slice(0, 20));
+}
+
 const today = () => { const d = new Date(); return Math.min(365, dayOf(d.getMonth(), d.getDate())); };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SUN_DAYS: [string, number][] = [["21 Mar", dayOf(2, 21)], ["21 Jun", dayOf(5, 21)], ["21 Sep", dayOf(8, 21)], ["21 Dec", dayOf(11, 21)]];
@@ -1686,21 +1880,12 @@ function LookOutPanel({ windows, storey, known, onStand, estate, onEstate, block
   );
 }
 
-function SunPanel({ day, min, north, northSet, windows, onDay, onMin }: {
-  day: number; min: number; north: number; northSet: boolean; windows: SunWindow[]; onDay: (d: number) => void; onMin: (m: number) => void;
+function SunPanel({ day, min, north, northSet, windows, onDay, onMin, playing, onPlay }: {
+  day: number; min: number; north: number; northSet: boolean; windows: SunWindow[]; onDay: (d: number) => void; onMin: (m: number) => void; playing: boolean; onPlay: () => void;
 }) {
-  const [play, setPlay] = useState(false);
-  const now = useRef(min);
-  now.current = min;
-  useEffect(() => {
-    if (!play) return;
-    const t = setInterval(() => onMin(now.current >= 1155 ? 405 : now.current + 5), 120);
-    return () => clearInterval(t);
-  }, [play]);
   const sun = sunAt(day, min), dir = sunDir(sun, north);
   const times = useMemo(() => windows.map((w) => sunnyTimes(w, day, north)), [windows, day, north]);
   const year = useMemo(() => windows.map((w) => MONTHS.map((_, i) => sunnyHours(w, dayOf(i, 21), north, 15))), [windows, north]);
-  const jump = (t: number) => { setPlay(false); onMin(t); };
   return (
     <div className="arr sunp">
       <label>Day <b>{dateOf(day)}</b><input type="range" min={1} max={365} value={day} onChange={(e) => onDay(+e.target.value)} /></label>
@@ -1708,8 +1893,8 @@ function SunPanel({ day, min, north, northSet, windows, onDay, onMin }: {
         <button className={day === today() ? "on" : ""} onClick={() => onDay(today())}>Today</button>
         {SUN_DAYS.map(([name, d]) => <button key={name} className={day === d ? "on" : ""} onClick={() => onDay(d)}>{name}</button>)}
       </div>
-      <label>Time <b>{clock(min)}</b><input type="range" min={405} max={1155} step={5} value={min} onChange={(e) => jump(+e.target.value)} /></label>
-      <div className="arr-actions"><button onClick={() => setPlay(!play)}>{play ? "⏸ Pause" : "▶ Play the day"}</button></div>
+      <label>Time <b>{clock(min)}</b><input type="range" min={405} max={1155} step={5} value={min} onChange={(e) => onMin(+e.target.value)} /></label>
+      <div className="arr-actions"><button onClick={onPlay}>{playing ? "⏸ Pause" : "▶ Play the day"}</button></div>
       <p>{sun.altitude > 0 ? <>Sun in the <b>{COMPASS[Math.round(sun.azimuth / 45) % 8]}</b>, {Math.round(sun.altitude)}° up</> : "The sun is down"}</p>
 
       <h4>Direct sun on {dateOf(day)}</h4>
@@ -1720,7 +1905,7 @@ function SunPanel({ day, min, north, northSet, windows, onDay, onMin }: {
             <li key={i} className={on ? "lit" : ""}>
               <span aria-hidden="true">{on ? "☀️" : "·"}</span>
               <div>{w.name}{on && <b> (now)</b>}<br />
-                {times[i].length ? times[i].map(([a, b]) => <button key={a} className="link" onClick={() => jump(Math.round((a + b) / 10) * 5)}>{clock(a)} – {clock(b)}</button>) : <span className="muted">none</span>}
+                {times[i].length ? times[i].map(([a, b]) => <button key={a} className="link" onClick={() => onMin(Math.round((a + b) / 10) * 5)}>{clock(a)} – {clock(b)}</button>) : <span className="muted">none</span>}
               </div>
             </li>
           );
@@ -1782,9 +1967,9 @@ function readOff(): Set<string> {
 const SOURCE: Record<Source, string> = { plan: "on our plan", meeting: "from our notes", guess: "a guess" };
 
 /** Everything in the room (or the flat) by kind, each with a tick to show or hide it; its name lights it up. */
-function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, wind, onWind, cool, onCool, onDxf }: {
+function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, wind, onWind, cool, onCool, film, onFilm, onDxf }: {
   pieces: Piece[]; off: Set<string>; onOff: (off: Set<string>) => void; sel: string | null; onSelect: (key: string | null) => void;
-  yardOpen: boolean; onYardOpen: (open: boolean) => void; wind: boolean; onWind: (on: boolean) => void; cool: boolean; onCool: (on: boolean) => void; onDxf: () => void;
+  yardOpen: boolean; onYardOpen: (open: boolean) => void; wind: boolean; onWind: (on: boolean) => void; cool: boolean; onCool: (on: boolean) => void; film: boolean; onFilm: (on: boolean) => void; onDxf: () => void;
 }) {
   const show = (list: Piece[], on: boolean) => {
     const next = new Set(off);
@@ -1804,6 +1989,7 @@ function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, 
       {wind && <p className="wind-key"><span aria-hidden="true" />Strong at the fan, faint at 8.5 m; a line every metre (an estimate)</p>}
       <label className="ruler-snap"><input type="checkbox" checked={cool} onChange={(e) => onCool(e.target.checked)} /> Cold air from the aircon</label>
       {cool && <p className="wind-key cool"><span aria-hidden="true" />Strong at the unit, sinking to seat height; faint at 5.5–8 m by size (an estimate)</p>}
+      <label className="ruler-snap"><input type="checkbox" checked={film} onChange={(e) => onFilm(e.target.checked)} /> 🎄 Christmas film on the TV</label>
       {groups.map(({ cat, items }) => {
         const on = items.filter((p) => !off.has(p.key)).length;
         return (

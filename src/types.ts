@@ -22,7 +22,12 @@ export type Home = {
   docFolders?: DocFolder[];
   /** Where furniture stands in the 3D view, by piece ("m:<room>:<piece>" for the model's rough furniture, "p:<product id>" for Buy list items). null = back to the default. */
   layout3d?: Record<string, Place3D | null>;
+  /** The daily routine acted out in the 3D view (src/routine3d.ts); none or null = the example. */
+  routine?: Routine | null;
 };
+/** What someone does from a time (minutes after midnight): an activity's id. */
+export type RoutineStep = { at: number; act: string };
+export type Routine = { people: { name: string; steps: RoutineStep[] }[] };
 
 /** A piece of furniture's spot in the 3D view: its centre on the plan (mm), turned `rot` degrees (0, 90, 180, 270). */
 export type Place3D = { room: string; x: number; y: number; rot: number; hidden?: boolean; /** Which plan it was arranged on (PLAN_VERSION in src/fitout3d.ts); older spots give way to a newer plan's. */ plan?: number };

@@ -77,6 +77,20 @@
       "addedOn": "2026-12-15"
     },
     {
+      "id": "room-3d-plan",
+      "name": "3D view: 2D plan",
+      "description": "A flat, straight-down plan of the flat or a room with its furniture: no perspective, no tilting, ceiling fittings and upper cabinets left out. Drag to move, pinch or scroll to zoom.",
+      "files": [
+        "src/views/Room3D.tsx"
+      ],
+      "notes": "Was From above.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-28"
+    },
+    {
       "id": "room-3d-cool-air",
       "name": "3D view: aircon cold air",
       "description": "Cold air from the five indoor units, drawn as a teal gradient with a line every metre and moving streaks. It leaves the unit high on the wall and sinks to seat height, stopped by walls, door heads and tall furniture. Reach depends on the unit's size. Moves with the unit in Arrange; switched off in Layers (reno.3dCool). Units are sized as a suggested Samsung WindFree System 3 + System 2, with two compressors on the ledge.",
@@ -105,6 +119,21 @@
         "src/views/Room3D.tsx"
       ],
       "addedOn": "2026-12-24"
+    },
+    {
+      "id": "room-3d-tv-film",
+      "name": "3D view: Christmas film on the TV",
+      "description": "The TV plays an animated Merry Christmas scene (tree lights, snow, sleigh), drawn by the app; switch it off in 👁 Layers.",
+      "files": [
+        "src/christmas3d.ts",
+        "src/views/Room3D.tsx"
+      ],
+      "notes": "No sound.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-28"
     },
     {
       "id": "room-3d-mini-map",
@@ -218,6 +247,25 @@
       "addedOn": "2026-12-28"
     },
     {
+      "id": "room-3d-routine",
+      "name": "3D view: Morning routine",
+      "description": "🚶 Routine plays the morning with two animated figures: they sleep, get up, use the bathrooms, dress, cook, eat and leave, walking round the furniture and using the doors, lids and curtains. Play, pause, 2× speed, a time slider, follow one of them, dots on the walk-through map, and a warning when both need the same thing at once. Names, times and steps can be changed and are saved for both of us.",
+      "files": [
+        "src/routine3d.ts",
+        "src/person3d.ts",
+        "src/views/RoutinePanel.tsx",
+        "src/views/PlayBar.tsx",
+        "src/views/Room3D.tsx",
+        "src/walk3d.ts"
+      ],
+      "notes": "Starts from an example morning. Not on the mood board's share link.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-28"
+    },
+    {
       "id": "room-3d-openable",
       "name": "3D view: open cabinets, drawers and curtains",
       "description": "Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it. Both bathrooms have HDB's two-panel folding door from the virtual tour, which folds and unfolds when tapped. Tap a toilet to lift its lid.",
@@ -236,12 +284,13 @@
     {
       "id": "room-3d-sunlight",
       "name": "3D view: Sunlight",
-      "description": "☀️ Sunlight shows where the sun comes from on any day and time in Singapore, with beams and light patches through the windows it shines into (drawn curtains stop them), the sun's path and compass, a Play the day button, each window's hours of direct sun, and hours a day by month. Uses the north set on the floor plan.",
+      "description": "☀️ Sunlight shows where the sun comes from on any day and time in Singapore, with beams and light patches through the windows it shines into (drawn curtains stop them), the sun's path and compass, a Play the day button (the panel shrinks to a slim bar while it plays), each window's hours of direct sun, and hours a day by month. Uses the north set on the floor plan.",
       "files": [
         "src/sun3d.ts",
         "src/views/Room3D.tsx",
         "src/walk3d.ts",
-        "src/styles.css"
+        "src/styles.css",
+        "src/views/PlayBar.tsx"
       ],
       "notes": "Counts our own walls and window fins, not nearby blocks or clouds.",
       "category": "Frontend — Pages & Navigation",
@@ -3025,6 +3074,18 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-28",
+      "summary": "3D view: play our morning routine with two animated figures"
+    },
+    {
+      "date": "2026-12-28",
+      "summary": "3D view: 2D plan in place of the view from above; Sunlight shrinks to a slim bar while playing"
+    },
+    {
+      "date": "2026-12-28",
+      "summary": "3D view: a Christmas film plays on the TV"
+    },
     {
       "date": "2026-12-28",
       "summary": "3D view: labels and block names are hidden until you switch them on."
