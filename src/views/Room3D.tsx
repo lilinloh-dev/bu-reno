@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -34,10 +34,13 @@ import { christmasFilm } from "../christmas3d";
 import { accessoriesOn } from "../accessories";
 import { mirrors } from "../mirror3d";
 import { eyesIn, eyesOf, makeFigure } from "../person3d";
-import { COLOURS, doorsAt, personAt, planRoutine, playOn, routineOf, type Person } from "../routine3d";
+import { COLOURS, doorsAt, floorPlan, personAt, planRoutine, playOn, routineOf, type Person, type Plan } from "../routine3d";
 import PlayBar from "./PlayBar";
 import RoutinePanel from "./RoutinePanel";
-import type { AppState, Place3D, Product } from "../types";
+import ChorePanel, { ChoreNow, type Round } from "./ChorePanel";
+import { canShow, planChore, roundOf, type Chore } from "../howto";
+import { allTasks, isLate } from "../maintenance";
+import type { AppState, MaintenanceTask, Place3D, Product } from "../types";
 
 /**
  * The flat in 3D, from src/model3d.ts: one room at a time, or the whole flat.
@@ -879,7 +882,7 @@ const HOLD_MS = 450;
 /** Where the tools drop down over the model instead of sitting in the bar (matches styles.css). */
 const SMALL_VIEW = "(max-width: 700px), (max-height: 500px)";
 
-export default function Room3D({ roomId, piece, onClose }: { roomId: string; /** A piece to open on, ready to arrange. */ piece?: string; onClose: () => void }) {
+export default function Room3D({ roomId, piece, chore: showChore, onClose }: { roomId: string; /** A piece to open on, ready to arrange. */ piece?: string; /** A maintenance task to show how to do. */ chore?: string; onClose: () => void }) {
   const { rooms } = useApp();
   const names = useMemo(() => {
     const byId = new Map(rooms.map((r) => [r.id, r.name]));
@@ -1000,12 +1003,50 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const shown = useMemo(() => inView.filter((p) => !off.has(p.key)), [inView, off]);
   const routine = useMemo(() => routineOf(home.routine ?? undefined, whoWeAre(app)), [home.routine, app.worries, app.products, app.ideas]);
   // In the whole flat, whatever the view shows: they walk through all of it.
-  const plan = useMemo(() => (routineOn ? planRoutine(routine, furniture.placed.filter((p) => !off.has(p.key)), yardOpen) : null), [routineOn, routine, furniture, off, yardOpen]);
+  const about = useMemo(() => furniture.placed.filter((p) => !off.has(p.key)), [furniture, off]);
+  /** Maintenance acted out instead of the morning: which round, its tasks in order, the one shown, and where they come to it from. */
+  const [chores, setChores] = useState<{ round: Round; ids: string[]; at: number; from: Pt | null } | null>(() => (showChore ? { round: "one", ids: [showChore], at: 0, from: null } : null));
+  const upkeep = useMemo(() => allTasks(app.maintenance), [app.maintenance]), choreWho = pov ?? 0;
+  const choreList = (chores?.ids ?? []).flatMap((id) => upkeep.find((t) => t.id === id) ?? []), choreTask = choreList[chores?.at ?? 0];
+  const ground = useMemo(() => (routineOn && chores ? floorPlan(about, yardOpen) : null), [routineOn && !!chores, about, yardOpen]);
+  const steps = choreTask && [choreTask.id, choreTask.title, choreTask.notes, choreTask.spots.join()].join("|"), whoNames = routine.people.map((p) => p.name);
+  const chore = useMemo(() => (ground && choreTask ? planChore(choreTask, choreWho, whoNames, ground, about, chores?.from) : null), [ground, steps, choreWho, whoNames.join(), chores?.from]);
+  const plan = useMemo(() => (routineOn ? (chores ? chore : planRoutine(routine, about, yardOpen)) : null), [routineOn, !!chores, chore, routine, about, yardOpen]);
+  // A new task starts from its beginning.
+  const choreId = chore?.task.id;
+  useLayoutEffect(() => { if (chores) scrub(0); }, [choreId, choreWho, !!chores]);
+  const lateOnes = upkeep.filter((t) => canShow(t) && isLate(t, singaporeDay()));
+  function pickRound(round: Round) {
+    const list = roundOf(round === "due" ? lateOnes : upkeep.filter((t) => t.every === round), about);
+    setPlaying(false); setChores({ round, ids: list.map((t) => t.id), at: 0, from: null });
+  }
+  /** On to another task of the round, walking there from where they are. */
+  function nextChore(by: number) {
+    const last = chore?.people[chore.who].stops.at(-1)?.stand ?? null;
+    setChores((c) => (c && c.at + by >= 0 && c.at + by < c.ids.length ? { ...c, at: c.at + by, from: by > 0 ? last : null } : c));
+  }
+  function startChores() {
+    if (routineOn && chores) return setRoutineOn(false);
+    if (!chores) { const t = roundOf(lateOnes, about)[0] ?? upkeep.find((q) => q.id === "mt_drainage") ?? upkeep.find(canShow); setChores({ round: "one", ids: t ? [t.id] : [], at: 0, from: null }); }
+    watchChores();
+  }
+  /** Through their eyes, to start with. */
+  function watchChores() { setPov(choreWho); setFollow(choreWho); setRoutineOn(true); if (!walk) setView("walk"); }
+  useEffect(() => {
+    if (!showChore) return;
+    watchChores();
+    const t = setTimeout(() => { setShowInfo(false); setPlaying(true); }, 1500);
+    return () => clearTimeout(t);
+  }, []);
+  const choreDone = (t: MaintenanceTask) => t.lastDone === singaporeDay();
+  const tickChore = (t: MaintenanceTask) => save("maintenance", choreDone(t) ? { ...t, lastDone: t.prevDone || "", prevDone: "" } : { ...t, lastDone: singaporeDay(), prevDone: t.lastDone || "" });
   const scrub = (min: number) => { routineAt.current = min; setRoutineMin(min); };
   useEffect(() => { if (plan && (routineAt.current < plan.from || routineAt.current > plan.to)) scrub(plan.from); }, [plan]);
   const looks = routine.people.map((p, i) => p.look ?? (i ? "dress" : "shirt")) as ("shirt" | "dress")[];
-  const routineNow = useRef({ looks, pov, plan, playing, fast, follow, focus: focus as string | null });
-  routineNow.current = { looks, pov, plan, playing: playing && routineOn, fast, follow, focus: flat || walk ? null : focus };
+  /** At the end of what's playing: on to the next task, or stop. */
+  const ended = () => { if (chores && chores.at < chores.ids.length - 1) nextChore(1); else setPlaying(false); };
+  const routineNow = useRef({ ended, looks, pov, plan, playing, fast, follow, focus: focus as string | null });
+  routineNow.current = { ended, looks, pov, plan, playing: playing && routineOn, fast, follow, focus: flat || walk ? null : focus };
   /** The piece held on, and where on the view: its card opens there. And the one just hidden from its card. */
   const [picked, setPicked] = useState<{ key: string; x: number; y: number } | null>(null);
   const [justHid, setJustHid] = useState<Piece | null>(null);
@@ -1127,14 +1168,25 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     /** Seeing through someone's eyes in the routine: whose, and which way they faced a moment ago. */
     let ride: { who: number; yaw: number; tilt: number } | null = null, off: [number, number] = [0, 0], eyes = EYE;
     const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-    const rideWith = (who: number, p: Person, dt: number) => {
+    const rideWith = (who: number, p: Person, dt: number, job?: { eye: THREE.Vector3; at: THREE.Vector3 }) => {
       const { looks: as, playing } = routineNow.current, at = eyesIn(as[who], p.pose, p.seat, p.k), start = ride?.who !== who;
+      if (job) {
+        // Their eyes go where their head does, and down (or up) to their hands.
+        at.high = job.eye.y + 0.02;
+        const far = Math.max(0.12, Math.hypot(job.at.x - job.eye.x, job.at.z - job.eye.z)), to = Math.max(-1.5, Math.min(1.25, Math.atan2(job.at.y - at.high, far) - 0.2)); // clear of the bar below
+        const want = p.job ? -0.12 + (to + 0.12) * p.k : -0.12;
+        at.tilt = start ? want : ride!.tilt + (want - ride!.tilt) * (1 - Math.exp(-6 * dt));
+      }
       if (start) { me.yaw = p.yaw; me.pitch = at.tilt; eyes = at.high; } else { me.yaw += wrap(p.yaw - ride!.yaw); me.pitch += at.tilt - ride!.tilt; }
       ride = { who, yaw: p.yaw, tilt: at.tilt };
       // Looking about by dragging, then slowly back to the way they're facing.
       if (playing && !looks.size) { const k = 1 - Math.exp(-0.9 * dt); me.yaw += wrap(p.yaw - me.yaw) * k; me.pitch += (at.tilt - me.pitch) * k; }
       const back = (at.back - 0.09) * 1000;
       me.x = p.x - Math.sin(p.yaw) * back; me.y = p.y + Math.cos(p.yaw) * back; off = p.stand;
+      if (job) {
+        const [x, y] = room.toPlan(job.eye), near = p.job?.side === "front" ? Math.max(0, 480 - Math.hypot(job.at.x - job.eye.x, job.at.z - job.eye.z) * 1000) * p.k : 0, on = 60 - near; // not with their nose against it
+        me.x = x + Math.sin(p.yaw) * on; me.y = y - Math.cos(p.yaw) * on;
+      }
       eyes += (at.high - eyes) * (1 - Math.exp(-12 * dt));
       const id = roomAt(p.stand);
       if (id) enter(id);
@@ -1527,7 +1579,11 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     // The routine: the two people, moved to where they are at its time, with the doors they use.
     const figures = routineNow.current.looks.map(makeFigure), tags: { text: string; sprite: THREE.Sprite | null }[] = COLOURS.map(() => ({ text: "", sprite: null }));
     const lent = new Map<string, boolean>(), centre = new THREE.Vector3();
-    let shownKey = "", followed: number | null = null;
+    let shownKey = "", followed: number | null = null, over: Plan | null = null;
+    // Maintenance: where the hands are (easing from spot to spot), and a ring round it.
+    const work = new THREE.Vector3(), workAt = new THREE.Vector3(), eyeAt = new THREE.Vector3(); let working = "";
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 48), new THREE.MeshBasicMaterial({ color: "#ff9b3d", transparent: true, opacity: 0.85, depthTest: false }));
+    ring.raycast = () => {}; ring.userData.edges = []; ring.renderOrder = 9; ring.visible = false; room.people.add(ring);
     room.people.add(...figures.map((f) => f.root));
     let drawn = routineNow.current.looks.join();
     const redraw = () => {
@@ -1574,7 +1630,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       }
       if (playing) {
         routineAt.current = playOn(plan, routineAt.current, dt * (fast ? 2 : 1));
-        if (routineAt.current >= plan.to) setPlaying(false);
+        if (routineAt.current >= plan.to && over !== plan) { over = plan; routineNow.current.ended(); }
+        if (routineAt.current < plan.to) over = null;
       }
       const t = routineAt.current, turned = doorsAt(plan, t);
       for (const d of plan.doors) {
@@ -1582,6 +1639,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         if (turned.has(d)) open.add(d); else open.delete(d);
       }
       let key = "";
+      ring.visible = false;
       redraw();
       figures.forEach((f, i) => {
         const p = personAt(plan, i, t), dot = peopleDots.current?.children[i] as SVGElement | undefined;
@@ -1599,6 +1657,18 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         f.dress(p.dressed);
         f.mug.visible = !!p.act.mug && !p.walkingTo;
         f.set(p.pose, p.seat, p.k, p.walked === null ? null : p.walked / 1000, still ? 0 : secs);
+        const stop = "task" in plan ? plan.people[i].stops[Math.max(1, plan.people[i].stops.filter((s) => s.go <= t).length - 1)] : null, job = stop?.job;
+        if (job) {
+          const doing = p.job ?? job, id = `${(plan as Chore).task.id}/${i}`;
+          workAt.copy(room.P(doing.p[0], doing.p[1])).setY(doing.p[2] / 1000);
+          if (working !== id || p.k < 0.05) { work.copy(workAt); working = id; } else work.lerp(workAt, 1 - Math.exp(-9 * dt));
+          if (p.job) f.work(p.job, work, p.k, still ? 0 : secs);
+          // Where to look: bright until they've got to it, then faint.
+          (ring.material as THREE.MeshBasicMaterial).opacity = t < stop!.settled + 0.02 ? 0.85 : 0.3;
+          const size = Math.max(0.09, Math.min(0.28, job.w / 1000)) * (1 + 0.08 * Math.sin(secs * 5));
+          ring.visible = true; ring.position.copy(room.P(job.p[0], job.p[1])).setY(job.p[2] / 1000 + 0.01); ring.scale.set(size, size, size);
+          ring.rotation.set(job.side === "front" ? 0 : Math.PI / 2, job.side === "front" ? -stop!.yaw : 0, 0);
+        }
         const tag = tags[i], text = `${p.act.icon} ${plan.people[i].name}`;
         if (tag.text !== text) {
           if (tag.sprite) { disposeTree(tag.sprite); f.root.remove(tag.sprite); }
@@ -1612,7 +1682,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         const h = 0.062 * Math.tan((camera.fov * Math.PI) / 360), was = tag.sprite!.scale;
         was.set((h * was.x) / was.y, h, 1);
         tag.sprite!.position.y = p.seat === undefined ? f.tall + 0.14 : (p.seat / 1000 + f.tall * 0.6) * p.k + (f.tall + 0.14) * (1 - p.k);
-        if (seeing) { tag.sprite!.visible = false; rideWith(i, p, dt); }
+        if (seeing) { tag.sprite!.visible = false; rideWith(i, p, dt, job ? { eye: f.head.getWorldPosition(eyeAt), at: work } : undefined); }
         if (follow === i && !walk) {
           // The view goes along with them, closing in at first.
           const k = 1 - Math.exp(-5 * dt), far = camera.position.distanceTo(controls.target);
@@ -1624,7 +1694,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         }
       });
       if (follow === null) followed = null;
-      if (playing) key += Math.floor(t);
+      if (playing) key += "task" in plan ? Math.floor(t * 60) : Math.floor(t);
       if (key !== shownKey) { shownKey = key; setRoutineMin(t); }
     };
     // Drawn only as often as there's something new to see: every frame while you move about or something plays, a gentle
@@ -1779,7 +1849,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   useEffect(() => {
     if (!api.current) return;
     drawSun(api.current.room, sunNow.current);
-    if (routineOn && daylight) api.current.room.setSun(sunDir(sunAt(today(), routineMin), north));
+    if (routineOn && daylight && !chores) api.current.room.setSun(sunDir(sunAt(today(), routineMin), north));
   }, [sunOn, routineOn, daylight, routineMin, sunDay, sunMin, north, windows, shown, showFurniture, sceneId, yardOpen]);
 
   // The ruler's measurements, drawn again whenever one is added or taken away.
@@ -1876,7 +1946,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     <div className="play-pov" role="group" aria-label="Watch from">
       <span>👁 Watch as</span>
       {routine.people.map((p, i) => <button key={i} className={walk && follow === i ? "on" : ""} aria-pressed={walk && follow === i} title={`Through ${p.name}'s eyes`} onClick={() => { setPov(i); setFollow(i); if (!walk) pickView("walk"); }}>{p.name}</button>)}
-      <button className={walk ? "" : "on"} aria-pressed={!walk} onClick={() => { if (!walk) return; setFollow(null); pickView("overview"); setFocus(WHOLE_FLAT); }}>Whole flat</button>
+      <button className={walk ? "" : "on"} aria-pressed={!walk} onClick={() => { if (!walk) return; setFollow(chores ? choreWho : null); pickView("overview"); setFocus(WHOLE_FLAT); }}>{chores ? "From outside" : "Whole flat"}</button>
     </div>
   );
   /** Changes the view; a walk that began in a room ends in the one you walked to. */
@@ -1929,7 +1999,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const sel = shown.find((p) => p.key === selected) ?? null;
   const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
   /** The tool in use, shown in the bar while the tools are tucked away. */
-  const inUse = measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) } : routineOn ? { name: "🚶 Routine", stop: () => setRoutineOn(false) } : lookOut ? { name: "🪟 Window view", stop: () => setLookOut(false) }
+  const inUse = measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) } : routineOn ? { name: chores ? "🧽 Maintenance" : "🚶 Routine", stop: () => setRoutineOn(false) } : lookOut ? { name: "🪟 Window view", stop: () => setLookOut(false) }
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   /** The slim bar in place of the panel while the sun or the routine is on. */
   /** The colours take the place of whatever tool was open, and the other way round. */
@@ -1975,7 +2045,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => { setMeasure(!measure); tuck(); }} aria-pressed={measure}>📏 Measure</button>
           {hasEstate && <button className={`tour-plan-btn${lookOut ? " on" : ""}`} onClick={() => { setLookOut(!lookOut); tuck(); }} aria-pressed={lookOut}>🪟 Window view</button>}
           <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => { setSunOn(!sunOn); tuck(); }} aria-pressed={sunOn}>☀️ Sunlight</button>
-          {!isGuest() && <button className={`tour-plan-btn${routineOn ? " on" : ""}`} onClick={() => { setRoutineOn(!routineOn); tuck(); }} aria-pressed={routineOn}>🚶 Routine</button>}
+          {!isGuest() && <button className={`tour-plan-btn${routineOn && !chores ? " on" : ""}`} onClick={() => { if (chores) { setPlaying(false); setChores(null); setRoutineOn(true); setShowInfo(true); scrub(0); } else setRoutineOn(!routineOn); tuck(); }} aria-pressed={routineOn && !chores}>🚶 Routine</button>}
+          {!isGuest() && <button className={`tour-plan-btn${routineOn && chores ? " on" : ""}`} onClick={() => { startChores(); tuck(); }} aria-pressed={routineOn && !!chores}>🧽 Maintenance</button>}
           <button className={`tour-plan-btn${layers ? " on" : ""}`} onClick={() => { setLayers(!layers); tuck(); }} aria-pressed={layers}>👁 Layers</button>
           {!flat && !walk && !isGuest() && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => { setArrange(!arrange); tuck(); }} aria-pressed={arrange}>✋ Arrange</button>}
           {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
@@ -1988,17 +2059,21 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         <button className="icon tour-close" onClick={onClose} aria-label="Close 3D view">✕</button>
       </header>
 
-      {walk && showMap && !error && <MiniMap here={here} yardOpen={yardOpen} names={names} onPick={pickRoom} you={you} cone={cone} people={plan && { ref: peopleDots, colours: COLOURS }} />}
+      {walk && showMap && !error && !(routineOn && chores) && <MiniMap here={here} yardOpen={yardOpen} names={names} onPick={pickRoom} you={you} cone={cone} people={plan && { ref: peopleDots, colours: COLOURS }} />}
 
       {showInfo && (!walk || toolOn) && (
         <aside className="tour-plan room3d-info" aria-label="About this model">
           <div className="tour-plan-head">
-            <b>{sunOn ? "Sunlight" : routineOn ? "Morning routine" : lookOut ? "Look out of a window" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
+            <b>{sunOn ? "Sunlight" : routineOn ? (chores ? "How to: maintenance" : "Morning routine") : lookOut ? "Look out of a window" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
           {sunOn ? (
             <SunPanel day={sunDay} min={sunMin} north={north} northSet={home.northDeg !== undefined} windows={windows} onDay={setSunDay} onMin={(m) => { setPlaying(false); setSunMin(m); }} playing={playing} onPlay={togglePlay} />
+          ) : routineOn && chores ? (
+            <ChorePanel tasks={upkeep.filter(canShow)} due={lateOnes.length} round={chores.round} list={choreList} at={chores.at} chore={chore} min={routineMin} who={choreWho} names={whoNames} playing={playing} fast={fast} done={choreDone} watchFrom={watchFrom}
+              onRound={pickRound} onTask={(id) => { setPlaying(false); setChores({ round: "one", ids: [id], at: 0, from: null }); }} onWho={(i) => { setPov(i); if (walk) setFollow(i); }}
+              onPlay={togglePlay} onStep={(t) => { setPlaying(false); scrub(t); }} onFast={setFast} onDone={tickChore} />
           ) : routineOn ? (
             plan && <RoutinePanel watchFrom={watchFrom} routine={routine} isExample={!home.routine?.people} plan={plan} min={routineMin} playing={playing} fast={fast} daylight={daylight}
               onPlay={togglePlay} onScrub={(t) => { setPlaying(false); scrub(t); }} onFast={setFast} onDaylight={setDaylight} onChange={(r) => saveHome({ routine: r })} />
@@ -2050,6 +2125,10 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       {stoneOn && !error && <StoneBar now={home.worktop} onPick={(id) => saveHome({ worktop: id })} onClose={() => setStoneOn(false)} />}
       {bar && !error && (sunOn ? (
         <PlayBar name="Sunlight" min={sunMin} from={405} to={1155} step={5} playing={playing} onPlay={togglePlay} onScrub={(m) => { setPlaying(false); setSunMin(m); }} onPanel={() => setShowInfo(true)} onStop={() => setSunOn(false)} />
+      ) : chores ? chore && (
+        <PlayBar name="Maintenance" time={`${Math.ceil(routineMin * 60)} s`} min={routineMin} from={0} to={chore.to} step={0.01} playing={playing} onPlay={togglePlay} onScrub={(m) => { setPlaying(false); scrub(m); }} onPanel={() => setShowInfo(true)} onStop={() => setRoutineOn(false)}>
+          <ChoreNow chore={chore} min={routineMin} at={chores.at} of={choreList.length} watchFrom={watchFrom} onTask={nextChore} onStep={scrub} />
+        </PlayBar>
       ) : plan && (
         <PlayBar name="Morning routine" min={routineMin} from={plan.from} to={plan.to} step={0.25} playing={playing} onPlay={togglePlay} onScrub={(m) => { setPlaying(false); scrub(m); }} onPanel={() => setShowInfo(true)} onStop={() => setRoutineOn(false)}>
           <div className="play-who">
@@ -2118,6 +2197,7 @@ function whoWeAre({ worries, products, ideas, todos }: Pick<AppState, "worries" 
   return [...count].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([name]) => name).sort().map((n) => n.slice(0, 20));
 }
 
+const singaporeDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
 const today = () => { const d = new Date(); return Math.min(365, dayOf(d.getMonth(), d.getDate())); };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SUN_DAYS: [string, number][] = [["21 Mar", dayOf(2, 21)], ["21 Jun", dayOf(5, 21)], ["21 Sep", dayOf(8, 21)], ["21 Dec", dayOf(11, 21)]];

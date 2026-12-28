@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-28
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 35 | 35 | 0 |
+| Frontend — Pages & Navigation | 36 | 36 | 0 |
 | Frontend — UI & Interactions | 64 | 64 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-28
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **209** | **208** | **1** |
+| **Total** | **210** | **209** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -67,6 +67,8 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `src/views/Guide3D.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: hold on a piece for its details** (`live`, user) — Hold on any piece (about half a second) to see a card with its brand, model, price, status, specs and shop link from the Buy list item it stands for (or a note that it has none yet), its size and where it came from, with a Hide button and Undo. A tap only opens or closes doors, drawers and curtains, and closes an open card.
   Files: `src/views/Room3D.tsx`, `src/furniture3d.ts`, `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-24
+- **3D view: how to do the maintenance** (`live`, user) — 🧽 Maintenance in the 3D view, or ▶ Show me how on a task in Home → Maintenance, has one of you walk to each spot and act out the job step by step with the right tool: through their eyes or from outside. Pick one task or a whole round (due, daily, weekly…), go back or on a step, and mark it done. _Steps are general guidance; the appliance's manual comes first. Your own tasks use their notes as the steps, at the places ticked on the plan. Some places (gas hose, DB box, smoke alarm) are guesses._
+  Files: `src/howto.ts`, `src/tools3d.ts`, `src/person3d.ts`, `src/routine3d.ts`, `src/views/ChorePanel.tsx`, `src/views/Room3D.tsx`, `src/views/Maintenance.tsx` · Added 2026-12-28
 - **3D view: Layers (show and hide)** (`live`, user) — 👁 Layers lists everything in the room or flat by kind; tick to show or hide a single item or a whole kind, tap a name to light it up with its size. A switch puts back the kitchen–service yard wall. Remembered on the device (reno.3dOff, reno.3dYardWall).
   Files: `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: look out of the windows** (`live`, user) — From inside the 3D flat, the windows look out on the estate from our own storey: Parc Meadow's blocks, carparks, linkways, porches, roads and trees, and the blocks beyond. 🪟 Window view lists the bedroom and living room windows with the block each one faces and how far it is, and stands you at the one you pick. The estate can be switched off and its block names on (reno.3dEstate, reno.3dShowBlocks). The storey comes from the unit number in the home's address. On the mood board's share link too, unless the map and address are hidden there. _Block outlines traced from OneMap; storeys, linkways and gardens from the site plan in HDB's sales brochure. Heights, colours and most trees are approximate, blocks outside the precinct are all drawn 14 storeys high, and the future high-rise site to the west is shown empty._
@@ -493,6 +495,7 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-28 — 3D view: watch how to do each maintenance task, step by step, through either person's eyes
 - 2026-12-28 — Faster app: the 3D view draws far less, and refreshing in the background no longer rebuilds it
 - 2026-12-28 — 3D view: try 30 sintered stone colours from Singapore suppliers on the kitchen top
 - 2026-12-28 — 3D view: everyday accessories around the flat (toothbrushes, wok, towels, dishes), with a button to hide them all

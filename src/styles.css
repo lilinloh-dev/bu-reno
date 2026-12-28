@@ -1233,3 +1233,17 @@ h2.editable { margin: 0 -.2rem; }
 .walk-as button.on, .play-pov button.on { background: #fffdf9; color: #2a211a; border-color: #8a5a3b; box-shadow: inset 0 0 0 1px #8a5a3b; }
 .play-pov { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-bottom: .3rem; font-size: .82rem; }
 @media (max-width: 600px) { .walk-as { left: auto; right: .8rem; transform: none; bottom: 11.2rem; flex-direction: column; border-radius: 16px; padding: .4rem; } }
+
+/* Maintenance acted out in the 3D view (src/views/ChorePanel.tsx). */
+.chore-now { display: grid; grid-template-columns: 40px 1fr 40px; gap: .2rem .4rem; align-items: center; margin-bottom: .3rem; }
+.chore-now > button { min-height: 44px; min-width: 40px; padding: 0; font-size: 1.5rem; line-height: 1; border-radius: 10px; background: rgba(128, 128, 128, .12); border: 0; color: inherit; }
+.chore-now > button:disabled { opacity: .3; }
+.chore-now > div:nth-child(2) { min-height: 3.6rem; }
+.chore-now small, .chore-now b { display: block; } .chore-now small { font-size: .74rem; opacity: .7; } .chore-now b { font-size: .92rem; line-height: 1.3; }
+.chore-now .play-pov { grid-column: 1 / -1; margin: 0; }
+.routine .chore-pick select { flex: 1 0 100%; min-width: 0; }
+.routine .chore-steps li { align-items: stretch; } .chore-steps button { display: flex; gap: .5rem; width: 100%; min-height: 0; text-align: left; font-weight: 400; font-size: .85rem; line-height: 1.35; padding: .35rem .45rem; background: none; border: 0; border-radius: 8px; color: inherit; }
+.chore-steps li.on button { background: rgba(242, 153, 0, .2); }
+.chores .play-pov { margin-top: .4rem; } .chores .play-pov i { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .3rem; }
+.tall-bar.walking:has(.chore-now) .tour-zoom { bottom: 12.6rem; }
+@media (min-width: 761px) and (min-height: 501px) { .with-bar:has(.chore-now) .mini-map { bottom: 11.5rem; } }

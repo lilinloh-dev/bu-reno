@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { allTasks, AREAS, EVERY, everyLabel, isLate, KINDS, nextDue, roomsOf, SPOT_KEYS, SPOTS, spotsOf, STARTERS } from "../maintenance";
 import { PLAN_ROOMS } from "../plan";
 import { reportError, save, remove, uid, useApp } from "../store";
@@ -7,6 +7,7 @@ import { confirmDelete, Empty, Field, Modal } from "../ui";
 import FloorPlan from "./FloorPlan";
 import { UpkeepKey } from "./UpkeepLayer";
 
+const Room3D = lazy(() => import("./Room3D"));
 const todayStr = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
 const short = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-SG", { day: "numeric", month: "short", year: d.slice(0, 4) === todayStr().slice(0, 4) ? undefined : "numeric" });
 const isStarter = (id: string) => STARTERS.some((s) => s.id === id);
@@ -56,7 +57,7 @@ function TaskForm({ task, areas, onClose }: { task: MaintenanceTask; areas: stri
 }
 
 /** One line per task; tap it for how to do it, when it was last done and where. */
-function TaskRow({ t, on, onShow, onEdit }: { t: MaintenanceTask; on: boolean; onShow: () => void; onEdit: () => void }) {
+function TaskRow({ t, on, onShow, onWatch, onEdit }: { t: MaintenanceTask; on: boolean; onShow: () => void; onWatch: () => void; onEdit: () => void }) {
   const [open, setOpen] = useState(false);
   const today = todayStr(), due = nextDue(t), done = t.lastDone === today, late = isLate(t, today);
   const tick = () => save("maintenance", done ? { ...t, lastDone: t.prevDone || "", prevDone: "" } : { ...t, lastDone: today, prevDone: t.lastDone || "" });
@@ -73,6 +74,7 @@ function TaskRow({ t, on, onShow, onEdit }: { t: MaintenanceTask; on: boolean; o
         <div className="mt-foot">
           {t.every !== "always" && <small className="muted">{!t.lastDone ? "Not done yet" : `Last ${short(t.lastDone)} · ${late ? "due since" : "next"} ${short(due)}`}</small>}
           <span className="grow" />
+          {t.kind === "maintenance" && spotsOf(t).length > 0 && <button className="link" onClick={onWatch}>▶ Show me how</button>}
           {spotsOf(t).length > 0 && <button className="link" aria-pressed={on} onClick={onShow}>{on ? "Show all" : "📍 On plan"}</button>}
           <button className="link" onClick={onEdit}>Edit</button>
         </div>
@@ -94,6 +96,8 @@ export default function Maintenance() {
   const [room, setRoom] = useState("");
   const [solo, setSolo] = useState("");
   const [editing, setEditing] = useState<MaintenanceTask | null>(null);
+  /** The task being acted out in the 3D view. */
+  const [watching, setWatching] = useState<string | null>(null);
   const [lit, setLit] = useState(() => localStorage.getItem("reno.homeUpkeep") !== "off");
   const [open, setOpen] = useState(() => localStorage.getItem("reno.homeMaintenance") === "open");
   const fold = () => { setOpen(!open); localStorage.setItem("reno.homeMaintenance", open ? "closed" : "open"); };
@@ -178,7 +182,7 @@ export default function Maintenance() {
                       <button className="mt-group-head" aria-expanded={isOpen(g)} onClick={() => { setSolo(""); setFlipped(flipped.includes(g) ? flipped.filter((x) => x !== g) : [...flipped, g]); }}>
                         <i aria-hidden>{isOpen(g) ? "▾" : "▸"}</i><b>{a}</b><span className="feat-n">{group.length}</span>{late > 0 && <span className="mt-late">{late} due</span>}
                       </button>
-                      {isOpen(g) && <ul>{group.map((t) => <TaskRow key={t.id} t={t} on={alone?.id === t.id} onShow={() => show(t.id)} onEdit={() => setEditing(t)} />)}</ul>}
+                      {isOpen(g) && <ul>{group.map((t) => <TaskRow key={t.id} t={t} on={alone?.id === t.id} onShow={() => show(t.id)} onWatch={() => setWatching(t.id)} onEdit={() => setEditing(t)} />)}</ul>}
                     </div>
                   );
                 })}
@@ -188,6 +192,7 @@ export default function Maintenance() {
           {removed.length > 0 && <button className="link" onClick={() => removed.forEach((t) => save("maintenance", { ...t, hidden: false }))}>Bring back {removed.length} removed</button>}
         </div>
       </div></>}
+      {watching && <Suspense fallback={<div className="tour"><div className="tour-wait"><span className="spinner big" /></div></div>}><Room3D roomId="flat" chore={watching} onClose={() => setWatching(null)} /></Suspense>}
       {editing && <TaskForm task={editing} areas={areas} onClose={() => setEditing(null)} />}
     </section>
   );

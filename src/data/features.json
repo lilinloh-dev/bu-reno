@@ -252,6 +252,26 @@
       "addedOn": "2026-12-24"
     },
     {
+      "id": "room-3d-maintenance-routine",
+      "name": "3D view: how to do the maintenance",
+      "description": "🧽 Maintenance in the 3D view, or ▶ Show me how on a task in Home → Maintenance, has one of you walk to each spot and act out the job step by step with the right tool: through their eyes or from outside. Pick one task or a whole round (due, daily, weekly…), go back or on a step, and mark it done.",
+      "files": [
+        "src/howto.ts",
+        "src/tools3d.ts",
+        "src/person3d.ts",
+        "src/routine3d.ts",
+        "src/views/ChorePanel.tsx",
+        "src/views/Room3D.tsx",
+        "src/views/Maintenance.tsx"
+      ],
+      "notes": "Steps are general guidance; the appliance's manual comes first. Your own tasks use their notes as the steps, at the places ticked on the plan. Some places (gas hose, DB box, smoke alarm) are guesses.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-28"
+    },
+    {
       "id": "room-3d-layers",
       "name": "3D view: Layers (show and hide)",
       "category": "Frontend — Pages & Navigation",
@@ -3158,6 +3178,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-28",
+      "summary": "3D view: watch how to do each maintenance task, step by step, through either person's eyes"
+    },
     {
       "date": "2026-12-28",
       "summary": "Faster app: the 3D view draws far less, and refreshing in the background no longer rebuilds it"

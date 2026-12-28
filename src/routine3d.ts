@@ -2,6 +2,7 @@ import { FLAT, openingsFor, ROOMS3D, type Pt } from "./model3d";
 import { footprint, type Piece } from "./furniture3d";
 import { inside, leadsOut, roomAt, standable } from "./walk3d";
 import type { Routine, RoutineStep } from "./types";
+import type { Job } from "./howto";
 
 /**
  * Daily routines acted out in the 3D view: who does what when, where in the flat that is, how they walk there, and
@@ -87,7 +88,7 @@ const mid = (c: number): Pt => [X0 + ((c % NX) + 0.5) * CELL, Y0 + (Math.floor(c
 const near = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 /** The floor as squares you can stand on, and ways between them. Everything counted is reachable from the living room. */
-function floorPlan(pieces: Piece[], yardOpen: boolean) {
+export function floorPlan(pieces: Piece[], yardOpen: boolean) {
   const free = standable(pieces, yardOpen), ok = new Uint8Array(NX * NY), linked = new Uint8Array(NX * NY);
   for (let c = 0; c < ok.length; c++) ok[c] = free(mid(c)) ? 1 : 0;
   const step = (c: number, dx: number, dy: number) => {
@@ -160,24 +161,24 @@ function floorPlan(pieces: Piece[], yardOpen: boolean) {
 
 // ── Who is where when ───────────────────────────────────────────────────────
 
-type Stop = { act: Activity; at: number; piece?: Piece; stand: Pt; hips: Pt; yaw: number; path: Pt[]; long: number; /** Setting off, sat up or stood; off walking; there; and settled. */ go: number; walk: number; there: number; settled: number };
-export type Plan = { people: { name: string; stops: Stop[] }[]; from: number; to: number; doors: string[]; moving: [number, number][]; clashes: string[] };
+export type Stop = { /** Maintenance (src/howto.ts): what the hands do there, and whether they just shift over instead of getting up and walking. */ job?: Job; slide?: boolean; act: Activity; at: number; piece?: Piece; stand: Pt; hips: Pt; yaw: number; path: Pt[]; long: number; /** Setting off, sat up or stood; off walking; there; and settled. */ go: number; walk: number; there: number; settled: number };
+export type Plan = { people: { name: string; stops: Stop[] }[]; from: number; to: number; doors: string[]; moving: [number, number][]; clashes: string[]; /** Waits play at their real length. */ real?: boolean };
 
-const PACE = 1100; // walking, mm a second
-const SETTLE = 1.3 / 60; // sitting down or getting up, minutes
-const MIN = 1 / 60;
+export const PACE = 1100; // walking, mm a second
+export const SETTLE = 1.3 / 60; // sitting down or getting up, minutes
+export const MIN = 1 / 60;
 
-const turned = (p: Piece, [x, y]: Pt): Pt => {
+export const turned = (p: Piece, [x, y]: Pt): Pt => {
   const r = (p.rot * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
   return [x * c - y * s, x * s + y * c];
 };
 /** A replaced piece as the one it stands in for was drawn, which the spots go by; a bed of ours has its head on +x. */
-const asDrawn = (p: Piece, act: Activity): Piece => {
-  const turn = p.turn ?? (p.key.startsWith("m:") || !act.at?.includes(":bed" as never) ? 0 : 90);
+export const asDrawn = (p: Piece, at: Activity["at"]): Piece => {
+  const turn = p.turn ?? (p.key.startsWith("m:") || !at?.includes(":bed" as never) ? 0 : 90);
   return turn ? { ...p, rot: (p.rot - turn + 360) % 360, ...(turn % 180 ? { w: p.d, d: p.w } : {}) } : p;
 };
-const lengthOf = (path: Pt[]) => path.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0);
-const ownDoors = (p?: Piece) => [...new Set((p?.parts ?? []).flatMap((q) => (q.door ? [q.door.shared ?? `${p!.key}/${q.door.id}`] : [])))];
+export const lengthOf = (path: Pt[]) => path.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0);
+export const ownDoors = (p?: Piece) => [...new Set((p?.parts ?? []).flatMap((q) => (q.door ? [q.door.shared ?? `${p!.key}/${q.door.id}`] : [])))];
 
 export function planRoutine(routine: Routine, pieces: Piece[], yardOpen: boolean): Plan {
   const floor = floorPlan(pieces, yardOpen);
@@ -192,7 +193,7 @@ export function planRoutine(routine: Routine, pieces: Piece[], yardOpen: boolean
       if (act.out && door) {
         to = [(door.x0 + door.x1) / 2, door.y0 - 350]; hips = to; face = [0, 1];
       } else if (piece) {
-        const as = asDrawn(piece, act), spot = act.spot(as, who), here = (q: Pt): Pt => { const [x, y] = turned(as, q); return [piece.x + x, piece.y + y]; };
+        const as = asDrawn(piece, act.at), spot = act.spot(as, who), here = (q: Pt): Pt => { const [x, y] = turned(as, q); return [piece.x + x, piece.y + y]; };
         to = here(spot.stand); hips = here(spot.hips ?? spot.stand); face = turned(as, spot.face);
       } else continue; // its furniture is hidden or gone
       const stand = floor.stand(to), last = stops.at(-1);
@@ -231,7 +232,7 @@ export function playOn(plan: Plan, t: number, secs: number) {
     const now = plan.moving.find(([a, b]) => t >= a && t < b);
     const from = now?.[0] ?? Math.max(plan.from, ...plan.moving.filter((m) => m[1] <= t).map((m) => m[1]));
     const end = now?.[1] ?? Math.min(plan.to, ...plan.moving.filter((m) => m[0] > t).map((m) => m[0]));
-    const rate = now ? 2 * MIN : (end - from) / Math.max(1.2, Math.min(3.5, (end - from) * 0.3));
+    const rate = now ? 2 * MIN : plan.real ? MIN : (end - from) / Math.max(1.2, Math.min(3.5, (end - from) * 0.3));
     const need = (end - t) / rate;
     if (need > secs) return t + rate * secs;
     secs -= need; t = end;
@@ -239,7 +240,7 @@ export function playOn(plan: Plan, t: number, secs: number) {
   return Math.min(t, plan.to);
 }
 
-export type Person = { x: number; y: number; yaw: number; /** How far into the pose (0 = standing or walking). */ k: number; /** How far they've walked, mm; null when not walking. */ walked: number | null; act: Activity; pose: Pose; seat?: number; walkingTo: boolean; dressed: boolean; out: boolean; /** The clear floor by where they are. */ stand: Pt };
+export type Person = { x: number; y: number; yaw: number; /** How far into the pose (0 = standing or walking). */ k: number; /** How far they've walked, mm; null when not walking. */ walked: number | null; act: Activity; pose: Pose; seat?: number; walkingTo: boolean; dressed: boolean; out: boolean; /** The clear floor by where they are. */ stand: Pt; job?: Job };
 
 const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const smooth = (k: number) => k * k * (3 - 2 * k);
@@ -263,16 +264,20 @@ export function personAt(plan: Plan, who: number, t: number): Person | null {
   if (!stops.length) return null;
   const i = Math.max(0, stops.filter((q) => q.go <= t).length - 1), s = stops[i], was = stops[i - 1];
   const dressed = stops.slice(0, i + 1).some((q) => q.act.dressed && t >= q.settled), base = { act: s.act, pose: s.act.pose, seat: s.act.seat, dressed, out: false, stand: s.stand };
+  if (was && s.slide) {
+    const k = smooth(Math.min(1, (t - s.go) / SETTLE));
+    return { ...base, job: s.job, x: was.hips[0] + (s.hips[0] - was.hips[0]) * k, y: was.hips[1] + (s.hips[1] - was.hips[1]) * k, yaw: turnTo(was.yaw, s.yaw, k), k: 1, walked: null, walkingTo: false };
+  }
   if (was && t < s.walk) {
     const k = smooth((s.walk - t) / SETTLE);
-    return { ...base, stand: was.stand, act: s.act, pose: was.act.pose, seat: was.act.seat, x: was.stand[0] + (was.hips[0] - was.stand[0]) * k, y: was.stand[1] + (was.hips[1] - was.stand[1]) * k, yaw: turnTo(heading(s, 0), was.yaw, k), k, walked: null, walkingTo: true };
+    return { ...base, job: was.job, stand: was.stand, act: s.act, pose: was.act.pose, seat: was.act.seat, x: was.stand[0] + (was.hips[0] - was.stand[0]) * k, y: was.stand[1] + (was.hips[1] - was.stand[1]) * k, yaw: turnTo(heading(s, 0), was.yaw, k), k, walked: null, walkingTo: true };
   }
   if (was && t < s.there) {
     const far = ((t - s.walk) / MIN) * PACE, [x, y] = along(s.path, far);
     return { ...base, stand: [x, y], x, y, yaw: heading(s, far), k: 0, walked: far, walkingTo: true };
   }
   const k = was ? smooth(Math.min(1, (t - s.there) / SETTLE)) : 1;
-  return { ...base, x: s.stand[0] + (s.hips[0] - s.stand[0]) * k, y: s.stand[1] + (s.hips[1] - s.stand[1]) * k, yaw: was ? turnTo(heading(s, s.long), s.yaw, k) : s.yaw, k, walked: null, walkingTo: false, out: !!s.act.out && t > s.settled + SETTLE };
+  return { ...base, job: s.job, x: s.stand[0] + (s.hips[0] - s.stand[0]) * k, y: s.stand[1] + (s.hips[1] - s.stand[1]) * k, yaw: was ? turnTo(heading(s, s.long), s.yaw, k) : s.yaw, k, walked: null, walkingTo: false, out: !!s.act.out && t > s.settled + SETTLE };
 }
 
 /** The doors turned from how they're drawn at a time. */

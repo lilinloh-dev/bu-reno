@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import type { Pose } from "./routine3d";
+import { isLong, type Job } from "./howto";
+import { makeTool, WORK, type Held } from "./tools3d";
 
 /** The two of us as simple figures for the routine (src/routine3d.ts), jointed at the hips, knees, shoulders and elbows; they face -z.
  *  They're built 1.65 m tall and scaled to their height. */
@@ -40,6 +42,7 @@ export const FIGURES: Record<"shirt" | "dress", Look> = {
   dress: { label: "Coral dress, long hair", tall: 1.63, build: 0.92, skin: "#e2b08c", hair: "#2a1a13", top: "#e8566a", legs: "#e2b08c", shoe: "#f7f2ea", night: "#efc4c6" },
 };
 
+const OUT = { top: new THREE.Vector3(0, 1, 0), up: new THREE.Vector3(0, -1, 0), front: new THREE.Vector3(0, 0, 1) };
 /** How far below the top of the head the eyes are, m. */
 const BROW = 0.11;
 export const eyesOf = (which: "shirt" | "dress") => FIGURES[which].tall - BROW;
@@ -50,7 +53,7 @@ export function eyesIn(which: "shirt" | "dress", pose: Pose, seat: number | unde
   return { high: up + (to - up) * k, back: lying ? 0.66 * k : 0, tilt: lying ? 0.75 * k : -0.1 - (seat === undefined ? 0 : 0.12 * k) };
 }
 
-export type Figure = { root: THREE.Group; /** Hidden when we look through their eyes. */ head: THREE.Object3D; tall: number; /** Puts them in a pose: `k` of the way into it from standing, or walking once they've `walked` some way (m). */ set: (pose: Pose, seat: number | undefined, k: number, walked: number | null, t: number) => void; dress: (dressed: boolean) => void; mug: THREE.Object3D };
+export type Figure = { root: THREE.Group; /** Hidden when we look through their eyes. */ head: THREE.Object3D; tall: number; /** Puts them in a pose: `k` of the way into it from standing, or walking once they've `walked` some way (m). */ set: (pose: Pose, seat: number | undefined, k: number, walked: number | null, t: number) => void; dress: (dressed: boolean) => void; mug: THREE.Object3D; /** After `set`: puts them to a job, `k` of the way in, with their hands on `at` (in the world). */ work: (job: Job | null, at: THREE.Vector3, k: number, t: number) => void; };
 
 export function makeFigure(which: "shirt" | "dress"): Figure {
   const look = FIGURES[which], b = look.build, size = look.tall / 1.65, gown = which === "dress";
@@ -147,6 +150,15 @@ export function makeFigure(which: "shirt" | "dress"): Figure {
   const duvet = add(hips, new THREE.CapsuleGeometry(0.27, 0.85, 6, 18), mat("#eef0f3", 1), 0, -0.3, 0);
   duvet.scale.z = 0.62;
 
+  // For high things: a step stool of 1 m, squashed to the height it's needed at.
+  const stool = group(root, 0, 0), steel = mat("#cfd2d3", 0.4);
+  add(stool, new THREE.BoxGeometry(0.42, 0.04, 0.3), mat("#3a3a3c", 0.8), 0, 0.98);
+  for (const x of [-0.19, 0.19]) for (const z of [-0.13, 0.13]) add(stool, new THREE.BoxGeometry(0.03, 0.97, 0.03), steel, x, 0.48, z);
+  add(stool, new THREE.BoxGeometry(0.4, 0.03, 0.12), steel, 0, 0.5, 0.14);
+  stool.visible = false;
+  let inHand: Job["tool"] = null, held: Held | null = null;
+  const spot = new THREE.Vector3();
+
   /** Dressed for the day, or in pyjamas and barefoot. */
   const dress = (dressed: boolean) => {
     cloth.color.set(dressed ? look.top : look.night); skirt.visible = dressed;
@@ -162,11 +174,64 @@ export function makeFigure(which: "shirt" | "dress"): Figure {
       const j = Object.fromEntries((Object.keys(from) as (keyof Joints)[]).map((n) => [n, from[n] + (to[n] - from[n]) * k])) as Joints;
       hips.position.y = j.hip; hips.rotation.x = j.tilt; torso.rotation.x = j.lean;
       legL.top.rotation.x = j.legL; legR.top.rotation.x = j.legR; legL.knee.rotation.x = j.kneeL; legR.knee.rotation.x = j.kneeR;
-      armL.top.rotation.x = j.armL; armR.top.rotation.x = j.armR; armL.elbow.rotation.x = j.elbowL; armR.elbow.rotation.x = j.elbowR;
+      armL.top.rotation.set(j.armL, 0, 0); armR.top.rotation.set(j.armR, 0, 0); armL.elbow.rotation.x = j.elbowL; armR.elbow.rotation.x = j.elbowR;
       armL.top.rotation.z = gown ? -0.13 : -0.12; armR.top.rotation.z = -armL.top.rotation.z;
       const up = Math.max(0, (j.legL + j.legR) / 2), wide = Math.abs(j.legL - j.legR) / 2;
       skirt.rotation.x = up * 0.88; skirt.scale.set(1, 1, 1 + wide * 0.5 - up * 0.2);
       duvet.visible = pose === "lie" && k > 0.9;
+      body.position.y = 0; stool.visible = false;
+      if (held) held.root.visible = false;
+    },
+    work(job, at, k, t) {
+      if (!job) return;
+      if (job.tool !== inHand) {
+        if (held) { root.remove(held.root); held.root.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material)?.dispose(); }); }
+        inHand = job.tool; held = job.tool && makeTool(job.tool, isLong(job));
+        if (held) root.add(held.root);
+      }
+      if (k <= 0) return;
+      root.updateMatrixWorld(true);
+      const p = root.worldToLocal(spot.copy(at)), long = isLong(job), low = !long && p.y < 0.66;
+      // High up they stand on a stool; low down they kneel; otherwise they lean in until it's within reach.
+      const up = job.side === "up" || p.y > 1.9 * size ? Math.max(0, Math.min(1, p.y - (1.3 * size + (job.move === "look" ? 0.75 : 0.36)))) : 0, raise = up > 0.06 ? up : 0;
+      stool.visible = raise > 0; stool.scale.y = Math.max(0.001, raise); body.position.y = raise * k;
+      if (low) {
+        hips.position.y += (0.47 - hips.position.y) * k;
+        const to = [[legL.top, 1.45], [legL.knee, -1.45], [legR.top, -0.05], [legR.knee, -1.5]] as const;
+        for (const [o, a] of to) o.rotation.x += (a - o.rotation.x) * k;
+        skirt.rotation.x = 0.62 * k;
+      }
+      // Where the tool is just now, and the hands on it.
+      const n = job.side === "top" ? OUT.top : job.side === "up" ? OUT.up : OUT.front, w = job.w / 1000, move = WORK[job.move](t, w);
+      const over = job.side === "front" ? move.v : 0, deep = job.side === "front" ? 0 : -move.v;
+      const tip = new THREE.Vector3(p.x + move.u, p.y + over, p.z + deep).addScaledVector(n, move.off);
+      const hipY = hips.position.y * size + body.position.y, reach = (UPPER + 0.25) * size, side = gown ? 0.126 : 0.193;
+      const grip = held ? held.grips(tip, n, new THREE.Vector3(0, hipY + 0.32, -0.3)) : [tip.clone().addScaledVector(n, 0.03)];
+      let lean = low ? -0.12 : -0.04;
+      const shoulder = (l: number, x: number) => new THREE.Vector3(x * size, hipY + 0.43 * size * Math.cos(l), 0.43 * size * Math.sin(l));
+      const most = job.move === "look" && !low ? -0.35 : low ? -1.1 : -1;
+      while (lean > most && shoulder(lean, side).distanceTo(grip[0]) > reach * 0.93) lean -= 0.04;
+      torso.rotation.x += (lean - torso.rotation.x) * k;
+      root.updateMatrixWorld(true);
+      const hand = (arm: typeof armR, to: THREE.Vector3) => {
+        const from = arm.top.getWorldPosition(new THREE.Vector3()), goal = root.localToWorld(to.clone()), a = UPPER * size, b = 0.262 * size;
+        const d = Math.max(0.12, Math.min(a + b - 0.004, from.distanceTo(goal))), bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b))));
+        const dir = goal.sub(from).normalize(), turned = arm.top.parent!.getWorldQuaternion(new THREE.Quaternion()).invert();
+        const rest = new THREE.Vector3(0, -a - b * Math.cos(bend), -b * Math.sin(bend)).normalize(), aim = new THREE.Quaternion().setFromUnitVectors(rest, dir.applyQuaternion(turned));
+        arm.top.quaternion.slerp(aim, k); arm.elbow.rotation.x += (bend - arm.elbow.rotation.x) * k;
+        arm.elbow.updateWorldMatrix(true, false);
+        return root.worldToLocal(arm.elbow.localToWorld(new THREE.Vector3(0, -0.262, 0)));
+      };
+      const got = hand(armR, grip[0]);
+      if (grip[1]) hand(armL, grip[1]);
+      else if (low) { armL.top.rotation.x += (0.75 - armL.top.rotation.x) * k; armL.elbow.rotation.x += (0.5 - armL.elbow.rotation.x) * k; }
+      if (held) {
+        held.root.visible = k > 0.25;
+        // Out of reach, it stays in the hand.
+        const short = got.sub(grip[0]);
+        held.root.position.copy(long ? tip : tip.add(short.multiplyScalar(short.length() > 0.02 ? 1 : 0)));
+        held.pose(n, move, p);
+      }
     },
   };
 }
