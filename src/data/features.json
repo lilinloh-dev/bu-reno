@@ -151,6 +151,21 @@
       "addedOn": "2026-12-28"
     },
     {
+      "id": "room-3d-accessories",
+      "name": "3D view: everyday accessories",
+      "description": "Everyday things on and around the furniture: electric toothbrushes, toothpaste, soaps, towels, a wok, pots, knives, a kettle, dishes, cushions, desk and dressing-table things. They move with the furniture they stand on. 🧴 Accessories hides or shows them all.",
+      "files": [
+        "src/accessories.ts",
+        "src/views/Room3D.tsx"
+      ],
+      "notes": "Shapes and places are typical, not things you own. A library piece put in a dining or coffee table's place keeps what fits on it; other replaced pieces lose theirs.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-28"
+    },
+    {
       "id": "room-3d-fitout",
       "name": "3D view: fit-out from the marked-up plan",
       "category": "Frontend — Pages & Navigation",
@@ -3111,6 +3126,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-28",
+      "summary": "3D view: everyday accessories around the flat (toothbrushes, wok, towels, dishes), with a button to hide them all"
+    },
     {
       "date": "2026-12-28",
       "summary": "3D view: mirrors reflect the room, and the person whose eyes you're seeing through"

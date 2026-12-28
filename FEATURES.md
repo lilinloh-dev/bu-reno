@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-28
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 33 | 33 | 0 |
+| Frontend — Pages & Navigation | 34 | 34 | 0 |
 | Frontend — UI & Interactions | 64 | 64 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-28
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **206** | **205** | **1** |
+| **Total** | **207** | **206** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -55,6 +55,8 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `src/christmas3d.ts`, `src/views/Room3D.tsx` · Added 2026-12-28
 - **3D view: corner map while walking** (`live`, user) — A small floor plan in the corner of the walk-through: the room you're in shaded, a dot where you stand and a cone showing where you're looking, matching the zoom. Tap a room to jump there. 🗺 Map in Tools hides it (remembered on the device, reno.3dMap).
   Files: `src/views/MiniMap.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-28
+- **3D view: everyday accessories** (`live`, user) — Everyday things on and around the furniture: electric toothbrushes, toothpaste, soaps, towels, a wok, pots, knives, a kettle, dishes, cushions, desk and dressing-table things. They move with the furniture they stand on. 🧴 Accessories hides or shows them all. _Shapes and places are typical, not things you own. A library piece put in a dining or coffee table's place keeps what fits on it; other replaced pieces lose theirs._
+  Files: `src/accessories.ts`, `src/views/Room3D.tsx` · Added 2026-12-28
 - **3D view: fit-out from the marked-up plan** (`live`, user) — Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs unbroken from the entrance to the window settee: over the shelter door (one hollow leaf that opens together with the steel door), round the corner with a shoe bench facing the living room, along the shelter wall and across the TV wall with the TV flush in it. Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans and a TOTO Washlet S5 (TCF34461GSG) on a close-coupled bowl, a floating sitting ledge in the master shower, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept. _Positions are scaled off the drawing (≈); each piece says whether it's from the plan, the notes or a guess. The Washlet's bowl (TOTO C769CESI) is assumed; its curves are by eye._
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/model3d.ts`, `src/toilet3d.ts` · Added 2026-12-24
 - **3D view: floor fans and their wind** (`live`, user) — A Shark TurboBlade TF200SM in the living room and master bedroom, sweeping 90°, with its wind drawn as a blue gradient (strong near, faint far), a line every metre and moving streaks, stopped by walls and tall furniture. Moves with the fan in Arrange; switched off in Layers (reno.3dWind). _Strength is an estimate that fades to nothing at 8.5 m, not a measured airflow._
@@ -487,6 +489,7 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-28 — 3D view: everyday accessories around the flat (toothbrushes, wok, towels, dishes), with a button to hide them all
 - 2026-12-28 — 3D view: mirrors reflect the room, and the person whose eyes you're seeing through
 - 2026-12-28 — Morning routine: choose whose eyes to watch through before or while it plays, with no walking by hand
 - 2026-12-28 — 3D view: walk through as either of us, from their eye level or through their eyes in the routine

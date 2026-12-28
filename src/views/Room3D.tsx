@@ -29,6 +29,7 @@ import { clock, dateOf, dayOf, isLit, litShare, spots, sunAt, sunDir, sunnyHours
 import { buildEstate, facing, floorHeight, storeyOf } from "../estate3d";
 import { unitOf } from "../place";
 import { christmasFilm } from "../christmas3d";
+import { accessoriesOn } from "../accessories";
 import { mirrors } from "../mirror3d";
 import { eyesIn, eyesOf, makeFigure } from "../person3d";
 import { COLOURS, doorsAt, personAt, planRoutine, playOn, routineOf, type Person } from "../routine3d";
@@ -618,6 +619,29 @@ function mergeBoxes(parts: Part[]): { part: Part; geo?: THREE.BufferGeometry; ed
   return out;
 }
 
+/** Small things standing on a piece, joined into one mesh for each finish: there are hundreds of parts. */
+function smallThings(parts: Part[]): THREE.Mesh[] {
+  const same = new Map<string, Part[]>();
+  for (const b of parts) { const key = [b.color, b.rough, b.metal, b.glow, b.opacity].join(); same.set(key, [...(same.get(key) ?? []), b]); }
+  return [...same.values()].map((list) => {
+    const [b] = list, geos = list.map((q) => {
+      const made = partGeometry(q), geo = made.index ? made.toNonIndexed() : made;
+      if (geo !== made) made.dispose();
+      for (const name of Object.keys(geo.attributes)) if (name !== "position" && name !== "normal") geo.deleteAttribute(name);
+      if (q.tilt) geo.rotateX(-(q.tilt * Math.PI) / 180);
+      return geo.translate((q.x0 + q.x1) / 2000, (q.z0 + q.z1) / 2000, (q.y0 + q.y1) / 2000);
+    });
+    const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.6, metalness: b.metal ?? 0 });
+    if (b.glow) { mat.emissive.copy(mat.color); mat.emissiveIntensity = b.glow; }
+    if (b.opacity) { mat.transparent = true; mat.opacity = b.opacity; mat.depthWrite = false; }
+    const mesh = new THREE.Mesh(mergeGeometries(geos)!, mat);
+    geos.forEach((g) => g.dispose());
+    mesh.castShadow = !b.opacity; mesh.receiveShadow = true;
+    mesh.userData.edges = [];
+    return mesh;
+  });
+}
+
 const WIND_AT = 950; // height the wind is drawn at, mm: over a bed or seat
 const WIND_FAR = 8500; // how far a reviewer could feel the fan (28 ft), mm
 const COOL_FROM = 2190; // an aircon's outlet, mm
@@ -695,7 +719,7 @@ function drawWind(room: ReturnType<typeof buildScene>, pieces: Piece[], yardOpen
 }
 
 /** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
-function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { labels: boolean; showLabels: boolean; selected: string | null; doors: Doors }) {
+function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { extras: boolean; labels: boolean; showLabels: boolean; selected: string | null; doors: Doors }) {
   for (const c of [...into.children]) { c.userData.gone = true; c.traverse((o) => { o.userData.gone = true; }); disposeTree(c); into.remove(c); }
   for (const p of pieces) {
     const g = new THREE.Group();
@@ -754,6 +778,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       mesh.position.sub(REST.set(b.door.x / 1000, (b.door.tip ?? 0) / 1000, b.door.y / 1000));
       door.add(mesh);
     }
+    if (opts.extras) for (const m of smallThings(accessoriesOn(p))) g.add(m);
     if (p.key === opts.selected) {
       const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(p.w / 1000 + 0.02, p.h / 1000 + 0.02, p.d / 1000 + 0.02)), new THREE.LineBasicMaterial({ color: "#ff8a3d" }));
       box.position.y = p.h / 2000;
@@ -906,6 +931,9 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   // Walking while the routine is on is always through someone's eyes.
   useEffect(() => { if (routineOn && walk && follow === null) setFollow(pov ?? 0); if (routineOn) Object.assign(stick.current, { x: 0, y: 0 }); }, [routineOn, walk, follow, pov]);
   const peopleDots = useRef<SVGGElement>(null);
+  /** Toothbrushes, pans, towels and other everyday things on the furniture. */
+  const [showExtras, setShowExtras] = useState(() => localStorage.getItem("reno.3dExtras") !== "off");
+  useEffect(() => { localStorage.setItem("reno.3dExtras", showExtras ? "on" : "off"); }, [showExtras]);
   /** The Christmas film on the TV. */
   const [film, setFilm] = useState(() => localStorage.getItem("reno.3dFilm") !== "off");
   useEffect(() => { localStorage.setItem("reno.3dFilm", film ? "on" : "off"); }, [film]);
@@ -1653,8 +1681,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   // The furniture, made again whenever it moves, changes or the selection does.
   useEffect(() => {
     const a = api.current;
-    if (a) addPieces(a.room.furniture, shown, a.room.P, { labels: !flat || walk, showLabels, selected, doors: doors.current });
-  }, [shown, selected, showLabels, sceneId, yardOpen]);
+    if (a) addPieces(a.room.furniture, shown, a.room.P, { extras: showExtras, labels: !flat || walk, showLabels, selected, doors: doors.current });
+  }, [shown, selected, showLabels, showExtras, sceneId, yardOpen]);
 
   // The Christmas film, on a pane just in front of the TV's screen.
   const screen = useRef<THREE.Mesh | null>(null);
@@ -1887,6 +1915,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           <button className={`tour-plan-btn${layers ? " on" : ""}`} onClick={() => { setLayers(!layers); tuck(); }} aria-pressed={layers}>👁 Layers</button>
           {!flat && !walk && !isGuest() && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => { setArrange(!arrange); tuck(); }} aria-pressed={arrange}>✋ Arrange</button>}
           {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
+          {hasFurniture && showFurniture && <button className={`tour-plan-btn${showExtras ? " on" : ""}`} onClick={() => setShowExtras(!showExtras)} aria-pressed={showExtras} title="Toothbrushes, pans, towels and other everyday things">🧴 Accessories</button>}
           <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
           <button className="tour-plan-btn" onClick={startGuide}>👆 How to move</button>
           {walk && <button className={`tour-plan-btn${showMap ? " on" : ""}`} onClick={() => setShowMap(!showMap)} aria-pressed={showMap}>🗺 Map</button>}
