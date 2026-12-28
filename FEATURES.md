@@ -495,6 +495,7 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-28 — 3D view: the Christmas film plays on the TV itself, not the panel or cabinet beside it
 - 2026-12-28 — 3D view: watch how to do each maintenance task, step by step, through either person's eyes
 - 2026-12-28 — Faster app: the 3D view draws far less, and refreshing in the background no longer rebuilds it
 - 2026-12-28 — 3D view: try 30 sintered stone colours from Singapore suppliers on the kitchen top

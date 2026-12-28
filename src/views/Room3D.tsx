@@ -1814,7 +1814,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   // The Christmas film, on a pane just in front of the TV's screen.
   const screen = useRef<THREE.Mesh | null>(null);
   useEffect(() => {
-    const tv = shown.find((p) => /\bTV$|^TV\b(?! (wall|console|cabinet|unit))/i.test(p.label)), g = tv && api.current?.room.furniture.children.find((c) => c.userData.key === tv.key);
+    const tv = shown.find((p) => /\bTV\b/i.test(p.label) && !/\b(wall|panel|cabinets?|console|unit|drawers?|bracket|mount|stand)\b/i.test(p.label)), g = tv && api.current?.room.furniture.children.find((c) => c.userData.key === tv.key);
     if (!film || !tv || !g) return;
     const wide = Math.max(tv.w, tv.d) / 1000 - 0.02, tall = (tv.h - (tv.z0 ?? 0)) / 1000 - 0.02, high = Math.min(tall, (wide * 9) / 16);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), new THREE.MeshBasicMaterial({ map: christmasFilm(0), toneMapped: false }));
