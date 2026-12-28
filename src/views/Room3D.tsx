@@ -11,7 +11,7 @@ import { CLOTH, skinTexture } from "../skins3d";
 import { airAt, inside, leadsOut, roomAt, walkStep } from "../walk3d";
 import { clippedAt, findSnap, type Snap } from "../snap3d";
 import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
-import FloorPlan from "./FloorPlan";
+import MiniMap, { conePath } from "./MiniMap";
 import Guide3D, { guideIsNew, type OnMove } from "./Guide3D";
 import Tour from "./Tour";
 import AddFurniture from "./AddFurniture";
@@ -21,6 +21,8 @@ import { cost, href, PriceText, PRODUCT_STATUS, specLines } from "./Products";
 import { CATEGORIES, PLAN_VERSION, type Source } from "../fitout3d";
 import { planDxf } from "../dxf";
 import { clock, dateOf, dayOf, isLit, litShare, spots, sunAt, sunDir, sunnyHours, sunnyTimes, sunWindows, type SunWindow } from "../sun3d";
+import { buildEstate, facing, floorHeight, storeyOf } from "../estate3d";
+import { unitOf } from "../place";
 import type { Place3D, Product } from "../types";
 
 /**
@@ -30,6 +32,7 @@ import type { Place3D, Product } from "../types";
  * In a room, the walls nearest the camera are cut down so you can see in (like a doll's house); standing at
  * eye level shows them all, with the ceiling. The whole flat has low or full-height walls. Walking through
  * is the whole flat at eye level: drag to look, keys or the on-screen stick to move (src/walk3d.ts).
+ * From inside, the windows look out on the estate (src/estate3d.ts) from our own storey.
  */
 
 type ViewName = "overview" | "top" | "eye" | "walk";
@@ -41,6 +44,7 @@ const MARGIN = 400; // how far past a room's edge its walls reach, mm (thicker t
 const EYE = 1.6; // eye level, m
 const WALK_START = "r_entrance"; // where a walk of the whole flat begins
 const WALK_FOV = { in: 25, start: 70, out: 95 }; // field of view while walking (degrees): zoomed right in, at first, right out
+const AT_WINDOW = 250; // how far back from a window you stand to look out of it, mm
 const WALL = "#f3f1ec", FRAME_WINDOW = "#4a4340", FRAME_DOOR = "#8a5a33", THRESHOLD = "#bdb5a9";
 
 const within = (o: { x0: number; y0: number; x1: number; y1: number }, [x, y]: Pt) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1;
@@ -322,7 +326,7 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   const frameMats = {
     window: new THREE.MeshStandardMaterial({ color: FRAME_WINDOW, roughness: 0.6 }),
     door: new THREE.MeshStandardMaterial({ color: FRAME_DOOR, roughness: 0.6 }),
-    glass: new THREE.MeshStandardMaterial({ color: "#cfe3ee", transparent: true, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide }),
+    glass: new THREE.MeshStandardMaterial({ color: "#cfe3ee", transparent: true, depthWrite: false, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide }),
   };
   const wallMesh = (pick: (i: number, j: number) => boolean, cut: number) => {
     const mesh = new THREE.Mesh(grid.geometry(pick, cut, P) ?? new THREE.BufferGeometry(), wallMat);
@@ -438,7 +442,10 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
     return g;
   };
   /** Lights the scene from the sun's direction (plan x, y, up), or as usual with `null`. */
+  let sunUp: number | null = null;
   const setSun = (dir: [number, number, number] | null) => {
+    sunUp = dir && dir[2];
+    estate?.setSky(sunUp);
     if (dir) shell ??= makeShell();
     if (shell) shell.visible = !!dir;
     const up = dir ? Math.max(0, Math.min(1, dir[2] / 0.12)) : 1;
@@ -452,8 +459,22 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
     sun.shadow.camera.updateProjectionMatrix();
     if (walk) (scene.background as THREE.Color).set(!dir ? "#cfe0ea" : up > 0 ? "#cfe0ea" : "#1c2433");
   };
+  /** The estate outside, seen from a storey (made the first time it's wanted), or nothing with `null`. */
+  let estate: ReturnType<typeof buildEstate> | null = null;
+  const setEstate = (storey: number | null, named = true) => {
+    if (storey !== null && !estate) {
+      estate = buildEstate(storey);
+      estate.group.position.x = -cx;
+      estate.group.position.z = -cz;
+      estate.setSky(sunUp);
+      scene.add(estate.group);
+      scene.fog = estate.haze;
+    }
+    if (estate) { estate.group.visible = storey !== null; estate.names.visible = named; }
+    frameMats.glass.opacity = storey !== null ? 0.08 : 0.35;
+  };
   const toPlan = (v: THREE.Vector3): Pt => [(v.x + cx) * 1000, (v.z + cz) * 1000];
-  return { scene, wind, sunMarks, setSun, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
+  return { scene, wind, sunMarks, setSun, setEstate, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
 }
 
 function disposeTree(root: THREE.Object3D) {
@@ -797,7 +818,10 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   /** Set when the walk is zoomed as far in or out as it goes. */
   const [zoomEnd, setZoomEnd] = useState<"in" | "out" | null>(null);
   const stick = useRef({ x: 0, y: 0 });
-  const you = useRef<SVGGElement>(null);
+  const you = useRef<SVGGElement>(null), cone = useRef<SVGPathElement>(null);
+  /** The little plan in the corner while walking. */
+  const [showMap, setShowMap] = useState(() => localStorage.getItem("reno.3dMap") !== "off");
+  useEffect(() => { localStorage.setItem("reno.3dMap", showMap ? "on" : "off"); }, [showMap]);
   const [low, setLow] = useState(() => localStorage.getItem("reno.3dWalls") !== "full");
   const [showFurniture, setShowFurniture] = useState(() => localStorage.getItem("reno.3dFurniture") !== "off");
   const [showLabels, setShowLabels] = useState(() => localStorage.getItem("reno.3dLabels") !== "off");
@@ -833,6 +857,19 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const windows = useMemo(() => sunWindows(yardOpen, names), [yardOpen, names]);
   const sunNow = useRef<SunState | null>(null);
   sunNow.current = sunOn ? { day: sunDay, min: sunMin, north, windows: flat || walk ? windows : windows.filter((w) => w.room === focus) } : null;
+  /**
+   * Looking out of the windows: its panel, and whether the estate and its block names show. Not on the mood
+   * board's share link, which doesn't say where our unit is.
+   */
+  const [lookOut, setLookOut] = useState(false);
+  const [showEstate, setShowEstate] = useState(() => localStorage.getItem("reno.3dEstate") !== "off");
+  const [showBlocks, setShowBlocks] = useState(() => localStorage.getItem("reno.3dBlocks") !== "off");
+  useEffect(() => { localStorage.setItem("reno.3dEstate", showEstate ? "on" : "off"); localStorage.setItem("reno.3dBlocks", showBlocks ? "on" : "off"); }, [showEstate, showBlocks]);
+  const ourStorey = storeyOf(unitOf(home.address)), storey = ourStorey ?? 7;
+  const estateNow = useRef<{ storey: number | null; named: boolean }>({ storey: null, named: true });
+  estateNow.current = { storey: showEstate && !isGuest() ? storey : null, named: showBlocks };
+  /** The window to stand at once the walk has started. */
+  const toWindow = useRef<SunWindow | null>(null);
   const [arrange, setArrange] = useState(!!piece);
   const [selected, setSelected] = useState<string | null>(null);
   /** A piece just placed, to have selected once its room shows. */
@@ -861,16 +898,17 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding, guide });
   live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding, guide };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
   useEffect(() => { localStorage.setItem("reno.3dFurniture", showFurniture ? "on" : "off"); if (api.current) api.current.room.furniture.visible = showFurniture; }, [showFurniture]);
   useEffect(() => { localStorage.setItem("reno.3dLabels", showLabels ? "on" : "off"); if (api.current) api.current.room.labels.visible = showLabels; }, [showLabels]);
-  useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); setMeasure(false); setLayers(false); setSunOn(false); } else setSelected(null); }, [arrange]);
-  useEffect(() => { if (measure) { setArrange(false); setLayers(false); setSunOn(false); setShowInfo(true); } else api.current?.cancelRuler(); }, [measure]);
-  useEffect(() => { if (layers) { setArrange(false); setMeasure(false); setSunOn(false); setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [layers]);
-  useEffect(() => { if (sunOn) { setArrange(false); setMeasure(false); setLayers(false); setShowInfo(true); } }, [sunOn]);
+  useEffect(() => { if (arrange) { setShowFurniture(true); setShowInfo(true); setMeasure(false); setLayers(false); setSunOn(false); setLookOut(false); } else setSelected(null); }, [arrange]);
+  useEffect(() => { if (measure) { setArrange(false); setLayers(false); setSunOn(false); setLookOut(false); setShowInfo(true); } else api.current?.cancelRuler(); }, [measure]);
+  useEffect(() => { if (layers) { setArrange(false); setMeasure(false); setSunOn(false); setLookOut(false); setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [layers]);
+  useEffect(() => { if (sunOn) { setArrange(false); setMeasure(false); setLayers(false); setLookOut(false); setShowInfo(true); } }, [sunOn]);
+  useEffect(() => { if (lookOut) { setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setShowInfo(true); } }, [lookOut]);
   // (Closed a moment later, so the Esc that closes the tour doesn't close this view too.) The page stays still under both.
   useEffect(() => { if (!touring && !updating && !adding) document.body.style.overflow = "hidden"; }, [touring, updating, adding]);
   useEffect(() => { setPicked(null); }, [arrange, measure, sceneId]);
@@ -905,7 +943,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     room.furniture.visible = showFurniture;
     room.labels.visible = showLabels;
     room.setLow(low);
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 4000);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
@@ -930,6 +968,17 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       Object.assign(me, { x: eye.x, y: eye.y, yaw: (eye.look * Math.PI) / 180, pitch: 0 });
       enter(id);
     };
+    /** Up to a window, looking straight out, with its curtains open. */
+    const goToWindow = ({ o, out, room: id }: SunWindow) => {
+      const along = out[1] !== 0, x = (o.x0 + o.x1) / 2, y = (o.y0 + o.y1) / 2;
+      Object.assign(me, {
+        x: along ? x : (out[0] > 0 ? o.x0 : o.x1) - out[0] * AT_WINDOW, y: along ? (out[1] > 0 ? o.y0 : o.y1) - out[1] * AT_WINDOW : y,
+        yaw: Math.atan2(out[0], -out[1]), pitch: -0.06,
+      });
+      for (const d of [...doors.current.open]) if (d.startsWith("curtain:")) doors.current.open.delete(d);
+      enter(id);
+    };
+    let coneFov = 0;
     const walkOn = (dt: number) => {
       const on = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0);
       // Turning and looking up or down slow as you zoom in, so the picture moves at the same pace.
@@ -951,6 +1000,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       camera.position.copy(room.P(me.x, me.y)).setY(EYE);
       camera.rotation.set(me.pitch, -me.yaw, 0, "YXZ");
       you.current?.setAttribute("transform", `translate(${me.x} ${me.y}) rotate(${(me.yaw * 180) / Math.PI})`);
+      const wide = Math.round((Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) * 360) / Math.PI);
+      if (cone.current && (wide !== coneFov || !cone.current.dataset.fov)) { cone.current.setAttribute("d", conePath((coneFov = wide))); cone.current.dataset.fov = `${wide}`; }
     };
 
     const setView = (v: ViewName) => {
@@ -986,8 +1037,9 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       camera.updateProjectionMatrix();
       controls.update();
     };
-    api.current = { setView, room, cancelRuler: () => false, goTo, zoom: () => {}, spotFor: () => null };
-    if (walk) goTo(flat ? WALK_START : focus);
+    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, zoom: () => {}, spotFor: () => null };
+    if (walk) { if (toWindow.current) goToWindow(toWindow.current); else goTo(flat ? WALK_START : focus); }
+    toWindow.current = null;
 
     // Arrange: press on a piece to pick it, drag to slide it across the floor (kept inside its room).
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -1304,6 +1356,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         }
       }
       room.ceiling.visible = inRoom || walk;
+      room.setEstate(inRoom || walk ? estateNow.current.storey : null, estateNow.current.named);
       room.dims.visible = !inRoom && room.labels.visible;
       renderer.render(room.scene, camera);
     };
@@ -1437,9 +1490,16 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     setView("overview");
   }
 
+  function standAt(w: SunWindow) {
+    setShowEstate(true);
+    if (walk) return api.current?.goToWindow(w);
+    toWindow.current = w;
+    pickView("walk");
+  }
+
   /** Starts the guide, putting away any tool in use. */
   function startGuide() {
-    setMeasure(false); setSunOn(false); setLayers(false); setArrange(false); setPicked(null); setShowInfo(false);
+    setMeasure(false); setSunOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); setShowInfo(false);
     setView("overview");
     setGuide(true);
     tuck();
@@ -1452,7 +1512,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   // Starting a tool leaves the guide: both need the taps.
   // On a phone the tools drop down over the card: away once you're walking.
   useEffect(() => { if (walk && guide) tuck(); }, [walk]);
-  const toolOn = measure || sunOn || layers || arrange;
+  const toolOn = measure || sunOn || lookOut || layers || arrange;
   useEffect(() => { if (toolOn && guide) endGuide(); }, [toolOn]);
 
   const closeAdding = useCallback(() => { setTimeout(() => setAdding(false)); }, []);
@@ -1465,12 +1525,12 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const sel = shown.find((p) => p.key === selected) ?? null;
   const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
   /** The tool in use, shown in the bar while the tools are tucked away. */
-  const inUse = measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) }
+  const inUse = measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) } : lookOut ? { name: "🪟 Window view", stop: () => setLookOut(false) }
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   const ids = Object.keys(ROOMS3D);
   const title = at === WHOLE_FLAT ? "Whole flat" : names(at);
   return (<>
-    <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
+    <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}${showInfo && toolOn ? " with-panel" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
       <div ref={host} className="room3d-host" onPointerDownCapture={tuck} />
       <header className={`tour-bar room3d-bar${tools ? " open" : ""}`}>
         {/* Lets go of the picker once used, so the arrow keys walk instead of changing room. */}
@@ -1496,29 +1556,36 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           )}
           <span className="grow" />
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
-          {!isGuest() && <button className="tour-plan-btn" onClick={() => { setLayers(false); setMeasure(false); setSunOn(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
+          {!isGuest() && <button className="tour-plan-btn" onClick={() => { setLayers(false); setMeasure(false); setSunOn(false); setLookOut(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
           <button className="tour-plan-btn" onClick={() => { setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining"); tuck(); }}>📷 Virtual tour</button>
           <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => { setMeasure(!measure); tuck(); }} aria-pressed={measure}>📏 Measure</button>
+          {!isGuest() && <button className={`tour-plan-btn${lookOut ? " on" : ""}`} onClick={() => { setLookOut(!lookOut); tuck(); }} aria-pressed={lookOut}>🪟 Window view</button>}
           <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => { setSunOn(!sunOn); tuck(); }} aria-pressed={sunOn}>☀️ Sunlight</button>
           <button className={`tour-plan-btn${layers ? " on" : ""}`} onClick={() => { setLayers(!layers); tuck(); }} aria-pressed={layers}>👁 Layers</button>
           {!flat && !walk && !isGuest() && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => { setArrange(!arrange); tuck(); }} aria-pressed={arrange}>✋ Arrange</button>}
           {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
           <button className={`tour-plan-btn${showLabels ? " on" : ""}`} onClick={() => setShowLabels(!showLabels)} aria-pressed={showLabels}>🏷 Labels</button>
           <button className="tour-plan-btn" onClick={startGuide}>👆 How to move</button>
-          <button className={`tour-plan-btn${showInfo ? " on" : ""}`} onClick={() => { setShowInfo(!showInfo); tuck(); }} aria-pressed={showInfo}>ⓘ</button>
+          {walk && <button className={`tour-plan-btn${showMap ? " on" : ""}`} onClick={() => setShowMap(!showMap)} aria-pressed={showMap}>🗺 Map</button>}
+          {(!walk || toolOn) && <button className={`tour-plan-btn${showInfo ? " on" : ""}`} onClick={() => { setShowInfo(!showInfo); tuck(); }} aria-pressed={showInfo}>ⓘ</button>}
         </div>}
         <button className="icon tour-close" onClick={onClose} aria-label="Close 3D view">✕</button>
       </header>
 
-      {showInfo && (
+      {walk && showMap && !error && <MiniMap here={here} yardOpen={yardOpen} names={names} onPick={pickRoom} you={you} cone={cone} />}
+
+      {showInfo && (!walk || toolOn) && (
         <aside className="tour-plan room3d-info" aria-label="About this model">
           <div className="tour-plan-head">
-            <b>{sunOn ? "Sunlight" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : walk ? "You are here" : flat ? "Rooms" : "How this is built"}</b>
+            <b>{sunOn ? "Sunlight" : lookOut ? "Look out of a window" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
           {sunOn ? (
             <SunPanel day={sunDay} min={sunMin} north={north} northSet={home.northDeg !== undefined} windows={windows} onDay={setSunDay} onMin={setSunMin} />
+          ) : lookOut ? (
+            <LookOutPanel windows={windows} storey={storey} known={ourStorey !== null} onStand={(w) => { standAt(w); if (matchMedia(SMALL_VIEW).matches) setShowInfo(false); }}
+              estate={showEstate} onEstate={setShowEstate} blocks={showBlocks} onBlocks={setShowBlocks} />
           ) : layers ? (
             <LayersPanel pieces={inView} off={off} onOff={setOff} sel={selected} onSelect={setSelected} yardOpen={yardOpen} onYardOpen={setYardOpen} wind={showWind} onWind={setShowWind} cool={showCool} onCool={setShowCool} onDxf={downloadDxf} />
           ) : measure ? (
@@ -1530,13 +1597,6 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
               onRemove={(p) => place(p, { hidden: true })}
               onPutHere={putHere} onDims={setDims}
             />
-          ) : walk ? (
-            <>
-              <FloorPlan selected={here} onPick={(id) => ROOMS3D[id] && pickRoom(id)} overall={false}>
-                <g ref={you} className="plan-you"><path d="M0 -480 L320 380 L0 200 L-320 380 Z" /></g>
-              </FloorPlan>
-              <p className="tour-plan-note">Tap a room to jump there.</p>
-            </>
           ) : <>
           {size && <p className="tour-plan-size">{size.w.toLocaleString()} × {size.d.toLocaleString()} mm clear <span>(about {size.area} m²)</span></p>}
           <ul>
@@ -1604,6 +1664,28 @@ const SUN_DAYS: [string, number][] = [["21 Mar", dayOf(2, 21)], ["21 Jun", dayOf
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
 /** Picks the day and time, and lists which windows the sun shines into: now, through the day and over the year. */
+/** The windows to look out of, with the block each one faces, and what shows outside. */
+function LookOutPanel({ windows, storey, known, onStand, estate, onEstate, blocks, onBlocks }: {
+  windows: SunWindow[]; storey: number; known: boolean; onStand: (w: SunWindow) => void;
+  estate: boolean; onEstate: (on: boolean) => void; blocks: boolean; onBlocks: (on: boolean) => void;
+}) {
+  // The bathrooms and the yard only look onto the corridor side.
+  const seen = useMemo(() => windows.filter((w) => w.out[1] < 0).map((w) => ({ w, to: facing(w, storey) })), [windows, storey]);
+  return (
+    <div className="arr look-out">
+      <p>{known ? `From our floor (storey ${storey}), about ${Math.round(floorHeight(storey))} m up.` : `From storey ${storey}. Put the unit number in the address on the Home tab to use yours.`}</p>
+      <ul>
+        {seen.map(({ w, to }) => (
+          <li key={w.name}><button onClick={() => onStand(w)}>🪟 {w.name}<small>{to ? `${to.name ? `Blk ${to.name}` : "A block"} straight ahead, about ${to.metres} m away` : "Open straight ahead"}</small></button></li>
+        ))}
+      </ul>
+      <label><input type="checkbox" checked={estate} onChange={(e) => onEstate(e.target.checked)} /> Show the estate outside</label>
+      <label><input type="checkbox" checked={blocks} disabled={!estate} onChange={(e) => onBlocks(e.target.checked)} /> Block names</label>
+      <p className="tour-plan-note">Block shapes are from OneMap; storeys, linkways and gardens from HDB&apos;s site plan. Heights, colours and most trees are approximate. The land to the west is set aside for future high-rise, which HDB hasn&apos;t drawn yet, so it&apos;s shown empty.</p>
+    </div>
+  );
+}
+
 function SunPanel({ day, min, north, northSet, windows, onDay, onMin }: {
   day: number; min: number; north: number; northSet: boolean; windows: SunWindow[]; onDay: (d: number) => void; onMin: (m: number) => void;
 }) {

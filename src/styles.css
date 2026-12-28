@@ -859,7 +859,23 @@ small.due { color: var(--red); font-weight: 650; }
 .room3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .room3d-canvas:active { cursor: grabbing; }
 .room3d.measuring .room3d-canvas, .room3d.measuring .room3d-canvas:active { cursor: crosshair; }
-.plan-you { fill: #d9480f; stroke: #fff; stroke-width: 70; paint-order: stroke; pointer-events: none; }
+/* The little plan in the corner while walking through. */
+.mini-map { position: absolute; overflow: visible; left: .9rem; bottom: 4.6rem; width: 290px; height: auto; z-index: 1; filter: drop-shadow(0 1px 5px rgba(0, 0, 0, .35)); }
+.with-panel .mini-map { left: auto; right: 10rem; bottom: 4.6rem; }
+@media (max-width: 760px), (max-height: 500px) { .mini-map, .with-panel .mini-map { left: auto; right: .8rem; bottom: auto; top: calc(max(.7rem, env(safe-area-inset-top)) + 3.6rem); width: min(210px, 46vw); } }
+.mini-wall { fill: #64625e; }
+.mini-room { fill: #f5f4f1; cursor: pointer; }
+.mini-room.on { fill: #cfcdf0; }
+.mini-door { fill: #fff; pointer-events: none; }
+.mini-window { fill: #9cc3e0; pointer-events: none; }
+.mini-you { pointer-events: none; }
+.mini-you path { fill: rgba(72, 66, 200, .35); }
+.mini-you circle { fill: #1d1bb8; stroke: #fff; stroke-width: 130; }
+.look-out ul { list-style: none; padding: 0; margin: .3rem 0; display: grid; gap: .3rem; }
+.look-out li button { width: 100%; text-align: left; font-size: .88rem; padding: .4rem .6rem; }
+.look-out li small { display: block; color: #7b7067; }
+.look-out label { display: flex; align-items: center; gap: .4rem; font-size: .85rem; margin-top: .3rem; }
+.look-out label input { width: auto; min-height: 0; margin: 0; }
 .walk-stick { position: absolute; right: 1.4rem; bottom: 3.6rem; width: 116px; height: 116px; border-radius: 50%; display: grid; place-items: center; background: rgba(29, 24, 19, .35); border: 2px solid rgba(255, 255, 255, .7); touch-action: none; cursor: grab; }
 .walk-stick span { width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 10px rgba(0, 0, 0, .35); pointer-events: none; }
 @media (max-width: 600px) { .walking .tour-plan { width: calc(100vw - 116px - 3.4rem); } .walk-stick { right: 1rem; bottom: 5rem; } }

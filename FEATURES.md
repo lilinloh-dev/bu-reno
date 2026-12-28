@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-27
+Version 0.1.0 · Last updated 2026-12-28
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-27
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 26 | 26 | 0 |
+| Frontend — Pages & Navigation | 28 | 28 | 0 |
 | Frontend — UI & Interactions | 64 | 64 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-27
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **199** | **198** | **1** |
+| **Total** | **201** | **200** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -49,6 +49,8 @@ Version 0.1.0 · Last updated 2026-12-27
   Files: `src/fitout3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts` · Added 2026-12-24
 - **3D view: CAD file download** (`live`, user) — Downloads the plan as a DXF (AutoCAD R12, millimetres, 1:1) with one layer for each item; hidden items come in with their layer off. For handing to an ID.
   Files: `src/dxf.ts`, `src/views/Room3D.tsx` · Added 2026-12-24
+- **3D view: corner map while walking** (`live`, user) — A small floor plan in the corner of the walk-through: the room you're in shaded, a dot where you stand and a cone showing where you're looking, matching the zoom. Tap a room to jump there. 🗺 Map in Tools hides it (remembered on the device, reno.3dMap).
+  Files: `src/views/MiniMap.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-28
 - **3D view: fit-out from the marked-up plan** (`live`, user) — Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs unbroken from the entrance to the window settee: over the shelter door (one hollow leaf that opens together with the steel door), round the corner with a shoe bench facing the living room, along the shelter wall and across the TV wall with the TV flush in it. Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans and a TOTO Washlet S5 (TCF34461GSG) on a close-coupled bowl, a floating sitting ledge in the master shower, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept. _Positions are scaled off the drawing (≈); each piece says whether it's from the plan, the notes or a guess. The Washlet's bowl (TOTO C769CESI) is assumed; its curves are by eye._
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/model3d.ts`, `src/toilet3d.ts` · Added 2026-12-24
 - **3D view: floor fans and their wind** (`live`, user) — A Shark TurboBlade TF200SM in the living room and master bedroom, sweeping 90°, with its wind drawn as a blue gradient (strong near, faint far), a line every metre and moving streaks, stopped by walls and tall furniture. Moves with the fan in Arrange; switched off in Layers (reno.3dWind). _Strength is an estimate that fades to nothing at 8.5 m, not a measured airflow._
@@ -59,6 +61,8 @@ Version 0.1.0 · Last updated 2026-12-27
   Files: `src/views/Room3D.tsx`, `src/furniture3d.ts`, `src/views/Products.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: Layers (show and hide)** (`live`, user) — 👁 Layers lists everything in the room or flat by kind; tick to show or hide a single item or a whole kind, tap a name to light it up with its size. A switch puts back the kitchen–service yard wall. Remembered on the device (reno.3dOff, reno.3dYardWall).
   Files: `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
+- **3D view: look out of the windows** (`live`, user) — From inside the 3D flat, the windows look out on the estate from our own storey: Parc Meadow's blocks, carparks, linkways, porches, roads and trees, and the blocks beyond. 🪟 Window view lists the bedroom and living room windows with the block each one faces and how far it is, and stands you at the one you pick. The estate and its block names can be switched off (reno.3dEstate, reno.3dBlocks). The storey comes from the unit number in the home's address. Not shown on the mood board's share link. _Block outlines traced from OneMap; storeys, linkways and gardens from the site plan in HDB's sales brochure. Heights, colours and most trees are approximate, blocks outside the precinct are all drawn 14 storeys high, and the future high-rise site to the west is shown empty._
+  Files: `src/estate3d.ts`, `src/data/estate.json`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-28
 - **3D view: open cabinets, drawers and curtains** (`live`, user) — Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it. Both bathrooms have HDB's two-panel folding door from the virtual tour, which folds and unfolds when tapped. Tap a toilet to lift its lid.
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/views/Room3D.tsx`, `src/toilet3d.ts` · Added 2026-12-24
 - **3D view: Sunlight** (`live`, user) — ☀️ Sunlight shows where the sun comes from on any day and time in Singapore, with beams and light patches through the windows it shines into (drawn curtains stop them), the sun's path and compass, a Play the day button, each window's hours of direct sun, and hours a day by month. Uses the north set on the floor plan. _Counts our own walls and window fins, not nearby blocks or clouds._
@@ -473,6 +477,7 @@ Version 0.1.0 · Last updated 2026-12-27
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-28 — 3D view: look out of the windows at the estate from our own floor, and a small map in the corner while walking.
 - 2026-12-27 — Furniture from online: read a shop's link, build a 3D model at its exact size (with a CAD file) and suggest spots in the flat, without AI.
 - 2026-12-26 — New app icon: the upside-down koala builder, on the home screen, browser tab, sign-in and sidebar.
 - 2026-12-26 — 3D view: both toilets are now the TOTO Washlet S5 (TCF34461GSG), with a lid that lifts.

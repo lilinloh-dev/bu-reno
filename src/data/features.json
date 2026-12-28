@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-27",
+  "lastUpdated": "2026-12-28",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -107,6 +107,21 @@
       "addedOn": "2026-12-24"
     },
     {
+      "id": "room-3d-mini-map",
+      "name": "3D view: corner map while walking",
+      "description": "A small floor plan in the corner of the walk-through: the room you're in shaded, a dot where you stand and a cone showing where you're looking, matching the zoom. Tap a room to jump there. 🗺 Map in Tools hides it (remembered on the device, reno.3dMap).",
+      "files": [
+        "src/views/MiniMap.tsx",
+        "src/views/Room3D.tsx",
+        "src/styles.css"
+      ],
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-28"
+    },
+    {
       "id": "room-3d-fitout",
       "name": "3D view: fit-out from the marked-up plan",
       "category": "Frontend — Pages & Navigation",
@@ -183,6 +198,23 @@
         "src/styles.css"
       ],
       "addedOn": "2026-12-24"
+    },
+    {
+      "id": "room-3d-window-view",
+      "name": "3D view: look out of the windows",
+      "description": "From inside the 3D flat, the windows look out on the estate from our own storey: Parc Meadow's blocks, carparks, linkways, porches, roads and trees, and the blocks beyond. 🪟 Window view lists the bedroom and living room windows with the block each one faces and how far it is, and stands you at the one you pick. The estate and its block names can be switched off (reno.3dEstate, reno.3dBlocks). The storey comes from the unit number in the home's address. Not shown on the mood board's share link.",
+      "files": [
+        "src/estate3d.ts",
+        "src/data/estate.json",
+        "src/views/Room3D.tsx",
+        "src/styles.css"
+      ],
+      "notes": "Block outlines traced from OneMap; storeys, linkways and gardens from the site plan in HDB's sales brochure. Heights, colours and most trees are approximate, blocks outside the precinct are all drawn 14 storeys high, and the future high-rise site to the west is shown empty.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-28"
     },
     {
       "id": "room-3d-openable",
@@ -2992,6 +3024,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-28",
+      "summary": "3D view: look out of the windows at the estate from our own floor, and a small map in the corner while walking."
+    },
     {
       "date": "2026-12-27",
       "summary": "Furniture from online: read a shop's link, build a 3D model at its exact size (with a CAD file) and suggest spots in the flat, without AI."
