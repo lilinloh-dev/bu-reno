@@ -11,7 +11,7 @@ import { CLOTH, skinTexture } from "../skins3d";
 import { slabUv, stoneName, stoneOf, stoneTexture, type Stone } from "../stones";
 import StoneBar from "./StoneBar";
 import { airAt, inside, leadsOut, roomAt, walkStep } from "../walk3d";
-import { clippedAt, findSnap, type Snap } from "../snap3d";
+import { clippedAt, findSnap, joinMeshes, type Snap } from "../snap3d";
 import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
 import MiniMap, { conePath } from "./MiniMap";
 import Guide3D, { guideIsNew, type OnMove } from "./Guide3D";
@@ -60,6 +60,8 @@ const NEAR = 0.05, FAR = 4000; // how close and far the camera sees, m
 const PLAN_CUT = 1400; // the 2D plan leaves out what starts higher than this, mm
 const PLAN_FOV = 1.5; // so narrow, from so far up, that the 2D view has no perspective, degrees
 const WALK_START = "r_entrance"; // where a walk of the whole flat begins
+/** The most pixels drawn for each point on the screen; comes down on a device that can't keep up. */
+let sharpness = 2;
 const WALK_FOV = { in: 25, start: 70, out: 95 }; // field of view while walking (degrees): zoomed right in, at first, right out
 const AT_WINDOW = 250; // how far back from a window you stand to look out of it, mm
 const WALL = "#f3f1ec", FRAME_WINDOW = "#4a4340", FRAME_DOOR = "#8a5a33", THRESHOLD = "#bdb5a9";
@@ -722,9 +724,28 @@ function drawWind(room: ReturnType<typeof buildScene>, pieces: Piece[], yardOpen
 
 /** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
 function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { extras: boolean; stone?: Stone; labels: boolean; showLabels: boolean; selected: string | null; doors: Doors }) {
-  for (const c of [...into.children]) { c.userData.gone = true; c.traverse((o) => { o.userData.gone = true; }); disposeTree(c); into.remove(c); }
-  for (const p of pieces) {
+  // Only what changed is made again: a tap or a move touches one piece, not the whole flat.
+  const kept = new Map<string, THREE.Object3D>(), wanted = pieces.map((p) => {
+    const { x: _x, y: _y, rot: _rot, product, ...rest } = p;
+    return JSON.stringify([rest, p.parts.some((b) => b.stone) && [p.x, p.y, opts.stone?.id], !!product && isConfirmed(product), p.key === opts.selected, opts.extras, opts.labels]);
+  });
+  const want = new Set(wanted);
+  for (const c of [...into.children]) {
+    if (want.has(c.userData.made) && !kept.has(c.userData.made)) { kept.set(c.userData.made, c); continue; }
+    c.userData.gone = true; c.traverse((o) => { o.userData.gone = true; }); disposeTree(c); into.remove(c);
+  }
+  for (const [n, p] of pieces.entries()) {
+    const old = kept.get(wanted[n]);
+    if (old) {
+      kept.delete(wanted[n]);
+      old.position.copy(P(p.x, p.y)); old.rotation.y = -(p.rot * Math.PI) / 180;
+      const tag = old.getObjectByName("tag");
+      if (tag) tag.visible = opts.showLabels;
+      old.traverse((o) => { if (o.userData.door) turnDoor(o, opts.doors); });
+      continue;
+    }
     const g = new THREE.Group();
+    g.userData.made = wanted[n];
     g.userData.key = p.key;
     g.userData.high = (p.z0 ?? 0) > PLAN_CUT;
     const hung = new Map<string, THREE.Group>();
@@ -784,6 +805,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       door.add(mesh);
     }
     if (opts.extras) for (const m of smallThings(accessoriesOn(p))) g.add(m);
+    for (const o of new Set([g, body, head, ...hung.values()])) if (o) joinMeshes(o);
     if (p.key === opts.selected) {
       const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(p.w / 1000 + 0.02, p.h / 1000 + 0.02, p.d / 1000 + 0.02)), new THREE.LineBasicMaterial({ color: "#ff8a3d" }));
       box.position.y = p.h / 2000;
@@ -902,6 +924,9 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   /** The floor fans' wind, and what keeps it blowing. */
   const [showWind, setShowWind] = useState(() => localStorage.getItem("reno.3dWind") !== "off");
   useEffect(() => { localStorage.setItem("reno.3dWind", showWind ? "on" : "off"); }, [showWind]);
+  /** When something was last touched, and when what's shown last changed: the picture is drawn again only then. */
+  const stirred = useRef(0), remade = useRef(0);
+  useEffect(() => { remade.current = performance.now(); });
   const breezes = useRef<{ heads: THREE.Object3D[]; blow: Breeze[] }>({ heads: [], blow: [] });
   const [yardOpen, setYardOpen] = useState(() => localStorage.getItem("reno.3dYardWall") !== "keep");
   useEffect(() => { localStorage.setItem("reno.3dOff", JSON.stringify([...off])); }, [off]);
@@ -1042,13 +1067,14 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     const el = host.current!;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     } catch {
       setError("This browser can't show 3D (WebGL is off).");
       return;
     }
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, sharpness));
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false; // drawn again only when something that casts one moves
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.localClippingEnabled = true;
@@ -1601,10 +1627,29 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       if (playing) key += Math.floor(t);
       if (key !== shownKey) { shownKey = key; setRoutineMin(t); }
     };
+    // Drawn only as often as there's something new to see: every frame while you move about or something plays, a gentle
+    // pace for the air and the film, and once a second otherwise.
+    const stood = new THREE.Matrix4(), IDLE = 1000, AMBIENT = 1000 / 15, SHADE = 100;
+    let shaded = -Infinity, cutKey = "", slow = 0, drawnAt = 0, wasBusy = false, lens = 0;
+    const stir = () => { stirred.current = performance.now(); };
+    const STIRS = ["pointerdown", "pointermove", "wheel", "keydown", "keyup", "resize"] as const;
+    for (const e of STIRS) window.addEventListener(e, stir, { passive: true, capture: true });
+    THREE.DefaultLoadingManager.onLoad = () => remade.current = performance.now(); // a model has come in
     const tick = () => {
       frame = requestAnimationFrame(tick);
-      if (live.current.touring) return; // out of sight
-      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000);
+      if (live.current.touring || document.hidden) return; // out of sight
+      const now = performance.now(), swinging = [...new Set([...doors.current.open, ...doors.current.at.keys()])].some((id) => (doors.current.open.has(id) ? 1 : 0) !== (doors.current.at.get(id) ?? 0));
+      const acting = !!routineNow.current.plan && routineNow.current.playing, fresh = now - remade.current < 700;
+      const busy = acting || swinging || fresh || now - stirred.current < 900 || held.size > 0 || !!stick.current.x || !!stick.current.y;
+      const airy = !still && ((room.wind.visible && breezes.current.blow.length > 0) || !!screen.current || !!routineNow.current.plan);
+      if (!busy && now - last < (airy ? AMBIENT : IDLE)) return;
+      const dt = Math.min(busy ? 0.05 : 0.1, (now - last) / 1000);
+      // A device that can't keep up gets a slightly softer picture instead of a jerky one.
+      if (busy && wasBusy && (acting || !fresh)) {
+        slow = now - drawnAt > 30 ? slow + 1 : Math.max(0, slow - 1);
+        if (slow > 30 && sharpness > 1) { sharpness = Math.max(1, Math.min(devicePixelRatio, sharpness) - 0.35); slow = 0; renderer.setPixelRatio(Math.min(devicePixelRatio, sharpness)); }
+      }
+      drawnAt = now; wasBusy = busy;
       last = now;
       if (walk) walkOn(dt);
       else controls.update();
@@ -1633,11 +1678,15 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
           w.full.visible = w.tags.visible = !cut; w.stub.visible = cut;
         }
       }
+      const cuts = `${flatPlan}${room.groups.map((w) => (w.full.visible ? 1 : 0)).join("")}`;
+      if (cuts !== cutKey || ((acting || swinging || fresh) && now - shaded > SHADE)) { cutKey = cuts; shaded = now; renderer.shadowMap.needsUpdate = true; }
       room.ceiling.visible = inRoom || walk;
       room.setEstate(inRoom || walk ? estateNow.current.storey : null, estateNow.current.named);
       room.dims.visible = !inRoom && room.labels.visible;
       glass.update(renderer, camera, now, (inRoom || walk) && !flatPlan);
       renderer.render(room.scene, camera);
+      // Still gliding to a stop: keep going.
+      if (lens !== camera.fov || !stood.equals(camera.matrixWorld)) { lens = camera.fov; stood.copy(camera.matrixWorld); stirred.current = now; }
     };
     tick();
 
@@ -1652,6 +1701,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     document.body.style.overflow = "hidden";
     return () => {
       cancelAnimationFrame(frame);
+      for (const e of STIRS) window.removeEventListener(e, stir, { capture: true });
+      THREE.DefaultLoadingManager.onLoad = () => {};
       glass.drop();
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", onKey);

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /**
  * Snapping for the 3D view's ruler: finds the corner or edge (of a wall, frame, fixture or piece of
@@ -19,6 +20,57 @@ const pairs = (geo: THREE.BufferGeometry) => {
   return pts;
 };
 
+/** The twelve edges of a box, as pairs of points. */
+function boxEdges({ min: a, max: b }: THREE.Box3) {
+  const c = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z)), out: THREE.Vector3[] = [];
+  for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) out.push(c[i].clone(), c[i | bit].clone());
+  return out;
+}
+
+/**
+ * Joins the plain meshes directly in a group into one for each finish, coloured by corner, so a piece takes a few
+ * drawings instead of dozens. Pictures, glass, mirrors and worktops stay as they are. The ruler still finds their edges.
+ */
+export function joinMeshes(into: THREE.Object3D) {
+  const same = new Map<string, THREE.Mesh[]>();
+  for (const o of into.children) {
+    const mesh = o as THREE.Mesh, mat = mesh.material as THREE.MeshStandardMaterial;
+    if (!mesh.isMesh || Array.isArray(mat) || !mat.isMeshStandardMaterial || mat.map || mat.bumpMap || mat.transparent || mesh.userData.mirror || mesh.userData.stone) continue;
+    const glow = mat.emissive.getHex() ? `${mat.emissive.getHexString()}${mat.emissiveIntensity}` : "";
+    const key = [Math.round(mat.roughness * 8), Math.round(mat.metalness * 8), mat.side, glow].join();
+    const list = same.get(key);
+    if (list) list.push(mesh); else same.set(key, [mesh]);
+  }
+  for (const list of same.values()) {
+    if (list.length < 2) continue;
+    const edges: THREE.Vector3[] = [], round: { geo: THREE.BufferGeometry; at: THREE.Matrix4 }[] = [];
+    const geos = list.map((mesh) => {
+      mesh.updateMatrix();
+      const from = mesh.geometry, geo = from.index ? from.toNonIndexed() : from.clone(), { color } = mesh.material as THREE.MeshStandardMaterial;
+      if (mesh.userData.edges) for (const v of mesh.userData.edges as THREE.Vector3[]) edges.push(v.clone().applyMatrix4(mesh.matrix));
+      else if (from instanceof THREE.CylinderGeometry) round.push({ geo: from, at: mesh.matrix.clone() });
+      else if (from instanceof THREE.BoxGeometry || from instanceof THREE.ExtrudeGeometry) {
+        from.computeBoundingBox();
+        if (from.boundingBox!.max.y - from.boundingBox!.min.y > 0.01) for (const v of boxEdges(from.boundingBox!)) edges.push(v.applyMatrix4(mesh.matrix));
+      }
+      for (const name of Object.keys(geo.attributes)) if (name !== "position" && name !== "normal") geo.deleteAttribute(name);
+      const n = geo.attributes.position.count, tint = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { tint[i * 3] = color.r; tint[i * 3 + 1] = color.g; tint[i * 3 + 2] = color.b; }
+      geo.setAttribute("color", new THREE.BufferAttribute(tint, 3));
+      return geo.applyMatrix4(mesh.matrix);
+    });
+    const mat = (list[0].material as THREE.MeshStandardMaterial).clone();
+    mat.color.set("#fff"); mat.vertexColors = true;
+    const joined = new THREE.Mesh(mergeGeometries(geos)!, mat);
+    joined.castShadow = list[0].castShadow; joined.receiveShadow = true;
+    joined.userData.edges = edges;
+    if (round.length) joined.userData.round = round;
+    for (const g of geos) g.dispose();
+    for (const mesh of list) { into.remove(mesh); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
+    into.add(joined);
+  }
+}
+
 function edgesOf(mesh: THREE.Mesh): Edges | null {
   const geo = mesh.geometry;
   // Walls come with their edges, as the seams between their merged boxes aren't real ones.
@@ -38,6 +90,14 @@ function edgesOf(mesh: THREE.Mesh): Edges | null {
   }
   known.set(geo, found);
   return found;
+}
+
+/** All of a mesh's edges: its own, and those of the round things joined into it. */
+function setsOf(mesh: THREE.Mesh): Edges[] {
+  const own = edgesOf(mesh), sets = own ? [own] : [];
+  const round = mesh.userData.round as { geo: THREE.BufferGeometry; at: THREE.Matrix4; pts?: THREE.Vector3[] }[] | undefined;
+  for (const r of round ?? []) sets.push({ pts: (r.pts ??= pairs(new THREE.EdgesGeometry(r.geo, 30)).map((p) => p.applyMatrix4(r.at))), round: true });
+  return sets;
 }
 
 /** Cut away at this point (the frames above low walls). */
@@ -62,8 +122,7 @@ export function findSnap(
   const visit = (o: THREE.Object3D) => {
     if (!o.visible || skip(o)) return;
     const mesh = o as THREE.Mesh;
-    const edges = mesh.isMesh ? edgesOf(mesh) : null;
-    if (edges) {
+    for (const edges of mesh.isMesh ? setsOf(mesh) : []) {
       const world = edges.pts.map((p) => p.clone().applyMatrix4(mesh.matrixWorld));
       const seen = world.map((p) => p.clone().applyMatrix4(camera.matrixWorldInverse));
       for (let i = 0; i < world.length; i += 2) {

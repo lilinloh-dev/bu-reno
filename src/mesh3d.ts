@@ -70,7 +70,7 @@ export function partGeometry(b: Part): THREE.BufferGeometry {
   }
   if (b.shape === "tube") {
     const c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2];
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(b.path!.map(([x, y, z]) => new THREE.Vector3((x - c[0]) / 1000, (z - c[2]) / 1000, (y - c[1]) / 1000))), 120, (b.r ?? 10) / 1000, 12);
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(b.path!.map(([x, y, z]) => new THREE.Vector3((x - c[0]) / 1000, (z - c[2]) / 1000, (y - c[1]) / 1000))), Math.min(120, 12 * b.path!.length), (b.r ?? 10) / 1000, (b.r ?? 10) < 8 ? 8 : 12);
   }
   if (b.shape === "panel") return new THREE.PlaneGeometry(w, h);
   if (b.shape === "panelX") return new THREE.PlaneGeometry(d, h).rotateY(-Math.PI / 2);
@@ -87,7 +87,7 @@ export function partGeometry(b: Part): THREE.BufferGeometry {
     });
     return mergeGeometries(cords)!.rotateY(Math.PI / 2);
   }
-  if (b.shape === "round") return new RoundedBoxGeometry(w, h, d, 4, Math.min((b.r ?? 30) / 1000, w / 2, h / 2, d / 2) * 0.999);
+  if (b.shape === "round") return new RoundedBoxGeometry(w, h, d, (b.r ?? 30) < 15 ? 2 : 4, Math.min((b.r ?? 30) / 1000, w / 2, h / 2, d / 2) * 0.999);
   return new THREE.BoxGeometry(w, h, d);
 }
 

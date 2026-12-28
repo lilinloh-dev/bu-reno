@@ -32,13 +32,13 @@ Version 0.1.0 · Last updated 2026-12-28
 | AI / ML | 4 | 4 | 0 |
 | Notifications & Messaging | 4 | 4 | 0 |
 | Security & Privacy | 10 | 10 | 0 |
-| Performance & Offline | 5 | 5 | 0 |
+| Performance & Offline | 6 | 6 | 0 |
 | Accessibility & Localisation | 5 | 5 | 0 |
 | Analytics & Logging | 2 | 2 | 0 |
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **208** | **207** | **1** |
+| **Total** | **209** | **208** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -435,6 +435,8 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `public/manifest.webmanifest`, `index.html`, `public/icon-48.png`, `public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable-512.png`, `public/apple-touch-icon.png` · Added 2026-11-16
 - **Lazy-loaded thumbnails** (`live`, internal) — Thumbnails, idea covers, renders and document previews use loading="lazy"; tour views use small thumbnail files.
   Files: `src/ui.tsx`, `src/views/Rooms.tsx`, `src/views/Home.tsx` · Added 2026-11-16
+- **Lighter 3D view** (`live`, internal) — Joins each piece into a few drawings, redraws only when something changes, remakes only the furniture you touch, and softens the picture slightly on devices that can't keep up. The 30-second refresh leaves alone whatever hasn't changed.
+  Files: `src/snap3d.ts`, `src/views/Room3D.tsx`, `src/mesh3d.ts`, `src/store.ts` · Added 2026-12-28
 - **pdf.js loaded on demand** (`live`, internal) — pdfjs-dist and its worker are dynamically imported only when a PDF is added.
   Files: `src/pdf.ts` · Added 2026-12-10
 - **Photo compression before upload** (`live`, user) — Photos are resized to at most 1800 px and re-encoded as JPEG (quality 0.85) in the browser; GIFs and small JPEGs are sent as is.
@@ -491,6 +493,7 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-28 — Faster app: the 3D view draws far less, and refreshing in the background no longer rebuilds it
 - 2026-12-28 — 3D view: try 30 sintered stone colours from Singapore suppliers on the kitchen top
 - 2026-12-28 — 3D view: everyday accessories around the flat (toothbrushes, wok, towels, dishes), with a button to hide them all
 - 2026-12-28 — 3D view: mirrors reflect the room, and the person whose eyes you're seeing through

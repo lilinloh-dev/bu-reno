@@ -41,7 +41,13 @@ export function openAsGuest(shared: Pick<AppState, "home" | "rooms" | "products"
 export async function load(): Promise<boolean> {
   try {
     const fresh = await api<AppState>("/api/state");
-    if (inFlight === 0) set(fresh);
+    if (inFlight === 0) {
+      // Whatever hasn't changed stays the same object, so nothing is drawn again for it (the 3D view least of all).
+      const was = state as Record<string, unknown> | null, now = fresh as unknown as Record<string, unknown>;
+      let same = !!was && Object.keys(was).length === Object.keys(now).length;
+      for (const k of Object.keys(now)) if (was && k in was && JSON.stringify(was[k]) === JSON.stringify(now[k])) now[k] = was[k]; else same = false;
+      if (!same) set(fresh);
+    }
     return true;
   } catch (e) {
     if (e instanceof HttpError && e.status === 401) { set(null); return false; }

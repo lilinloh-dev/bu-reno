@@ -2809,6 +2809,22 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "perf-room-3d",
+      "name": "Lighter 3D view",
+      "description": "Joins each piece into a few drawings, redraws only when something changes, remakes only the furniture you touch, and softens the picture slightly on devices that can't keep up. The 30-second refresh leaves alone whatever hasn't changed.",
+      "category": "Performance & Offline",
+      "audience": "internal",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/snap3d.ts",
+        "src/views/Room3D.tsx",
+        "src/mesh3d.ts",
+        "src/store.ts"
+      ],
+      "addedOn": "2026-12-28"
+    },
+    {
       "id": "perf-lazy-pdfjs",
       "name": "pdf.js loaded on demand",
       "category": "Performance & Offline",
@@ -3142,6 +3158,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-28",
+      "summary": "Faster app: the 3D view draws far less, and refreshing in the background no longer rebuilds it"
+    },
     {
       "date": "2026-12-28",
       "summary": "3D view: try 30 sintered stone colours from Singapore suppliers on the kitchen top"
