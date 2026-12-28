@@ -119,11 +119,12 @@ export default async (req: Request) => {
     if (parts[0] === "img") {
       if (req.method === "POST") {
         const type = (req.headers.get("content-type") || "").split(";")[0];
-        const pdf = type === "application/pdf";
-        if (!IMAGE_TYPES.includes(type) && !pdf) return fail(415, "Only JPEG, PNG, WebP or GIF images, or PDFs");
+        const pdf = type === "application/pdf", glb = type === "model/gltf-binary";
+        if (!IMAGE_TYPES.includes(type) && !pdf && !glb) return fail(415, "Only JPEG, PNG, WebP or GIF images, PDFs, or GLB models");
         const bytes = await req.arrayBuffer();
         if (pdf && new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") return fail(415, "That file isn't a PDF");
-        if (!bytes.byteLength || bytes.byteLength > (pdf ? MAX_PDF_BYTES : MAX_IMAGE_BYTES)) return fail(413, pdf ? "PDF is empty or over 30 MB" : "Image is empty or too large");
+        if (glb && new TextDecoder().decode(bytes.slice(0, 4)) !== "glTF") return fail(415, "That file isn't a GLB model");
+        if (!bytes.byteLength || bytes.byteLength > (pdf || glb ? MAX_PDF_BYTES : MAX_IMAGE_BYTES)) return fail(413, glb ? "Model is empty or over 30 MB" : pdf ? "PDF is empty or over 30 MB" : "Image is empty or too large");
         const wanted = url.searchParams.get("id");
         const id = db.validId(wanted) ? wanted : db.newId();
         await db.putImage(id, bytes, type);

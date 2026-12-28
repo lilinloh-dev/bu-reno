@@ -1,4 +1,5 @@
 import { ACTIVITIES, COLOURS, type Plan } from "../routine3d";
+import { FIGURES } from "../person3d";
 import { clock } from "../sun3d";
 import type { Routine, RoutineStep } from "../types";
 
@@ -24,6 +25,7 @@ export default function RoutinePanel({ routine, isExample, plan, min, playing, f
       {routine.people.map((p, who) => (
         <section key={who}>
           <h4><i style={{ background: COLOURS[who] }} /><input aria-label={`Name of person ${who + 1}`} key={p.name} defaultValue={p.name} maxLength={20} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== p.name) edit(who, { name }); }} /></h4>
+          <label className="routine-look">Looks like <select value={p.look} onChange={(e) => edit(who, { look: e.target.value as "shirt" | "dress" })}>{(["shirt", "dress"] as const).map((l) => <option key={l} value={l}>{FIGURES[l].label}</option>)}</select></label>
           <ol>
             {p.steps.map((s, n) => (
               <li key={`${n}/${s.at}/${s.act}`}>
@@ -39,7 +41,7 @@ export default function RoutinePanel({ routine, isExample, plan, min, playing, f
         </section>
       ))}
       {!isExample && <button className="link" onClick={() => onChange(null)}>Back to the example</button>}
-      <p className="tour-plan-note">They walk round the furniture as it stands now. A step whose furniture is hidden in 👁 Layers is skipped. Figures are 1.65 m tall.</p>
+      <p className="tour-plan-note">They walk round the furniture as it stands now. A step whose furniture is hidden in 👁 Layers is skipped. Their heights are a guess.</p>
     </div>
   );
 }

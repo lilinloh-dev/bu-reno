@@ -4,6 +4,7 @@ import { RS90F, rs90fParts } from "./fridge3d";
 import { WD12BB, wd12bbParts } from "./washer3d";
 import { FITOUT, PLAN_VERSION, type Category, type Source } from "./fitout3d";
 import { guessKind, shapeLook, shapeParts } from "./shapes3d";
+import { libCad, libItem, libName, libParts, turnOf, type LibItem } from "./library";
 import type { Home, Place3D, Product } from "./types";
 
 /**
@@ -47,6 +48,11 @@ export type Part = {
 export type Piece = {
   key: string; room: string; label: string; w: number; d: number; h: number; parts: Part[];
   x: number; y: number; rot: number; approx?: boolean; product?: Product;
+  /** From the furniture library (src/library.ts), standing in for `was` if it replaced a piece. */
+  lib?: LibItem; was?: string;
+  /** Its 3D model file (a GLB), shown over `parts` once loaded: a web address, or `img:` and the id of one we uploaded. */
+  cad?: string;
+  /** How far it's turned from the way the piece it replaced was drawn (degrees), for the routine's places. */ turn?: number;
   /** Where a model piece starts (and goes back to on Reset). */
   start?: Place3D;
   /** For the Layers list: what kind of thing it is, where it comes from and a line about it. */
@@ -147,7 +153,7 @@ export function productPiece(p: Product, dims: Dims, place: Place3D): Piece {
     key: `p:${p.id}`, room: place.room, label: p.name + (p.brand ? ` · ${p.brand}` : ""), product: p,
     cat: p.kind === "Appliance" || p.kind === "Electronics" ? "Appliances" : p.kind === "Soft furnishing" ? "Curtains & rugs" : "Furniture", note: p.size,
     w: dims.w, d: dims.d, h: dims.h, x: place.x, y: place.y, rot: place.rot,
-    parts: productParts(p, dims),
+    parts: productParts(p, dims), ...(p.model3d ? { cad: `img:${p.model3d}` } : {}),
   };
 }
 
@@ -244,17 +250,30 @@ export function furnitureOf(home: Home, products: Product[]) {
   const layout = home.layout3d ?? {};
   const placed: Piece[] = [], removed: Piece[] = [];
   for (const m of MODEL) {
-    const at = savedSpot(layout[m.key], m.start);
-    const piece = at ? { ...m, room: at.room, x: at.x, y: at.y, rot: at.rot } : m;
+    const at = savedSpot(layout[m.key], m.start), item = libItem(at?.model);
+    const piece = at && item ? { ...libPiece(m.key, item, at), was: m.label, turn: turnOf(m.key), start: m.start } : at ? { ...m, room: at.room, x: at.x, y: at.y, rot: at.rot } : m;
     (at?.hidden ? removed : placed).push(piece);
   }
   const confirmed = products.filter((p) => isConfirmed(p) || (p.status !== "dropped" && (p.shape3d || modelled(p)))).map((p) => {
     const dims = productDims(p), start = plannedSpot(p), place = savedSpot(layout[`p:${p.id}`], start) ?? start;
     const standing = dims && place && !place.hidden && ROOMS3D[place.room];
-    if (standing) placed.push(productPiece(p, dims, place));
+    const item = standing && libItem(place.model);
+    if (standing) placed.push(item ? { ...libPiece(`p:${p.id}`, item, place), was: p.name } : productPiece(p, dims, place));
     return { product: p, dims, place: standing ? place : null };
   });
+  for (const [key, at] of Object.entries(layout)) {
+    const item = key.startsWith("l:") && at && !at.hidden && ROOMS3D[at.room] && libItem(at.model);
+    if (item) placed.push(libPiece(key, item, at));
+  }
   return { placed, removed, confirmed };
+}
+
+/** Something from the library, at `place`. Ones added to the flat (rather than in a piece's place) have keys starting "l:". */
+function libPiece(key: string, i: LibItem, place: Place3D): Piece {
+  return {
+    key, room: place.room, label: libName(i).replace(/( ·|$)/, `${/^m:.*-(\d)$/.exec(key)?.[1]?.padStart(2, " ") ?? ""}$1`), lib: i, cad: libCad(i), cat: i.type === "rug" ? "Curtains & rugs" : "Furniture",
+    w: i.w, d: i.d, h: i.h, x: place.x, y: place.y, rot: place.rot, parts: libParts(i),
+  };
 }
 
 /** Pieces of the plan that stand for an item on the Buy list: the piece's label, and the item's name, brand and model. */
@@ -268,6 +287,7 @@ export const listName = (p: Piece) => p.label.replace(/[:(].*$/, "").replace(/\s
 /** The Buy list item a piece stands for, if there is one: the one furthest along. */
 export function itemOf(piece: Piece, products: Product[]): Product | undefined {
   if (piece.product) return piece.product;
+  if (piece.lib) return undefined;
   const match = ON_LIST.find(([label]) => label.test(piece.label))?.[1];
   const order: Product["status"][] = ["delivered", "ordered", "decided", "considering"];
   return products.filter((p) => p.status !== "dropped" && (plain(p.name) === plain(piece.label) || match?.test(`${p.name} ${p.brand ?? ""} ${p.model ?? ""}`)))

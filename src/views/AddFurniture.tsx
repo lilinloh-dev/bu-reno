@@ -98,6 +98,19 @@ export default function AddFurniture({ product, room: startRoom, onClose, onPlac
     if (list.length) { takeSizes(list); setTrouble(""); setOpen(true); }
   }
 
+  const [cad, setCad] = useState(product?.model3d ?? ""), [cadBusy, setCadBusy] = useState(false);
+  /** Keeps a model file, and takes its size if none is filled in. */
+  async function takeCad(file: File | undefined) {
+    if (!file) return;
+    setCadBusy(true);
+    try {
+      const { readCad } = await import("../cad3d"), d = await readCad(file);
+      const r = await api<{ id: string }>("/api/img", { method: "POST", body: file, headers: { "Content-Type": "model/gltf-binary" } });
+      setCad(r.id);
+      if (!v.some(Boolean)) setV([cm(d.w), cm(d.d), cm(d.h)]);
+    } catch (e) { reportError(e instanceof Error ? e.message : "Couldn't read that model"); } finally { setCadBusy(false); }
+  }
+
   async function add() {
     if (!name.trim()) return reportError("What is it? Add a name");
     if (!dims || !ok) return reportError("Add its width, depth and height first");
@@ -112,7 +125,7 @@ export default function AddFurniture({ product, room: startRoom, onClose, onPlac
       const item: Product = {
         ...(product ?? { id, kind: listType(kind), by: user.name, createdAt: Date.now(), supplier: found?.shop, roomId: room, ...(seen ? { priceLow: seen, priceHigh: seen } : {}) }),
         name: name.trim(), brand: brand.trim() || undefined, colour: colour.trim() || undefined, link: link.trim() || undefined, status, images: pics,
-        size: sizeText(dims), dims, shape3d: look,
+        size: sizeText(dims), dims, shape3d: look, model3d: cad || undefined,
       };
       // Nowhere free: in the middle of the room, to move by hand.
       const o = ROOMS3D[room].outline, xs = o.map((p) => p[0]), ys = o.map((p) => p[1]);
@@ -196,6 +209,9 @@ export default function AddFurniture({ product, room: startRoom, onClose, onPlac
           {!!found?.images.length && <div className="af-photos" role="group" aria-label="Photo to keep">
             {found.images.map((u) => <button type="button" key={u} className={photo === u ? "on" : ""} aria-pressed={photo === u} aria-label="Keep this photo" onClick={() => setPhoto(photo === u ? null : u)}><img src={u} alt="" referrerPolicy="no-referrer" loading="lazy" /></button>)}
           </div>}
+          <Field label="Its 3D model (.glb), if the maker has one" hint={cad ? "Shown in the 3D view at the size above. If it faces the wrong way, turn it there." : "The shape above is used without one."}>
+            {cad ? <button type="button" onClick={() => setCad("")}>✓ Model added · Remove</button> : <input type="file" accept=".glb,model/gltf-binary" disabled={cadBusy} onChange={(e) => takeCad(e.target.files?.[0])} />}
+          </Field>
           <Field label="Your own photos"><Images ids={images} onChange={setImages} /></Field>
           <p className="muted af-note">The overall size is exact; legs, cushions and doors are typical of the shape. No AI credits used.</p>
         </>}

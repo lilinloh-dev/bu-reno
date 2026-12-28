@@ -1,3 +1,4 @@
+import { libKind } from "./library";
 import { footprint, type Dims, type Piece } from "./furniture3d";
 import { FLAT, openingsFor, ROOMS3D, roomSize, type Pt } from "./model3d";
 import { asKind, guessKind, SHAPES, type ShapeKind } from "./shapes3d";
@@ -49,6 +50,7 @@ const onFloor = (p: Pt) => FLAT.holes.some((h) => inside(p, h));
 
 /** What kind of furniture a piece already in the flat is ("box" for the carpentry, kitchen and so on). */
 export function kindOf(p: Piece): ShapeKind {
+  if (p.lib) return libKind(p.lib);
   if (p.product?.shape3d) return asKind(p.product.shape3d.kind);
   return p.cat === "Furniture" || p.cat === "Curtains & rugs" || p.product ? guessKind(p.label) : "box";
 }

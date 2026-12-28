@@ -135,6 +135,8 @@ database, photo bucket and workflows under `.wrangler/`. For hot reload while wo
 ## How it's put together
 
 - `src/` – the React app. `store.ts` holds state and talks to the API; `views/` has one file per tab.
+- `src/library.ts` and `src/data/furniture.json` list the furniture library; its models are in `public/furniture` (credits and how
+  to add one in `CREDITS.md` there) and `src/cad3d.ts` loads them.
 - `src/readProduct.ts` reads sizes off a shop's page, `src/shapes3d.ts` builds furniture from its measurements and
   `src/autoplace.ts` finds it a spot in the flat (`src/model3d.ts`). None of them use AI.
 - `server/index.ts` – the Cloudflare Worker: sends `/api/*` and the connector's paths to their handlers,

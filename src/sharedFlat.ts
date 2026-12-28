@@ -17,7 +17,7 @@ export const sharedTours = (renders: Render[]) => renders.filter((r) => r.kind =
 export function buildFlat(home: Home, rooms: Room[], products: Product[], layouts: LayoutVersion[], renders: Render[], opts: BoardOptions): SharedFlat {
   const clean = opts.hidePrices ? stripPrices : (s?: string) => s;
   // Only the Buy list items that stand in the 3D view, or that a piece in it stands for.
-  const used = new Set(furnitureOf(home, products).placed.map((p) => itemOf(p, products)?.id));
+  const used = new Set(furnitureOf(home, products).placed.map((p) => (p.lib && p.key.startsWith("p:") ? p.key.slice(2) : itemOf(p, products)?.id)));
   return {
     home: { northDeg: home.northDeg, layout3d: home.layout3d, address: opts.hideMap ? undefined : unitOf(home.address) },
     rooms: rooms.map((r) => ({ id: r.id, name: r.name, order: r.order })),

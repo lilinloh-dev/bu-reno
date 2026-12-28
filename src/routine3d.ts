@@ -35,8 +35,8 @@ const shower = (id: string, label: string, bath: string): Activity => ({ id, ico
 const basin = (id: string, label: string, bath: string): Activity => ({ id, icon: "🪥", label, pose: "brush", single: true, at: [`:${bath}-vanity-with-integrated-sink`], spot: inFront(280) });
 
 export const ACTIVITIES: Activity[] = [
-  { id: "sleep", icon: "😴", label: "Asleep", pose: "lie", seat: 625, at: [":bed"], spot: (p, w) => ({ stand: [-150, side(w) * (p.d / 2 + 260)], hips: [-20, side(w) * 440], face: [-1, 0] }) },
-  { id: "wake", icon: "🥱", label: "Wake up", pose: "sit", seat: 560, at: [":bed"], spot: (p, w) => ({ stand: [-150, side(w) * (p.d / 2 + 260)], hips: [-150, side(w) * (p.d / 2 - 90)], face: [0, side(w)] }) },
+  { id: "sleep", icon: "😴", label: "Asleep", pose: "lie", seat: 625, at: [":bed"], find: /\bbed\b(?! side| bench)/i, spot: (p, w) => ({ stand: [-150, side(w) * (p.d / 2 + 260)], hips: [-20, side(w) * 440], face: [-1, 0] }) },
+  { id: "wake", icon: "🥱", label: "Wake up", pose: "sit", seat: 560, at: [":bed"], find: /\bbed\b(?! side| bench)/i, spot: (p, w) => ({ stand: [-150, side(w) * (p.d / 2 + 260)], hips: [-150, side(w) * (p.d / 2 - 90)], face: [0, side(w)] }) },
   { id: "curtains", icon: "🌤", label: "Open the bedroom curtains", pose: "reach", at: [":blackout-curtain"], own: "until", spot: inFront(240) },
   toilet("toilet-master", "Toilet, master bath", "master"), toilet("toilet-common", "Toilet, common bath", "common"),
   basin("brush-master", "Brush teeth, master bath", "master"), basin("brush-common", "Brush teeth, common bath", "common"),
@@ -64,14 +64,16 @@ export const EXAMPLE: RoutineStep[][] = [
   [at(6, 40, "sleep"), at(6, 45, "wake"), at(6, 48, "curtains"), at(6, 50, "toilet-master"), at(6, 55, "brush-master"), at(7, 0, "shower-master"), at(7, 14, "dress"), at(7, 20, "dressing-table"), at(7, 34, "coffee"), at(7, 40, "eat-table"), at(8, 0, "shoes"), at(8, 4, "leave")],
   [at(6, 40, "sleep"), at(7, 0, "wake"), at(7, 2, "toilet-common"), at(7, 7, "brush-common"), at(7, 11, "shower-common"), at(7, 22, "dress"), at(7, 27, "cook"), at(7, 41, "eat-table"), at(7, 58, "wash-up"), at(8, 6, "shoes"), at(8, 10, "leave")],
 ];
-export const COLOURS = ["#e0644f", "#2f7fb8"];
+export const COLOURS = ["#3a3740", "#e8566a"];
+/** Their figures, unless they've picked the other one. */
+const LOOKS = ["shirt", "dress"] as const;
 
 /** The two people and their steps in order of time: ours, or the example under the names used in the app. */
 export function routineOf(saved: Routine | undefined, names: string[]): Routine {
   return {
     people: [0, 1].map((i) => {
       const p = saved?.people?.[i];
-      return { name: p?.name || names[i] || `Person ${i + 1}`, steps: [...(p?.steps ?? EXAMPLE[i])].filter((s) => activity(s.act)).sort((a, b) => a.at - b.at) };
+      return { name: p?.name || names[i] || `Person ${i + 1}`, look: p?.look ?? LOOKS[i], steps: [...(p?.steps ?? EXAMPLE[i])].filter((s) => activity(s.act)).sort((a, b) => a.at - b.at) };
     }),
   };
 }
@@ -169,6 +171,11 @@ const turned = (p: Piece, [x, y]: Pt): Pt => {
   const r = (p.rot * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
   return [x * c - y * s, x * s + y * c];
 };
+/** A replaced piece as the one it stands in for was drawn, which the spots go by; a bed of ours has its head on +x. */
+const asDrawn = (p: Piece, act: Activity): Piece => {
+  const turn = p.turn ?? (p.key.startsWith("m:") || !act.at?.includes(":bed" as never) ? 0 : 90);
+  return turn ? { ...p, rot: (p.rot - turn + 360) % 360, ...(turn % 180 ? { w: p.d, d: p.w } : {}) } : p;
+};
 const lengthOf = (path: Pt[]) => path.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0);
 const ownDoors = (p?: Piece) => [...new Set((p?.parts ?? []).flatMap((q) => (q.door ? [q.door.shared ?? `${p!.key}/${q.door.id}`] : [])))];
 
@@ -185,8 +192,8 @@ export function planRoutine(routine: Routine, pieces: Piece[], yardOpen: boolean
       if (act.out && door) {
         to = [(door.x0 + door.x1) / 2, door.y0 - 350]; hips = to; face = [0, 1];
       } else if (piece) {
-        const spot = act.spot(piece, who), here = (q: Pt): Pt => { const [x, y] = turned(piece, q); return [piece.x + x, piece.y + y]; };
-        to = here(spot.stand); hips = here(spot.hips ?? spot.stand); face = turned(piece, spot.face);
+        const as = asDrawn(piece, act), spot = act.spot(as, who), here = (q: Pt): Pt => { const [x, y] = turned(as, q); return [piece.x + x, piece.y + y]; };
+        to = here(spot.stand); hips = here(spot.hips ?? spot.stand); face = turned(as, spot.face);
       } else continue; // its furniture is hidden or gone
       const stand = floor.stand(to), last = stops.at(-1);
       const settles = !!act.spot && !!piece && !!act.spot(piece, who).hips;

@@ -4,7 +4,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { m } from "../plan";
 import { FLAT, NOTES, openingsFor, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
-import { isGuest, save, saveHome, useApp } from "../store";
+import { isGuest, save, saveHome, uid, useApp } from "../store";
 import { clampPlace, footprint, furnitureOf, gaps, isConfirmed, itemOf, listName, type Dims, type Part, type Piece } from "../furniture3d";
 import { downloadDxf3d, label, partGeometry } from "../mesh3d";
 import { CLOTH, skinTexture } from "../skins3d";
@@ -15,6 +15,11 @@ import MiniMap, { conePath } from "./MiniMap";
 import Guide3D, { guideIsNew, type OnMove } from "./Guide3D";
 import Tour from "./Tour";
 import AddFurniture from "./AddFurniture";
+import Library from "./Library";
+import { addCad } from "../cad3d";
+import { inPlaceOf, libKind, LIB_TYPES, replaceType, setOf, shopLink, similarLink, typeOfProduct, type LibItem } from "../library";
+import { findSpots, usualRoom } from "../autoplace";
+import { guessKind, shapeLook } from "../shapes3d";
 import { UpdateLayout, useFirstVersion } from "./LayoutHistory";
 import { hasTour } from "../tour";
 import { cost, href, PriceText, PRODUCT_STATUS, specLines } from "./Products";
@@ -690,14 +695,24 @@ function drawWind(room: ReturnType<typeof buildScene>, pieces: Piece[], yardOpen
 
 /** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
 function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { labels: boolean; showLabels: boolean; selected: string | null; doors: Doors }) {
-  for (const c of [...into.children]) { disposeTree(c); into.remove(c); }
+  for (const c of [...into.children]) { c.userData.gone = true; c.traverse((o) => { o.userData.gone = true; }); disposeTree(c); into.remove(c); }
   for (const p of pieces) {
     const g = new THREE.Group();
     g.userData.key = p.key;
     g.userData.high = (p.z0 ?? 0) > PLAN_CUT;
     const hung = new Map<string, THREE.Group>();
     let head: THREE.Group | null = null;
-    for (const { part: b, geo: merged, edges } of mergeBoxes(p.parts)) {
+    // Its own model file, with the shapes below standing in until it's loaded.
+    let body = g;
+    if (p.cad) {
+      body = new THREE.Group();
+      const model = new THREE.Group(), standIn = body;
+      let used = false;
+      addCad(model, p.cad, p, { selected: p.key === opts.selected, standIn: () => { used = true; return [standIn]; } });
+      g.add(model);
+      if (!used) body = null!;
+    }
+    for (const { part: b, geo: merged, edges } of body ? mergeBoxes(p.parts) : []) {
       const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.85, metalness: b.metal ?? 0 });
       if (b.shape === "lathe") mat.side = THREE.DoubleSide;
       if (b.skin) {
@@ -721,18 +736,18 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       mesh.castShadow = !b.opacity;
       mesh.receiveShadow = true;
       if (b.osc) {
-        if (!head) { head = new THREE.Group(); head.userData.osc = b.osc; g.add(head); }
+        if (!head) { head = new THREE.Group(); head.userData.osc = b.osc; body.add(head); }
         head.add(mesh);
         continue;
       }
-      if (!b.door) { g.add(mesh); continue; }
+      if (!b.door) { body.add(mesh); continue; }
       let door = hung.get(b.door.id);
       if (!door) {
         hung.set(b.door.id, (door = new THREE.Group()));
         door.position.set(b.door.x / 1000, (b.door.tip ?? 0) / 1000, b.door.y / 1000);
         Object.assign(door.userData, { door: b.door.shared ?? `${p.key}/${b.door.id}`, hinge: b.door });
         turnDoor(door, opts.doors);
-        g.add(door);
+        body.add(door);
       }
       mesh.position.sub(REST.set(b.door.x / 1000, (b.door.tip ?? 0) / 1000, b.door.y / 1000));
       door.add(mesh);
@@ -901,6 +916,11 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const placed = useRef(piece ? { room: roomId, key: piece } : null);
   /** Adding furniture from a shop's page. */
   const [adding, setAdding] = useState(false);
+  /** The furniture library: to add something, or to replace this piece. */
+  const [library, setLibrary] = useState<{ replacing?: Piece } | null>(null);
+  /** What was just added or replaced, and how to put it back. */
+  const [undo, setUndo] = useState<{ text: string; layout: Record<string, Place3D | null> } | null>(null);
+  useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 12_000); return () => clearTimeout(t); }, [undo]);
   /** Where the piece being dragged is right now (saved when it's let go). */
   const [dragAt, setDragAt] = useState<{ key: string; x: number; y: number } | null>(null);
   /** The ruler: on or off, its measurements (in the scene's metres), and whether the first end is down. */
@@ -917,8 +937,9 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const plan = useMemo(() => (routineOn ? planRoutine(routine, furniture.placed.filter((p) => !off.has(p.key)), yardOpen) : null), [routineOn, routine, furniture, off, yardOpen]);
   const scrub = (min: number) => { routineAt.current = min; setRoutineMin(min); };
   useEffect(() => { if (plan && (routineAt.current < plan.from || routineAt.current > plan.to)) scrub(plan.from); }, [plan]);
-  const routineNow = useRef({ plan, playing, fast, follow, focus: focus as string | null });
-  routineNow.current = { plan, playing: playing && routineOn, fast, follow, focus: flat || walk ? null : focus };
+  const looks = routine.people.map((p, i) => p.look ?? (i ? "dress" : "shirt")) as ("shirt" | "dress")[];
+  const routineNow = useRef({ looks, plan, playing, fast, follow, focus: focus as string | null });
+  routineNow.current = { looks, plan, playing: playing && routineOn, fast, follow, focus: flat || walk ? null : focus };
   /** The piece held on, and where on the view: its card opens there. And the one just hidden from its card. */
   const [picked, setPicked] = useState<{ key: string; x: number; y: number } | null>(null);
   const [justHid, setJustHid] = useState<Piece | null>(null);
@@ -927,8 +948,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   /** Saving the layout as a new version for the mood board. */
   const [updating, setUpdating] = useState(false);
   useFirstVersion();
-  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding, guide });
-  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding, guide };
+  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide });
+  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
   const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
   const close = useRef(onClose);
@@ -965,7 +986,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   };
   useEffect(() => { if (lookOut) { setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setRoutineOn(false); setShowInfo(true); } }, [lookOut]);
   // (Closed a moment later, so the Esc that closes the tour doesn't close this view too.) The page stays still under both.
-  useEffect(() => { if (!touring && !updating && !adding) document.body.style.overflow = "hidden"; }, [touring, updating, adding]);
+  useEffect(() => { if (!touring && !updating && !adding && !library) document.body.style.overflow = "hidden"; }, [touring, updating, adding, library]);
   useEffect(() => { setPicked(null); }, [arrange, measure, sceneId]);
   useEffect(() => {
     if (!justHid) return;
@@ -1243,7 +1264,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     window.addEventListener("pointerup", onMeasureUp);
     window.addEventListener("pointercancel", onMeasureUp);
 
-    // A tap or click (not a drag) opens or shuts the door or drawer it's on; holding on a piece shows its card.
+    // A tap or click (not a drag) opens or shuts the door or drawer it's on, or shows a piece of furniture's card; holding shows any piece's card.
     // Not while arranging or measuring.
     const pieceAt = (e: { clientX: number; clientY: number }) => {
       if (live.current.arrange || live.current.measure || !live.current.showFurniture) return null;
@@ -1278,8 +1299,13 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       if (e.pointerId !== from?.id) return;
       dropPress();
       if (e.type !== "pointerup" || Math.hypot(e.clientX - from.x, e.clientY - from.y) >= 6) return;
+      const was = live.current.picked, hit = pieceAt(e), { open } = doors.current;
       setPicked(null);
-      const hit = pieceAt(e), { open } = doors.current;
+      // Furniture without doors shows its card on a tap too.
+      if (hit && !hit.door && !was) {
+        const p = live.current.shown.find((q) => q.key === hit.key), r = el.getBoundingClientRect();
+        if (p && (p.product || replaceType(p))) { setPicked({ key: hit.key, x: e.clientX - r.left, y: e.clientY - r.top }); didMove.current("hold"); }
+      }
       if (!hit?.door) return;
       if (!open.delete(hit.door)) open.add(hit.door);
       didMove.current("door");
@@ -1406,10 +1432,11 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0, last = performance.now();
     // The routine: the two people, moved to where they are at its time, with the doors they use.
-    const figures = COLOURS.map(makeFigure), tags: { text: string; sprite: THREE.Sprite | null }[] = COLOURS.map(() => ({ text: "", sprite: null }));
+    const figures = routineNow.current.looks.map(makeFigure), tags: { text: string; sprite: THREE.Sprite | null }[] = COLOURS.map(() => ({ text: "", sprite: null }));
     const lent = new Map<string, boolean>(), centre = new THREE.Vector3();
     let shownKey = "", followed: number | null = null;
     room.people.add(...figures.map((f) => f.root));
+    let drawn = routineNow.current.looks.join();
     const actOut = (dt: number, secs: number) => {
       const { plan, playing, fast, follow, focus: only } = routineNow.current, { open } = doors.current;
       room.people.visible = !!plan;
@@ -1429,6 +1456,14 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         if (turned.has(d)) open.add(d); else open.delete(d);
       }
       let key = "";
+      if (drawn !== routineNow.current.looks.join()) {
+        drawn = routineNow.current.looks.join();
+        figures.forEach((f, i) => {
+          disposeTree(f.root); room.people.remove(f.root);
+          figures[i] = makeFigure(routineNow.current.looks[i]); tags[i] = { text: "", sprite: null };
+          room.people.add(figures[i].root);
+        });
+      }
       figures.forEach((f, i) => {
         const p = personAt(plan, i, t), dot = peopleDots.current?.children[i] as SVGElement | undefined;
         const here = p && !p.out && (!only || roomAt([p.x, p.y]) === only);
@@ -1454,7 +1489,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         // Sized by the picture, not the lens, whose field is tiny in the 2D view.
         const h = 0.062 * Math.tan((camera.fov * Math.PI) / 360), was = tag.sprite!.scale;
         was.set((h * was.x) / was.y, h, 1);
-        tag.sprite!.position.y = p.seat === undefined ? 1.8 : (p.seat / 1000 + 1) * p.k + 1.8 * (1 - p.k);
+        tag.sprite!.position.y = p.seat === undefined ? f.tall + 0.14 : (p.seat / 1000 + f.tall * 0.6) * p.k + (f.tall + 0.14) * (1 - p.k);
         if (follow === i && !walk) {
           // The view goes along with them, closing in at first.
           const k = 1 - Math.exp(-5 * dt), far = camera.position.distanceTo(controls.target);
@@ -1610,7 +1645,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
     saveHome({ layout3d: { ...(live.current.home.layout3d ?? {}), [key]: at && { ...at, plan: PLAN_VERSION } } });
   }
   function place(p: Piece, patch: Partial<Place3D>) {
-    setPlace(p.key, { room: p.room, x: p.x, y: p.y, rot: p.rot, ...patch });
+    setPlace(p.key, { room: p.room, x: p.x, y: p.y, rot: p.rot, ...(p.lib ? { model: p.lib.id } : {}), ...patch });
   }
   function turn(p: Piece) {
     const rot = (p.rot + 90) % 360, at = clampPlace(p.room, p.x, p.y, footprint({ ...p, rot }));
@@ -1620,10 +1655,55 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   function putHere(product: Product, dims: Dims, instead?: Piece) {
     const s = roomSize(focus), rot = instead?.rot ?? 0;
     const at = clampPlace(focus, instead?.x ?? (s.x0 + s.x1) / 2, instead?.y ?? (s.y0 + s.y1) / 2, footprint({ ...dims, rot }));
+    if (instead) return putOurs(product, dims, instead);
     const layout = { ...(live.current.home.layout3d ?? {}), [`p:${product.id}`]: { room: focus, rot, ...at, hidden: false, plan: PLAN_VERSION } };
-    if (instead) layout[instead.key] = { room: instead.room, x: instead.x, y: instead.y, rot: instead.rot, hidden: true, plan: PLAN_VERSION };
     saveHome({ layout3d: layout });
     setSelected(`p:${product.id}`);
+  }
+  /** Saves several places at once, with a way back. */
+  function change(places: Record<string, Place3D | null>, text: string) {
+    const was = live.current.home.layout3d ?? {}, back: Record<string, Place3D | null> = {};
+    for (const [k, at] of Object.entries(places)) { const o = was[k]; back[k] = o ? { ...o, model: o.model ?? null, hidden: !!o.hidden } : null; if (at) places[k] = { ...at, plan: PLAN_VERSION }; }
+    saveHome({ layout3d: { ...was, ...places } });
+    setUndo({ text, layout: back }); setJustHid(null);
+  }
+  const show = (keys: string[]) => { if (keys.some((k) => off.has(k))) setOff(new Set([...off].filter((k) => !keys.includes(k)))); };
+  const inPlace = (p: Piece, type: ReturnType<typeof replaceType>, d: Dims) => {
+    const at = inPlaceOf(p, type, d.d);
+    return { room: p.room, rot: at.rot, ...clampPlace(p.room, at.x, at.y, footprint({ ...d, rot: at.rot })) };
+  };
+  /** Puts one from the library in a piece's place, or in the place of its whole set. */
+  function replaceWith(old: Piece, item: LibItem, set: boolean) {
+    const list = set ? setOf(old, furniture.placed) : [old];
+    change(Object.fromEntries(list.map((p) => [p.key, { ...inPlace(p, item.type, item), model: item.id, hidden: false }])), `${item.name} in place of ${list.length > 1 ? `all ${list.length}` : old.label}`);
+    show(list.map((p) => p.key));
+  }
+  /** Puts back what stood there before anything from the library did, where the one from the library is now. */
+  function putOriginal(old: Piece, set: boolean) {
+    const list = (set ? setOf(old, furniture.placed) : [old]).filter((p) => p.lib);
+    change(Object.fromEntries(list.map((p) => [p.key, { room: p.room, x: p.x, y: p.y, rot: (p.rot - (p.turn ?? 0) + 360) % 360, model: null, hidden: false }])), `${old.was} is back`);
+  }
+  /** Puts something from the Buy list in a piece's place, or in the best free spot. */
+  function putOurs(p: Product, dims: Dims, old?: Piece) {
+    const key = `p:${p.id}`, kind = guessKind(p.name), places: Record<string, Place3D | null> = {};
+    // Shown in 3D from now on, even while considering.
+    if (!isConfirmed(p) && !p.shape3d) save("products", { ...p, dims, shape3d: shapeLook(kind, `${p.name} ${p.colour ?? ""} ${p.specs ?? ""}`) });
+    if (old && old.key !== key) places[old.key] = old.key.startsWith("l:") ? null : { room: old.room, x: old.x, y: old.y, rot: old.rot, ...(old.lib ? { model: old.lib.id } : {}), hidden: true };
+    const at = old ? inPlace(old, typeOfProduct(p), dims) : freeSpot(kind, dims);
+    change({ ...places, [key]: { ...at, model: null, hidden: false } }, old ? `${p.name} in place of ${old.label}` : `${p.name} added to ${names(at.room)}`);
+    show([key]);
+    if (!old) showPlaced(at.room, key);
+  }
+  /** The best free spot in the room we're in (or the usual one for it), or its middle. */
+  function freeSpot(kind: ReturnType<typeof guessKind>, dims: Dims) {
+    const at = walk ? here : focus, room = ROOMS3D[at] && at !== "r_entrance" && at !== "r_corridor" ? at : usualRoom(kind);
+    const spots = findSpots(room, kind, dims, furniture.placed, yardOpen), spot = spots.find((s) => !s.instead), s = roomSize(room);
+    return spot ? { room, x: spot.x, y: spot.y, rot: spot.rot } : { room, rot: 0, ...clampPlace(room, (s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, dims) };
+  }
+  function addItem(item: LibItem) {
+    const key = `l:${uid()}`, at = freeSpot(libKind(item), item);
+    change({ [key]: { ...at, model: item.id, hidden: false } }, `${item.name} added to ${names(at.room)}`);
+    showPlaced(at.room, key);
   }
   /** Shows a piece just added from a shop's page where it was put, ready to move. */
   function showPlaced(room: string, key: string) {
@@ -1680,6 +1760,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const toolOn = measure || sunOn || routineOn || lookOut || layers || arrange;
   useEffect(() => { if (toolOn && guide) endGuide(); }, [toolOn]);
 
+  const closeLibrary = useCallback(() => { setTimeout(() => setLibrary(null)); }, []);
   const closeAdding = useCallback(() => { setTimeout(() => setAdding(false)); }, []);
   const closeUpdate = useCallback(() => { setTimeout(() => setUpdating(false)); }, []);
   const at = walk ? here : focus;
@@ -1722,6 +1803,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
             </div>
           )}
           <span className="grow" />
+          {!isGuest() && <button className="tour-plan-btn" onClick={() => { setPicked(null); if (guide) endGuide(); setLibrary({}); tuck(); }}>🛋 Furniture library</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setLayers(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
           <button className="tour-plan-btn" onClick={() => { setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining"); tuck(); }}>📷 Virtual tour</button>
@@ -1765,7 +1847,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
             <ArrangePanel
               room={focus} names={names} pieces={shown} removed={furniture.removed.filter((p) => p.room === focus)} confirmed={furniture.confirmed}
               sel={selAt} onSelect={setSelected} onTurn={turn} onPlace={place} onReset={(p) => setPlace(p.key, null)}
-              onRemove={(p) => place(p, { hidden: true })}
+              onRemove={(p) => { if (p.key.startsWith("l:")) change({ [p.key]: null }, `${p.label} taken out`); else place(p, { hidden: true }); }}
+              onReplace={(p) => setLibrary({ replacing: p })}
               onPutHere={putHere} onDims={setDims}
             />
           ) : <>
@@ -1785,9 +1868,11 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
 
       {pickedPiece && (
         <PieceCard key={pickedPiece.key} piece={pickedPiece} product={itemOf(pickedPiece, products)} room={names(pickedPiece.room)} at={picked!} host={host.current}
-          onClose={() => setPicked(null)} onHide={() => { setOff(new Set([...off, pickedPiece.key])); setPicked(null); setJustHid(pickedPiece); }} />
+          onClose={() => setPicked(null)} onHide={() => { setOff(new Set([...off, pickedPiece.key])); setPicked(null); setUndo(null); setJustHid(pickedPiece); }}
+          onReplace={!isGuest() && replaceType(pickedPiece) ? () => { setPicked(null); setLibrary({ replacing: pickedPiece }); } : undefined} />
       )}
-      {justHid && off.has(justHid.key) && (
+      {undo && <div className="piece-hid" role="status">{undo.text}. <button className="link" onClick={() => { saveHome({ layout3d: { ...(live.current.home.layout3d ?? {}), ...undo.layout } }); setUndo(null); }}>Undo</button></div>}
+      {!undo && justHid && off.has(justHid.key) && (
         <div className="piece-hid" role="status">{justHid.label} is hidden. <button className="link" onClick={() => { const next = new Set(off); next.delete(justHid.key); setOff(next); setJustHid(null); }}>Undo</button> <span>Or bring it back in 👁 Layers.</span></div>
       )}
 
@@ -1812,7 +1897,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         </PlayBar>
       ))}
       {!guide && !bar && <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : viewNow === "top" ? "Drag to move the plan · pinch or scroll to zoom" : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · hold on anything for its details" : ""}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : viewNow === "top" ? "Drag to move the plan · pinch or scroll to zoom" : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · tap furniture for its details and shop link" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>}
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}
@@ -1820,6 +1905,9 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>
     {adding && <AddFurniture room={at === WHOLE_FLAT || at === "r_entrance" || at === "r_corridor" ? undefined : at} onClose={closeAdding} onPlaced={showPlaced} />}
+    {library && <Library replacing={library.replacing} type={library.replacing && replaceType(library.replacing)} pieces={furniture.placed} onClose={closeLibrary} onOwn={() => { setLibrary(null); setAdding(true); }}
+      onPick={(i, set) => { setLibrary(null); if (library.replacing) replaceWith(library.replacing, i, set); else addItem(i); }}
+      onOurs={(p, d) => { setLibrary(null); putOurs(p, d, library.replacing); }} onOriginal={(set) => { setLibrary(null); putOriginal(library.replacing!, set); }} />}
     {updating && <UpdateLayout placed={furniture.placed} off={off} yardOpen={yardOpen} onClose={closeUpdate} />}
     {touring && <Tour startRoom={touring} onClose={() => setTimeout(() => setTouring(null))} />}
   </>);
@@ -1932,14 +2020,14 @@ function SunPanel({ day, min, north, northSet, windows, onDay, onMin, playing, o
 }
 
 /** A piece's details, by where it was held: what the Buy list says about it, its size, and a button to hide it. */
-function PieceCard({ piece, product: p, room, at, host, onClose, onHide }: {
-  piece: Piece; product?: Product; room: string; at: { x: number; y: number }; host: HTMLElement | null; onClose: () => void; onHide: () => void;
+function PieceCard({ piece, product: p, room, at, host, onClose, onHide, onReplace }: {
+  piece: Piece; product?: Product; room: string; at: { x: number; y: number }; host: HTMLElement | null; onClose: () => void; onHide: () => void; onReplace?: () => void;
 }) {
   const W = host?.clientWidth ?? innerWidth, H = host?.clientHeight ?? innerHeight, wide = Math.min(300, W - 24);
   const left = at.x + 16 + wide < W - 12 ? at.x + 16 : Math.max(12, at.x - 16 - wide), low = at.y > H / 2;
   const rows: [string, React.ReactNode][] = [
-    ["Brand", p?.brand], ["Model", p?.model], ["Price", p && !(isGuest() && !cost(p)) && <PriceText p={p} />], ["Status", p && PRODUCT_STATUS[p.status]],
-    ["Size in 3D", `${cm(piece.w)} × ${cm(piece.d)} × ${cm(piece.h - (piece.z0 ?? 0))} cm${piece.approx ? " (≈)" : ""}`], ["Colour", p?.colour], ["Supplier", p?.supplier], ["Warranty", p?.warranty], ["Room", room],
+    ["Brand", p?.brand ?? piece.lib?.brand], ["Type", piece.lib && LIB_TYPES[piece.lib.type].label], ["Instead of", piece.was], ["Model", p?.model], ["Price", p && !(isGuest() && !cost(p)) && <PriceText p={p} />], ["Status", p && PRODUCT_STATUS[p.status]],
+    ["Size in 3D", `${cm(piece.w)} × ${cm(piece.d)} × ${cm(piece.h - (piece.z0 ?? 0))} cm${piece.approx ? " (≈)" : ""}`], ["Colour", p?.colour ?? piece.lib?.colour], ["Supplier", p?.supplier], ["Warranty", p?.warranty], ["Room", room],
   ];
   const specs = specLines(p?.specs), source = piece.src && SOURCE[piece.src];
   return (
@@ -1948,9 +2036,14 @@ function PieceCard({ piece, product: p, room, at, host, onClose, onHide }: {
       <dl>{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {specs.length > 0 && <ul>{specs.map((l) => <li key={l}>{l}</li>)}</ul>}
       {(piece.note && piece.note !== p?.size || source) && <p className="muted">{[piece.note !== p?.size && piece.note, source && `Placed: ${source}`].filter(Boolean).join(" · ")}</p>}
-      {!p && !isGuest() && <p className="muted">No brand or price yet. Add “{listName(piece)}” to the Buy list and they'll show here.</p>}
+      {piece.lib && <p className="muted">Its maker's own 3D model, at its true size. Listed on {piece.lib.shop}; it may not ship to Singapore or may be discontinued.</p>}
+      {!p && !piece.lib && !isGuest() && <p className="muted">No brand or price yet. Add “{listName(piece)}” to the Buy list and they'll show here.</p>}
       <div className="arr-actions">
-        <button className="primary" onClick={onHide}>Hide</button>
+        {onReplace && <button className="primary" onClick={onReplace}>⇄ Replace</button>}
+        {piece.lib && <a className="button-like" href={shopLink(piece.lib)} target="_blank" rel="noreferrer">Shop page ↗</a>}
+        {piece.lib && <a className="button-like" href={similarLink(piece.lib)} target="_blank" rel="noreferrer">Similar in SG ↗</a>}
+        {piece.lib && !isGuest() && <a className="button-like" href={piece.cad} download={`${piece.lib.name}.glb`}>⬇ 3D file</a>}
+        <button className={onReplace ? "" : "primary"} onClick={onHide}>Hide</button>
         {p && !isGuest() && <button onClick={() => downloadDxf3d(piece.parts, p.name)}>⬇ 3D CAD</button>}
         {p?.link && <a className="button-like" href={href(p.link)} target="_blank" rel="noreferrer">Shop page ↗</a>}
       </div>
@@ -2071,7 +2164,7 @@ type Confirmed = { product: Product; dims: Dims | null; place: Place3D | null };
 function ArrangePanel(props: {
   room: string; names: (id: string) => string; pieces: Piece[]; removed: Piece[]; confirmed: Confirmed[]; sel: Piece | null;
   onSelect: (key: string | null) => void; onTurn: (p: Piece) => void; onPlace: (p: Piece, patch: Partial<Place3D>) => void;
-  onReset: (p: Piece) => void; onRemove: (p: Piece) => void; onPutHere: (p: Product, d: Dims, instead?: Piece) => void; onDims: (p: Product, d: Dims) => void;
+  onReset: (p: Piece) => void; onRemove: (p: Piece) => void; onPutHere: (p: Product, d: Dims, instead?: Piece) => void; onDims: (p: Product, d: Dims) => void; onReplace: (p: Piece) => void;
 }) {
   const { room, names, pieces, removed, confirmed, sel } = props;
   const g = sel && gaps(sel), f = sel && footprint(sel);
@@ -2082,13 +2175,14 @@ function ArrangePanel(props: {
       {sel ? (
         <div className="arr-sel">
           <b>{name(sel)}</b>
-          <p className="muted">{m(f!.w)} × {m(f!.d)} m{sel.product ? ` · ${sel.product.status}` : " · rough, for scale"}</p>
+          <p className="muted">{m(f!.w)} × {m(f!.d)} m{sel.product ? ` · ${sel.product.status}` : sel.lib ? " · true size" : " · rough, for scale"}</p>
           <p className="arr-gaps" title="Gaps to the walls, as on the plan">
             To the walls: ↑ {m(g!.top)} · ↓ {m(g!.bottom)} · ← {m(g!.left)} · → {m(g!.right)} m
           </p>
           <div className="arr-actions">
             <button onClick={() => props.onTurn(sel)}>⟳ Turn</button>
-            {!sel.product && (sel.x !== sel.start?.x || sel.y !== sel.start?.y || sel.rot) ? <button onClick={() => props.onReset(sel)}>↺ Reset</button> : null}
+            {replaceType(sel) && <button onClick={() => props.onReplace(sel)}>⇄ Replace</button>}
+            {!sel.product && sel.start && (sel.x !== sel.start?.x || sel.y !== sel.start?.y || sel.rot !== sel.start?.rot || sel.lib) ? <button onClick={() => props.onReset(sel)}>↺ Reset</button> : null}
             <button onClick={() => props.onRemove(sel)}>{sel.product ? "Take out" : "Remove"}</button>
             <button onClick={() => props.onSelect(null)}>Done</button>
           </div>

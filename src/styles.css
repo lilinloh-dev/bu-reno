@@ -1194,3 +1194,27 @@ h2.editable { margin: 0 -.2rem; }
 .routine .routine-check input { width: auto; min-height: 0; margin: 0; }
 .routine .arr-actions .on { border-color: #f29900; background: rgba(242, 153, 0, .2); }
 .routine-clash { background: rgba(224, 100, 79, .15); border-radius: 8px; padding: .3rem .5rem; }
+
+/* The furniture library, over the 3D view. */
+.lib-top { display: flex; gap: .5rem; align-items: center; } .lib-top input { flex: 1; min-width: 0; }
+.lib-chips { display: flex; gap: .4rem; overflow-x: auto; flex: none; scrollbar-width: none; padding-bottom: .1rem; } .lib-chips .chip { flex: none; }
+.lib-all { display: flex; align-items: center; gap: .5rem; font-weight: 600; } .lib-all input { width: auto; min-height: 0; margin: 0; }
+.lib-note { margin: 0; }
+.lib-group h3 { margin: .3rem 0 .4rem; font-size: 1rem; }
+.lib-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; }
+.lib-grid li { display: flex; flex-direction: column; min-width: 0; }
+.lib-grid button { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: .1rem; text-align: left; padding: .35rem .45rem .45rem; border-radius: 14px; min-height: 0; font-size: .78rem; font-weight: 400; line-height: 1.3; color: var(--ink); white-space: normal; }
+.lib-grid button:disabled { opacity: 1; } .lib-grid .now button { border-color: var(--accent); background: var(--accent-soft); }
+.lib-grid button b { font-size: .84rem; } .lib-grid button > span:not(.lib-pic) { color: var(--muted); }
+.lib-pic { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 13; background: #ece5da; border-radius: 10px; overflow: hidden; margin-bottom: .2rem; }
+.lib-pic img { width: 100%; height: 100%; object-fit: contain; } .lib-pic i { font-size: 2rem; font-style: normal; }
+.lib-pic em { position: absolute; left: .3rem; top: .3rem; background: var(--green-soft); color: var(--green); font-style: normal; font-weight: 600; font-size: .68rem; border-radius: 99px; padding: .05rem .45rem; }
+.lib-grid a { font-size: .78rem; padding: .3rem .1rem; } .lib-links { display: flex; flex-wrap: wrap; column-gap: .7rem; }
+.lib-scroll { overflow-x: auto; } .lib-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.lib-table th { text-align: left; font-size: .74rem; color: var(--muted); font-weight: 600; } .lib-table th, .lib-table td { padding: .35rem .4rem .35rem 0; border-top: 1px solid var(--line); vertical-align: middle; }
+.lib-table td:not(:first-child) { white-space: nowrap; font-variant-numeric: tabular-nums; } .lib-table td b { display: block; } .lib-table td span { color: var(--muted); font-size: .76rem; }
+.lib-table button { padding: .25rem .6rem; min-height: 32px; font-size: .8rem; } .lib-table .ours td:first-child span { color: var(--green); }
+.lib-own { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; border-top: 1px solid var(--line); padding-top: .7rem; } .lib-own span { flex-basis: 100%; font-size: .82rem; }
+.lib-credit { font-size: .74rem; margin: 0; }
+.routine .routine-look { flex-wrap: nowrap; } .routine-look select { flex: 1; min-width: 0; min-height: 0; padding: .25rem .35rem; font-size: .85rem; }
+.scrim:has(.lib-top) { grid-template-columns: minmax(0, 1fr); justify-items: center; } .modal:has(.lib-top) { min-width: 0; max-width: 100%; }

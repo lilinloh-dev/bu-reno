@@ -184,6 +184,28 @@
       "addedOn": "2026-12-24"
     },
     {
+      "id": "room-3d-library",
+      "name": "3D view: Furniture library",
+      "description": "🛋 Furniture library: 110 real makers' 3D models, five of each of 22 types, together with our own Buy list, with search, room filters, and pictures or a table of sizes. Add one to the best free spot, or tap a piece in the flat and choose ⇄ Replace to see others of its type; a whole set of chairs changes at once, and Undo or the original brings the old one back. Tapping a piece shows its details, its shop page and a search for similar ones in Singapore. Our own items can have their .glb model attached.",
+      "files": [
+        "src/library.ts",
+        "src/data/furniture.json",
+        "src/cad3d.ts",
+        "src/views/Library.tsx",
+        "src/views/Room3D.tsx",
+        "src/views/AddFurniture.tsx",
+        "src/furniture3d.ts",
+        "public/furniture/CREDITS.md",
+        "server/api.mts"
+      ],
+      "notes": "Models from Amazon Berkeley Objects (CC BY 4.0), mostly sold in the US and UK. Replacements are saved in the home's layout, not on the Buy list. Uploaded models aren't on the share link.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-28"
+    },
+    {
       "id": "room-3d-guide",
       "name": "3D view: hands-on guide to moving",
       "category": "Frontend — Pages & Navigation",
@@ -249,7 +271,7 @@
     {
       "id": "room-3d-routine",
       "name": "3D view: Morning routine",
-      "description": "🚶 Routine plays the morning with two animated figures: they sleep, get up, use the bathrooms, dress, cook, eat and leave, walking round the furniture and using the doors, lids and curtains. Play, pause, 2× speed, a time slider, follow one of them, dots on the walk-through map, and a warning when both need the same thing at once. Names, times and steps can be changed and are saved for both of us.",
+      "description": "🚶 Routine plays the morning with two animated figures drawn like us (a black shirt and khakis, a coral dress and long hair; which is whose can be changed): they sleep, get up, use the bathrooms, dress, cook, eat and leave, walking round the furniture and using the doors, lids and curtains. Play, pause, 2× speed, a time slider, follow one of them, dots on the walk-through map, and a warning when both need the same thing at once. Names, times and steps can be changed and are saved for both of us.",
       "files": [
         "src/routine3d.ts",
         "src/person3d.ts",
@@ -3074,6 +3096,14 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-28",
+      "summary": "3D view: furniture library with 110 real 3D models, shop links, and replacing any piece with others of its type"
+    },
+    {
+      "date": "2026-12-28",
+      "summary": "Morning routine: the two figures look like us"
+    },
     {
       "date": "2026-12-28",
       "summary": "3D view: play our morning routine with two animated figures"

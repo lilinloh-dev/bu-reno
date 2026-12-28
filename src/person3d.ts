@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import type { Pose } from "./routine3d";
 
-/** A simple figure for the routine (src/routine3d.ts), 1.65 m tall and jointed at the hips, knees, shoulders and elbows; it faces -z. */
+/** The two of us as simple figures for the routine (src/routine3d.ts), jointed at the hips, knees, shoulders and elbows; they face -z.
+ *  They're built 1.65 m tall and scaled to their height. */
 
-const HIP = 0.87, THIGH = 0.42, UPPER = 0.27, SKIN = "#d8a884", HAIR = "#2f2621";
+const HIP = 0.87, THIGH = 0.42, UPPER = 0.27;
 /** Angles in radians (forwards is positive) and the hips' height in metres. */
 type Joints = { hip: number; tilt: number; lean: number; legL: number; legR: number; kneeL: number; kneeR: number; armL: number; armR: number; elbowL: number; elbowR: number };
 const STAND: Joints = { hip: HIP, tilt: 0, lean: 0, legL: 0, legR: 0, kneeL: 0, kneeR: 0, armL: 0.05, armR: 0.05, elbowL: 0.15, elbowR: 0.15 };
@@ -32,50 +33,129 @@ function joints(pose: Pose, seat: number | undefined, t: number): Joints {
   }
 }
 
-export type Figure = { root: THREE.Group; /** Puts them in a pose: `k` of the way into it from standing, or walking once they've `walked` some way (m). */ set: (pose: Pose, seat: number | undefined, k: number, walked: number | null, t: number) => void; dress: (dressed: boolean) => void; mug: THREE.Object3D };
+/** Shirt: short black hair, a black short-sleeved shirt, khakis and tan slip-ons. Dress: long dark hair, a coral dress and white shoes. */
+type Look = { label: string; tall: number; /** Width of the body and limbs. */ build: number; skin: string; hair: string; top: string; legs: string; shoe: string; night: string };
+export const FIGURES: Record<"shirt" | "dress", Look> = {
+  shirt: { label: "Black shirt, short hair", tall: 1.76, build: 1.24, skin: "#dba680", hair: "#17130f", top: "#26232a", legs: "#c0ab87", shoe: "#e3b878", night: "#8fa3b8" },
+  dress: { label: "Coral dress, long hair", tall: 1.63, build: 0.92, skin: "#e2b08c", hair: "#2a1a13", top: "#e8566a", legs: "#e2b08c", shoe: "#f7f2ea", night: "#efc4c6" },
+};
 
-export function makeFigure(colour: string): Figure {
-  const cloth = new THREE.MeshStandardMaterial({ roughness: 0.9 }), trousers = new THREE.MeshStandardMaterial({ roughness: 0.9 });
-  const skin = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.7 }), hair = new THREE.MeshStandardMaterial({ color: HAIR, roughness: 0.9 }), shoe = new THREE.MeshStandardMaterial({ color: "#f4f1ea", roughness: 0.8 });
+export type Figure = { root: THREE.Group; tall: number; /** Puts them in a pose: `k` of the way into it from standing, or walking once they've `walked` some way (m). */ set: (pose: Pose, seat: number | undefined, k: number, walked: number | null, t: number) => void; dress: (dressed: boolean) => void; mug: THREE.Object3D };
+
+export function makeFigure(which: "shirt" | "dress"): Figure {
+  const look = FIGURES[which], b = look.build, size = look.tall / 1.65, gown = which === "dress";
+  const mat = (color: string, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness });
+  const cloth = mat(look.top), sleeve = mat(look.top), legs = mat(look.legs), skin = mat(look.skin, 0.65), hair = mat(look.hair, 0.55), shoe = mat(look.shoe, 0.8), sole = mat("#f6f0e4"), dark = mat("#1d1715", 0.4);
   const group = (into: THREE.Object3D, x: number, y: number, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); into.add(g); return g; };
-  const add = (into: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z = 0) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z); m.castShadow = true; m.raycast = () => {}; m.userData.edges = [];
-    into.add(m);
-    return m;
+  const add = (into: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0) => {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(x, y, z); mesh.castShadow = true; mesh.raycast = () => {}; mesh.userData.edges = [];
+    into.add(mesh);
+    return mesh;
   };
-  /** A limb hanging from its joint. */
-  const limb = (into: THREE.Object3D, r: number, long: number, mat: THREE.Material) => add(into, new THREE.CapsuleGeometry(r, long - r, 4, 12), mat, 0, -long / 2);
+  /** A limb hanging from its joint, thinner towards the end. */
+  const limb = (into: THREE.Object3D, r: number, end: number, long: number, m: THREE.Material, from = 0) => {
+    add(into, new THREE.SphereGeometry(r, 14, 12), m, 0, -from); add(into, new THREE.CylinderGeometry(r, end, long - from, 16), m, 0, -(long + from) / 2);
+  };
+  /** Turned round the body's middle, from [radius, height] points. */
+  const lathe = (into: THREE.Object3D, pts: [number, number][], m: THREE.Material, deep: number, y = 0) => { const o = add(into, new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), 28), m, 0, y); o.scale.z = deep; return o; };
 
-  const root = new THREE.Group(), hips = group(root, 0, HIP), torso = group(hips, 0, 0);
-  add(hips, new THREE.CapsuleGeometry(0.115, 0.08, 4, 14).rotateZ(Math.PI / 2), trousers, 0, 0.02).scale.z = 0.85;
-  add(torso, new THREE.CapsuleGeometry(0.15, 0.24, 6, 16), cloth, 0, 0.27).scale.z = 0.68;
-  add(torso, new THREE.CylinderGeometry(0.045, 0.05, 0.1, 12), skin, 0, 0.53);
-  add(torso, new THREE.SphereGeometry(0.112, 20, 16), skin, 0, 0.66).scale.y = 1.12;
-  add(torso, new THREE.SphereGeometry(0.121, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hair, 0, 0.675, 0.012).rotation.x = 0.42;
-  for (const x of [-0.04, 0.04]) add(torso, new THREE.SphereGeometry(0.012, 8, 8), hair, x, 0.665, -0.107);
-  const leg = (x: number) => { const top = group(hips, x, 0); limb(top, 0.072, THIGH, trousers); const knee = group(top, 0, -THIGH); limb(knee, 0.055, 0.4, trousers); add(knee, new THREE.CapsuleGeometry(0.042, 0.13, 4, 10).rotateX(Math.PI / 2), shoe, 0, -0.41, -0.045); return { top, knee }; };
-  const arm = (x: number) => { const top = group(torso, x, 0.45); limb(top, 0.045, UPPER, cloth); const elbow = group(top, 0, -UPPER); limb(elbow, 0.036, 0.23, skin); add(elbow, new THREE.SphereGeometry(0.045, 12, 10), skin, 0, -0.26); return { top, elbow }; };
-  const [legL, legR, armL, armR] = [leg(-0.085), leg(0.085), arm(-0.195), arm(0.195)];
-  const mug = add(armR.elbow, new THREE.CylinderGeometry(0.04, 0.035, 0.09, 14).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#fdfbf6", roughness: 0.4 }), 0, -0.29, -0.05);
+  const root = new THREE.Group(), body = group(root, 0, 0), hips = group(body, 0, HIP), torso = group(hips, 0, 0);
+  body.scale.setScalar(size);
+  add(hips, new THREE.CapsuleGeometry(gown ? 0.1 : 0.108, gown ? 0.08 : 0.1, 6, 16).rotateZ(Math.PI / 2), gown ? cloth : legs, 0, gown ? 0.02 : -0.005).scale.z = 0.95;
+  if (gown) lathe(torso, [[0.118, 0], [0.108, 0.1], [0.103, 0.16], [0.122, 0.27], [0.132, 0.34], [0.125, 0.41], [0.075, 0.47], [0.04, 0.485]], cloth, 0.74);
+  else {
+    lathe(torso, [[0.186, -0.1], [0.187, 0.02], [0.185, 0.12], [0.188, 0.24], [0.19, 0.34], [0.178, 0.41], [0.135, 0.465], [0.075, 0.5], [0.045, 0.515]], cloth, 0.76);
+    // Collar, buttons down the front.
+    for (const s of [-1, 1]) add(torso, new THREE.BoxGeometry(0.07, 0.035, 0.012), cloth, s * 0.035, 0.482, -0.075).rotation.set(0.5, 0, s * 0.5);
+    for (const y of [0.1, 0.2, 0.3, 0.4]) add(torso, new THREE.SphereGeometry(0.006, 8, 6), dark, 0, y, y > 0.38 ? -0.137 : -0.143);
+  }
+  // The skirt, swung forwards with the legs when they sit.
+  const skirt = group(hips, 0, 0.1);
+  if (gown) {
+    const pts: THREE.Vector2[] = [[0.107, 0.05], [0.135, -0.04], [0.17, -0.18], [0.215, -0.36]].map(([r, y]) => new THREE.Vector2(r, y)), geo = new THREE.LatheGeometry(pts, 40), at = geo.getAttribute("position");
+    // Soft folds, deeper towards the hem.
+    for (let i = 0; i < at.count; i++) { const x = at.getX(i), z = at.getZ(i), k = 1 + 0.07 * Math.sin(Math.atan2(z, x) * 8) * Math.max(0, -at.getY(i) / 0.36); at.setX(i, x * k); at.setZ(i, z * k * 0.82); }
+    geo.computeVertexNormals();
+    cloth.side = THREE.DoubleSide;
+    add(skirt, geo, cloth, 0, 0);
+  }
+
+  const wide = b > 1 ? 1.09 : 1, neck = group(torso, 0, 0.5);
+  add(neck, new THREE.CylinderGeometry(0.042 * b, 0.05 * b, 0.12, 14), skin, 0, 0.02);
+  const head = group(neck, 0, 0.17);
+  add(head, new THREE.SphereGeometry(0.105, 28, 22), skin, 0, 0).scale.set(0.93 * wide, 1.12, 0.98);
+  add(head, new THREE.SphereGeometry(0.075, 20, 16), skin, 0, -0.055, -0.018).scale.set(0.98 * wide, 0.9, 0.98); // jaw
+  for (const s of [-1, 1]) {
+    add(head, new THREE.SphereGeometry(0.022, 10, 10), skin, s * 0.1 * wide, -0.005, 0.005).scale.set(0.5, 1.2, 0.9);
+    add(head, new THREE.SphereGeometry(0.0115, 12, 10), dark, s * 0.036, 0.008, -0.095).scale.set(1.25, 0.8, 0.6);
+    const brow = add(head, new THREE.CapsuleGeometry(gown ? 0.0032 : 0.0052, 0.028, 3, 8).rotateZ(Math.PI / 2), hair, s * 0.037, 0.035, -0.097); brow.rotation.z = -s * 0.12;
+    add(head, new THREE.SphereGeometry(0.02, 12, 10), mat(gown ? "#e6a68d" : "#dba07d"), s * 0.054 * wide, -0.03, -0.079).scale.z = 0.35;
+  }
+  add(head, new THREE.SphereGeometry(0.0125, 12, 10), skin, 0, -0.014, -0.107).scale.set(1.05, 0.85, 0.9);
+  // A smile.
+  add(head, new THREE.TorusGeometry(0.03, 0.0042, 8, 18, Math.PI * 0.8).rotateZ(Math.PI * 1.1), mat(gown ? "#c2544f" : "#a85a4c", 0.5), 0, -0.036, -0.093).rotation.x = -0.15;
+  if (gown) {
+    // Swept back from the forehead, half up, the rest down past the shoulders.
+    add(head, new THREE.SphereGeometry(0.113, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.5), hair, 0, 0.01, 0.008).rotation.x = 0.62;
+    head.children.at(-1)!.scale.set(0.97, 1.1, 1);
+    const long = add(head, new THREE.CapsuleGeometry(0.088, 0.24, 6, 20), hair, 0, -0.13, 0.062); long.scale.set(1, 1, 0.48); long.rotation.x = -0.05;
+    for (const s of [-1, 1]) add(head, new THREE.CapsuleGeometry(0.017, 0.2, 4, 10), hair, s * 0.09, -0.11, 0.032).rotation.z = s * 0.05;
+    add(head, new THREE.SphereGeometry(0.03, 14, 12), hair, 0, 0.045, 0.112);
+    add(neck, new THREE.TorusGeometry(0.05, 0.0018, 6, 28).rotateX(Math.PI / 2 - 0.35), mat("#d9b45a", 0.3), 0, -0.018, -0.008);
+  } else {
+    // Short at the sides, brushed up on top.
+    const cap = add(head, new THREE.SphereGeometry(0.108, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.47), hair, 0, 0.012, 0.01); cap.rotation.x = 0.5; cap.scale.set(1, 1.12, 1);
+    for (let i = 0; i < 63; i++) {
+      const u = ((i % 9) - 4 + (Math.floor(i / 9) % 2) * 0.4) / 4, v = Math.floor(i / 9) / 6;
+      const tuft = add(head, new THREE.CapsuleGeometry(0.0115, 0.022, 3, 7), hair, u * 0.074, 0.121 - 0.03 * u * u - 0.032 * v * v - 0.012 * (1 - v), -0.068 + v * 0.13); tuft.rotation.set(-0.45 + 0.35 * v, 0, -u * 0.35);
+    }
+  }
+
+  const shins: THREE.MeshStandardMaterial[] = [];
+  const leg = (x: number) => {
+    const top = group(hips, x, 0), knee = group(top, 0, -THIGH), shin = gown ? legs : legs.clone(); shins.push(shin);
+    limb(top, gown ? 0.07 : 0.088, gown ? 0.047 : 0.07, THIGH, legs); limb(knee, gown ? 0.048 : 0.07, gown ? 0.029 : 0.055, gown ? 0.4 : 0.36, shin);
+    if (!gown) add(knee, new THREE.CylinderGeometry(0.036, 0.036, 0.06, 12), skin, 0, -0.38);
+    add(knee, new THREE.CapsuleGeometry(gown ? 0.034 : 0.046, 0.14, 6, 14).rotateX(Math.PI / 2), shoe, 0, -0.412, -0.045).scale.set(1, 0.95, 1);
+    if (!gown) add(knee, new THREE.CapsuleGeometry(0.048, 0.145, 4, 14).rotateX(Math.PI / 2), sole, 0, -0.436, -0.045).scale.y = 0.3;
+    return { top, knee };
+  };
+  const arm = (x: number) => {
+    const top = group(torso, x, gown ? 0.425 : 0.43), elbow = group(top, 0, -UPPER);
+    if (gown) limb(top, 0.036, 0.028, UPPER, sleeve);
+    else { limb(top, 0.054, 0.045, UPPER, skin); limb(top, 0.062, 0.07, 0.2, sleeve); }
+    limb(elbow, gown ? 0.028 : 0.044, gown ? 0.02 : 0.032, 0.23, skin);
+    add(elbow, new THREE.SphereGeometry(gown ? 0.032 : 0.042, 14, 12), skin, 0, -0.262).scale.set(0.75, 1.25, 1);
+    if (gown && x < 0) { add(elbow, new THREE.CylinderGeometry(0.0245, 0.0245, 0.014, 16), dark, 0, -0.21); add(elbow, new THREE.CylinderGeometry(0.014, 0.014, 0.008, 16).rotateZ(Math.PI / 2), mat("#e9e4da", 0.3), -0.025, -0.21); }
+    return { top, elbow };
+  };
+  const at = gown ? 0.126 : 0.193, apart = gown ? 0.072 : 0.095, legL = leg(-apart), legR = leg(apart), armL = arm(-at), armR = arm(at);
+  const mug = add(armR.elbow, new THREE.CylinderGeometry(0.04, 0.035, 0.09, 14).rotateX(-Math.PI / 2), mat("#fdfbf6", 0.4), 0, -0.29, -0.05);
   mug.visible = false;
   // A duvet up to the chest while lying down.
-  const duvet = add(hips, new THREE.CapsuleGeometry(0.27, 0.85, 6, 18), new THREE.MeshStandardMaterial({ color: "#eef0f3", roughness: 1 }), 0, -0.3, 0);
+  const duvet = add(hips, new THREE.CapsuleGeometry(0.27, 0.85, 6, 18), mat("#eef0f3", 1), 0, -0.3, 0);
   duvet.scale.z = 0.62;
 
+  /** Dressed for the day, or in pyjamas and barefoot. */
   const dress = (dressed: boolean) => {
-    cloth.color.set(colour); trousers.color.set("#3b4152");
-    if (!dressed) { cloth.color.lerp(new THREE.Color("#ffffff"), 0.5); trousers.color.copy(cloth.color); }
+    cloth.color.set(dressed ? look.top : look.night); skirt.visible = dressed;
+    sleeve.color.set(dressed ? (gown ? look.skin : look.top) : look.night);
+    for (const m of [legs, ...shins]) m.color.set(dressed ? look.legs : look.night);
+    shoe.color.set(dressed ? look.shoe : look.skin); sole.color.set(dressed ? "#f6f0e4" : look.skin);
   };
   dress(false);
   return {
-    root, dress, mug,
+    root, dress, mug, tall: look.tall,
     set(pose, seat, k, walked, t) {
-      const from = walked === null ? STAND : stride(walked), to = k > 0 ? joints(pose, seat === undefined ? undefined : seat / 1000, t) : from;
+      const from = walked === null ? STAND : stride(walked), to = k > 0 ? joints(pose, seat === undefined ? undefined : seat / 1000 / size, t) : from;
       const j = Object.fromEntries((Object.keys(from) as (keyof Joints)[]).map((n) => [n, from[n] + (to[n] - from[n]) * k])) as Joints;
       hips.position.y = j.hip; hips.rotation.x = j.tilt; torso.rotation.x = j.lean;
       legL.top.rotation.x = j.legL; legR.top.rotation.x = j.legR; legL.knee.rotation.x = j.kneeL; legR.knee.rotation.x = j.kneeR;
       armL.top.rotation.x = j.armL; armR.top.rotation.x = j.armR; armL.elbow.rotation.x = j.elbowL; armR.elbow.rotation.x = j.elbowR;
+      armL.top.rotation.z = gown ? -0.13 : -0.12; armR.top.rotation.z = -armL.top.rotation.z;
+      const up = Math.max(0, (j.legL + j.legR) / 2), wide = Math.abs(j.legL - j.legR) / 2;
+      skirt.rotation.x = up * 0.88; skirt.scale.set(1, 1, 1 + wide * 0.5 - up * 0.2);
       duvet.visible = pose === "lie" && k > 0.9;
     },
   };

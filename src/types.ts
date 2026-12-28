@@ -27,10 +27,10 @@ export type Home = {
 };
 /** What someone does from a time (minutes after midnight): an activity's id. */
 export type RoutineStep = { at: number; act: string };
-export type Routine = { people: { name: string; steps: RoutineStep[] }[] };
+export type Routine = { people: { name: string; /** How their figure is drawn (src/person3d.ts). */ look?: "shirt" | "dress"; steps: RoutineStep[] }[] };
 
 /** A piece of furniture's spot in the 3D view: its centre on the plan (mm), turned `rot` degrees (0, 90, 180, 270). */
-export type Place3D = { room: string; x: number; y: number; rot: number; hidden?: boolean; /** Which plan it was arranged on (PLAN_VERSION in src/fitout3d.ts); older spots give way to a newer plan's. */ plan?: number };
+export type Place3D = { room: string; x: number; y: number; rot: number; hidden?: boolean; /** What stands here instead: an id from the furniture library (src/library.ts). */ model?: string | null; /** Which plan it was arranged on (PLAN_VERSION in src/fitout3d.ts); older spots give way to a newer plan's. */ plan?: number };
 
 /** A map pin, and the place it was put there for: the postal code, or the address without its unit. */
 export type Pin = { lat: number; lng: number; for: string };
@@ -163,6 +163,7 @@ export type Product = {
   rooms?: ProductPlace[];
     specs?: string; size?: string; /** Width × depth × height (mm) for the 3D view, when `size` doesn't say. */ dims?: { w: number; d: number; h: number };
   /** How its 3D model is built (src/shapes3d.ts). Set once it's been put in the 3D view, which then shows it even while considering. */ shape3d?: Shape3D; colour?: string; warranty?: string; deliveryOn?: string;
+  /** Its own 3D model file (.glb) we uploaded: an image id. */ model3d?: string;
   dislikes?: string; notes?: string; images: string[];
   /** Types of this item to choose between (e.g. pedestal vs vanity basin), each with short pros and cons. */
   types?: ProductType[];
@@ -179,7 +180,7 @@ export type CheckOption = { id: string; name: string; state: CheckState; /** Ide
 export type CheckItem = { id: string; roomId: string; title: string; state: CheckState; options: CheckOption[]; /** Ideas about the item as a whole. */ ideaIds?: string[]; /** Nested under another item (e.g. Sofa material under Sofa); "" or missing at the top. */ parentId?: string; notes?: string; order: number; by?: string; createdAt: number };
 
 /** A piece in a saved layout: where it stands on the plan (mm, its middle), how it's turned and its size; `off` when hidden. */
-export type LayoutPiece = { k: string; label: string; cat: string; room: string; x: number; y: number; rot: number; w: number; d: number; h: number; off?: boolean };
+export type LayoutPiece = { k: string; label: string; cat: string; room: string; x: number; y: number; rot: number; w: number; d: number; h: number; off?: boolean; /** From the furniture library. */ lib?: string };
 /** The whole flat's layout as saved from the 3D view. */
 export type LayoutVersion = { id: string; createdAt: number; by?: string; note?: string; yardOpen: boolean; pieces: LayoutPiece[] };
 

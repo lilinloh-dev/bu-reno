@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-28
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 31 | 31 | 0 |
+| Frontend — Pages & Navigation | 32 | 32 | 0 |
 | Frontend — UI & Interactions | 64 | 64 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-28
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **204** | **203** | **1** |
+| **Total** | **205** | **204** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -59,6 +59,8 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/model3d.ts`, `src/toilet3d.ts` · Added 2026-12-24
 - **3D view: floor fans and their wind** (`live`, user) — A Shark TurboBlade TF200SM in the living room and master bedroom, sweeping 90°, with its wind drawn as a blue gradient (strong near, faint far), a line every metre and moving streaks, stopped by walls and tall furniture. Moves with the fan in Arrange; switched off in Layers (reno.3dWind). _Strength is an estimate that fades to nothing at 8.5 m, not a measured airflow._
   Files: `src/fitout3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts` · Added 2026-12-24
+- **3D view: Furniture library** (`live`, user) — 🛋 Furniture library: 110 real makers' 3D models, five of each of 22 types, together with our own Buy list, with search, room filters, and pictures or a table of sizes. Add one to the best free spot, or tap a piece in the flat and choose ⇄ Replace to see others of its type; a whole set of chairs changes at once, and Undo or the original brings the old one back. Tapping a piece shows its details, its shop page and a search for similar ones in Singapore. Our own items can have their .glb model attached. _Models from Amazon Berkeley Objects (CC BY 4.0), mostly sold in the US and UK. Replacements are saved in the home's layout, not on the Buy list. Uploaded models aren't on the share link._
+  Files: `src/library.ts`, `src/data/furniture.json`, `src/cad3d.ts`, `src/views/Library.tsx`, `src/views/Room3D.tsx`, `src/views/AddFurniture.tsx`, `src/furniture3d.ts`, `public/furniture/CREDITS.md`, `server/api.mts` · Added 2026-12-28
 - **3D view: hands-on guide to moving** (`live`, user) — Teaches the 3D view one gesture at a time: turn, zoom, slide, hold on a piece for its details, open and shut a door, walk through, walk around. Each step waits until you do it for real, says well done, then shows the next; a ring marks something to try it on. Wording follows touch or mouse. Back, Skip and ✕ (or Esc) any time. Starts by itself the first time the 3D view is opened on a device (reno.3dGuide), on the mood board's share link too, and again from Tools » 👆 How to move.
   Files: `src/views/Guide3D.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: hold on a piece for its details** (`live`, user) — Hold on any piece (about half a second) to see a card with its brand, model, price, status, specs and shop link from the Buy list item it stands for (or a note that it has none yet), its size and where it came from, with a Hide button and Undo. A tap only opens or closes doors, drawers and curtains, and closes an open card.
@@ -67,7 +69,7 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: look out of the windows** (`live`, user) — From inside the 3D flat, the windows look out on the estate from our own storey: Parc Meadow's blocks, carparks, linkways, porches, roads and trees, and the blocks beyond. 🪟 Window view lists the bedroom and living room windows with the block each one faces and how far it is, and stands you at the one you pick. The estate can be switched off and its block names on (reno.3dEstate, reno.3dShowBlocks). The storey comes from the unit number in the home's address. On the mood board's share link too, unless the map and address are hidden there. _Block outlines traced from OneMap; storeys, linkways and gardens from the site plan in HDB's sales brochure. Heights, colours and most trees are approximate, blocks outside the precinct are all drawn 14 storeys high, and the future high-rise site to the west is shown empty._
   Files: `src/estate3d.ts`, `src/data/estate.json`, `src/views/Room3D.tsx`, `src/styles.css`, `src/sharedFlat.ts` · Added 2026-12-28
-- **3D view: Morning routine** (`live`, user) — 🚶 Routine plays the morning with two animated figures: they sleep, get up, use the bathrooms, dress, cook, eat and leave, walking round the furniture and using the doors, lids and curtains. Play, pause, 2× speed, a time slider, follow one of them, dots on the walk-through map, and a warning when both need the same thing at once. Names, times and steps can be changed and are saved for both of us. _Starts from an example morning. Not on the mood board's share link._
+- **3D view: Morning routine** (`live`, user) — 🚶 Routine plays the morning with two animated figures drawn like us (a black shirt and khakis, a coral dress and long hair; which is whose can be changed): they sleep, get up, use the bathrooms, dress, cook, eat and leave, walking round the furniture and using the doors, lids and curtains. Play, pause, 2× speed, a time slider, follow one of them, dots on the walk-through map, and a warning when both need the same thing at once. Names, times and steps can be changed and are saved for both of us. _Starts from an example morning. Not on the mood board's share link._
   Files: `src/routine3d.ts`, `src/person3d.ts`, `src/views/RoutinePanel.tsx`, `src/views/PlayBar.tsx`, `src/views/Room3D.tsx`, `src/walk3d.ts` · Added 2026-12-28
 - **3D view: open cabinets, drawers and curtains** (`live`, user) — Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it. Both bathrooms have HDB's two-panel folding door from the virtual tour, which folds and unfolds when tapped. Tap a toilet to lift its lid.
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/views/Room3D.tsx`, `src/toilet3d.ts` · Added 2026-12-24
@@ -483,6 +485,8 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-28 — 3D view: furniture library with 110 real 3D models, shop links, and replacing any piece with others of its type
+- 2026-12-28 — Morning routine: the two figures look like us
 - 2026-12-28 — 3D view: play our morning routine with two animated figures
 - 2026-12-28 — 3D view: 2D plan in place of the view from above; Sunlight shrinks to a slim bar while playing
 - 2026-12-28 — 3D view: a Christmas film plays on the TV

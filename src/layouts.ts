@@ -6,7 +6,7 @@ import type { AppState, LayoutPiece, LayoutVersion } from "./types";
 /** Saved versions of the flat's layout (the 3D view's pieces and where they stand), and what changed between two. */
 
 export const layoutPieces = (placed: Piece[], off: Set<string>): LayoutPiece[] => placed.map((p) => ({
-  k: p.key, label: p.label, cat: p.cat, room: p.room, x: Math.round(p.x), y: Math.round(p.y), rot: p.rot, w: Math.round(p.w), d: Math.round(p.d), h: Math.round(p.h), ...(off.has(p.key) ? { off: true } : {}),
+  k: p.key, label: p.label, cat: p.cat, room: p.room, x: Math.round(p.x), y: Math.round(p.y), rot: p.rot, w: Math.round(p.w), d: Math.round(p.d), h: Math.round(p.h), ...(p.lib ? { lib: p.lib.id } : {}), ...(off.has(p.key) ? { off: true } : {}),
 }));
 
 /** Oldest first: the first is version 1. */
@@ -27,7 +27,7 @@ export function changesBetween(a: Pick<LayoutVersion, "pieces" | "yardOpen">, b:
   for (const to of b.pieces) {
     const from = was.get(to.k), { label } = to;
     if (!from) { out.push({ kind: "added", label, text: `Added in ${names(to.room)}`, to }); continue; }
-    const said: string[] = [], moved = way(from, to), turn = (((to.rot - from.rot) % 360) + 360) % 360;
+    const said: string[] = from.lib !== to.lib ? [`replaced ${from.label}`] : [], moved = way(from, to), turn = (((to.rot - from.rot) % 360) + 360) % 360;
     if (from.room !== to.room) said.push(`moved from ${names(from.room)} to ${names(to.room)}`);
     else if (moved) said.push(`moved ${moved}`);
     if (turn) said.push(`turned ${turn > 180 ? 360 - turn : turn}° ${turn > 180 ? "anticlockwise" : "clockwise"}`);
