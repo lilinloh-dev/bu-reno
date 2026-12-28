@@ -40,7 +40,17 @@ export const FIGURES: Record<"shirt" | "dress", Look> = {
   dress: { label: "Coral dress, long hair", tall: 1.63, build: 0.92, skin: "#e2b08c", hair: "#2a1a13", top: "#e8566a", legs: "#e2b08c", shoe: "#f7f2ea", night: "#efc4c6" },
 };
 
-export type Figure = { root: THREE.Group; tall: number; /** Puts them in a pose: `k` of the way into it from standing, or walking once they've `walked` some way (m). */ set: (pose: Pose, seat: number | undefined, k: number, walked: number | null, t: number) => void; dress: (dressed: boolean) => void; mug: THREE.Object3D };
+/** How far below the top of the head the eyes are, m. */
+const BROW = 0.11;
+export const eyesOf = (which: "shirt" | "dress") => FIGURES[which].tall - BROW;
+/** Where their eyes are in a pose: how high (m), how far behind the hips (m) and how far up they look. */
+export function eyesIn(which: "shirt" | "dress", pose: Pose, seat: number | undefined, k: number) {
+  const up = eyesOf(which), sit = seat === undefined ? up : seat / 1000 + 0.09 + up - (HIP * FIGURES[which].tall) / 1.65;
+  const lying = pose === "lie", to = lying ? (seat ?? 0) / 1000 + 0.3 : sit;
+  return { high: up + (to - up) * k, back: lying ? 0.66 * k : 0, tilt: lying ? 0.75 * k : -0.1 - (seat === undefined ? 0 : 0.12 * k) };
+}
+
+export type Figure = { root: THREE.Group; /** Hidden when we look through their eyes. */ head: THREE.Object3D; tall: number; /** Puts them in a pose: `k` of the way into it from standing, or walking once they've `walked` some way (m). */ set: (pose: Pose, seat: number | undefined, k: number, walked: number | null, t: number) => void; dress: (dressed: boolean) => void; mug: THREE.Object3D };
 
 export function makeFigure(which: "shirt" | "dress"): Figure {
   const look = FIGURES[which], b = look.build, size = look.tall / 1.65, gown = which === "dress";
@@ -146,7 +156,7 @@ export function makeFigure(which: "shirt" | "dress"): Figure {
   };
   dress(false);
   return {
-    root, dress, mug, tall: look.tall,
+    root, head, dress, mug, tall: look.tall,
     set(pose, seat, k, walked, t) {
       const from = walked === null ? STAND : stride(walked), to = k > 0 ? joints(pose, seat === undefined ? undefined : seat / 1000 / size, t) : from;
       const j = Object.fromEntries((Object.keys(from) as (keyof Joints)[]).map((n) => [n, from[n] + (to[n] - from[n]) * k])) as Joints;

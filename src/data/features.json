@@ -271,7 +271,7 @@
     {
       "id": "room-3d-routine",
       "name": "3D view: Morning routine",
-      "description": "🚶 Routine plays the morning with two animated figures drawn like us (a black shirt and khakis, a coral dress and long hair; which is whose can be changed): they sleep, get up, use the bathrooms, dress, cook, eat and leave, walking round the furniture and using the doors, lids and curtains. Play, pause, 2× speed, a time slider, follow one of them, dots on the walk-through map, and a warning when both need the same thing at once. Names, times and steps can be changed and are saved for both of us.",
+      "description": "🚶 Routine plays the morning with two animated figures drawn like us (a black shirt and khakis, a coral dress and long hair; which is whose can be changed): they sleep, get up, use the bathrooms, dress, cook, eat and leave, walking round the furniture and using the doors, lids and curtains. Play, pause, 2× speed, a time slider, follow one of them, dots on the walk-through map, and a warning when both need the same thing at once. Names, times and steps can be changed and are saved for both of us. 👁 Walk as either of us: the walk-through is from that person's eye level, and while the routine plays it goes along seeing what they see (drag to look about, push the stick to walk off).",
       "files": [
         "src/routine3d.ts",
         "src/person3d.ts",
@@ -3096,6 +3096,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-28",
+      "summary": "3D view: walk through as either of us, from their eye level or through their eyes in the routine"
+    },
     {
       "date": "2026-12-28",
       "summary": "3D view: furniture library with 110 real 3D models, shop links, and replacing any piece with others of its type"

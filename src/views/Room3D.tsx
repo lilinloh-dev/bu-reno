@@ -29,8 +29,8 @@ import { clock, dateOf, dayOf, isLit, litShare, spots, sunAt, sunDir, sunnyHours
 import { buildEstate, facing, floorHeight, storeyOf } from "../estate3d";
 import { unitOf } from "../place";
 import { christmasFilm } from "../christmas3d";
-import { makeFigure } from "../person3d";
-import { COLOURS, doorsAt, personAt, planRoutine, playOn, routineOf } from "../routine3d";
+import { eyesIn, eyesOf, makeFigure } from "../person3d";
+import { COLOURS, doorsAt, personAt, planRoutine, playOn, routineOf, type Person } from "../routine3d";
 import PlayBar from "./PlayBar";
 import RoutinePanel from "./RoutinePanel";
 import type { AppState, Place3D, Product } from "../types";
@@ -898,6 +898,9 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   useEffect(() => { localStorage.setItem("reno.3dRoutineSun", daylight ? "on" : "off"); }, [daylight]);
   /** Whose steps the view keeps to. */
   const [follow, setFollow] = useState<number | null>(null);
+  /** Walking as one of us: the view is from their eye level. */
+  const [pov, setPov] = useState<number | null>(() => { const p = localStorage.getItem("reno.3dPov"); return !isGuest() && (p === "0" || p === "1") ? +p : null; });
+  useEffect(() => { localStorage.setItem("reno.3dPov", `${pov}`); }, [pov]);
   const peopleDots = useRef<SVGGElement>(null);
   /** The Christmas film on the TV. */
   const [film, setFilm] = useState(() => localStorage.getItem("reno.3dFilm") !== "off");
@@ -938,8 +941,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   const scrub = (min: number) => { routineAt.current = min; setRoutineMin(min); };
   useEffect(() => { if (plan && (routineAt.current < plan.from || routineAt.current > plan.to)) scrub(plan.from); }, [plan]);
   const looks = routine.people.map((p, i) => p.look ?? (i ? "dress" : "shirt")) as ("shirt" | "dress")[];
-  const routineNow = useRef({ looks, plan, playing, fast, follow, focus: focus as string | null });
-  routineNow.current = { looks, plan, playing: playing && routineOn, fast, follow, focus: flat || walk ? null : focus };
+  const routineNow = useRef({ looks, pov, plan, playing, fast, follow, focus: focus as string | null });
+  routineNow.current = { looks, pov, plan, playing: playing && routineOn, fast, follow, focus: flat || walk ? null : focus };
   /** The piece held on, and where on the view: its card opens there. And the one just hidden from its card. */
   const [picked, setPicked] = useState<{ key: string; x: number; y: number } | null>(null);
   const [justHid, setJustHid] = useState<Piece | null>(null);
@@ -962,7 +965,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   useEffect(() => { if (layers) { setArrange(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setShowFurniture(true); setShowInfo(true); } else setSelected(null); }, [layers]);
   useEffect(() => { if (sunOn) { setArrange(false); setMeasure(false); setLayers(false); setRoutineOn(false); setLookOut(false); setShowInfo(true); } }, [sunOn]);
   useEffect(() => {
-    setFollow(null);
+    setFollow(routineOn && walk ? pov : null);
     if (!routineOn) return;
     setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setLookOut(false); setShowFurniture(true); setShowInfo(true);
     if (!flat && !walk) { setView("overview"); setFocus(WHOLE_FLAT); }
@@ -1055,6 +1058,27 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       enter(id);
     };
     let coneFov = 0;
+    /** Seeing through someone's eyes in the routine: whose, and which way they faced a moment ago. */
+    let ride: { who: number; yaw: number; tilt: number } | null = null, off: [number, number] = [0, 0], eyes = EYE;
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    const rideWith = (who: number, p: Person, dt: number) => {
+      const { looks: as, playing } = routineNow.current, at = eyesIn(as[who], p.pose, p.seat, p.k), start = ride?.who !== who;
+      if (start) { me.yaw = p.yaw; me.pitch = at.tilt; eyes = at.high; } else { me.yaw += wrap(p.yaw - ride!.yaw); me.pitch += at.tilt - ride!.tilt; }
+      ride = { who, yaw: p.yaw, tilt: at.tilt };
+      // Looking about by dragging, then slowly back to the way they're facing.
+      if (playing && !looks.size) { const k = 1 - Math.exp(-0.9 * dt); me.yaw += wrap(p.yaw - me.yaw) * k; me.pitch += (at.tilt - me.pitch) * k; }
+      const back = (at.back - 0.09) * 1000;
+      me.x = p.x - Math.sin(p.yaw) * back; me.y = p.y + Math.cos(p.yaw) * back; off = p.stand;
+      eyes += (at.high - eyes) * (1 - Math.exp(-12 * dt));
+      const id = roomAt(p.stand);
+      if (id) enter(id);
+      lookOutFrom();
+    };
+    const lookOutFrom = () => {
+      camera.position.copy(room.P(me.x, me.y)).setY(eyes);
+      camera.rotation.set(me.pitch, -me.yaw, 0, "YXZ");
+      you.current?.setAttribute("transform", `translate(${me.x} ${me.y}) rotate(${(me.yaw * 180) / Math.PI})`);
+    };
     const walkOn = (dt: number) => {
       const on = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0);
       // Turning and looking up or down slow as you zoom in, so the picture moves at the same pace.
@@ -1065,6 +1089,8 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
       let side = on("KeyD") - on("KeyA") + stick.current.x;
       const push = Math.hypot(ahead, side);
       if (push > 1) { ahead /= push; side /= push; }
+      // Walking off by yourself, from where they stood.
+      if (ride && (push || routineNow.current.follow !== ride.who || !routineNow.current.plan)) { ride = null; [me.x, me.y] = off; setFollow(null); }
       if (push) {
         const step = (on("ShiftLeft", "ShiftRight") ? 3 : 1.5) * 1000 * dt, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
         const to = walkStep([me.x, me.y], (ahead * sin + side * cos) * step, (side * sin - ahead * cos) * step, live.current.showFurniture ? live.current.shown : [], live.current.yardOpen);
@@ -1073,9 +1099,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         const id = roomAt(to);
         if (id) enter(id);
       }
-      camera.position.copy(room.P(me.x, me.y)).setY(EYE);
-      camera.rotation.set(me.pitch, -me.yaw, 0, "YXZ");
-      you.current?.setAttribute("transform", `translate(${me.x} ${me.y}) rotate(${(me.yaw * 180) / Math.PI})`);
+      if (!ride) { const { pov: as, looks: l } = routineNow.current; eyes += ((as === null ? EYE : eyesOf(l[as])) - eyes) * (1 - Math.exp(-6 * dt)); lookOutFrom(); }
       const wide = Math.round((Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) * 360) / Math.PI);
       if (cone.current && (wide !== coneFov || !cone.current.dataset.fov)) { cone.current.setAttribute("d", conePath((coneFov = wide))); cone.current.dataset.fov = `${wide}`; }
     };
@@ -1468,6 +1492,9 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         const p = personAt(plan, i, t), dot = peopleDots.current?.children[i] as SVGElement | undefined;
         const here = p && !p.out && (!only || roomAt([p.x, p.y]) === only);
         f.root.visible = !!here;
+        const seeing = walk && follow === i;
+        f.head.visible = !seeing;
+        if (tags[i].sprite) tags[i].sprite!.visible = !seeing;
         dot?.setAttribute("visibility", here ? "visible" : "hidden");
         key += p ? `${p.act.id}${p.walkingTo}${p.out}/` : "/";
         if (!p || !here) return;
@@ -1490,6 +1517,7 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         const h = 0.062 * Math.tan((camera.fov * Math.PI) / 360), was = tag.sprite!.scale;
         was.set((h * was.x) / was.y, h, 1);
         tag.sprite!.position.y = p.seat === undefined ? f.tall + 0.14 : (p.seat / 1000 + f.tall * 0.6) * p.k + (f.tall + 0.14) * (1 - p.k);
+        if (seeing) { tag.sprite!.visible = false; rideWith(i, p, dt); }
         if (follow === i && !walk) {
           // The view goes along with them, closing in at first.
           const k = 1 - Math.exp(-5 * dt), far = camera.position.distanceTo(controls.target);
@@ -1730,14 +1758,14 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
   }
   function pickRoom(id: string) {
     if (!walk) return setFocus(id);
-    if (id !== WHOLE_FLAT) return api.current?.goTo(id);
+    if (id !== WHOLE_FLAT) { setFollow(null); return api.current?.goTo(id); }
     setFocus(id);
     setView("overview");
   }
 
   function standAt(w: SunWindow) {
     setShowEstate(true);
-    if (walk) return api.current?.goToWindow(w);
+    if (walk) { setFollow(null); return api.current?.goToWindow(w); }
     toWindow.current = w;
     pickView("walk");
   }
@@ -1888,12 +1916,16 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
             {plan.people.map((p, i) => {
               const now = personAt(plan, i, routineMin);
               return (
-                <button key={i} className={follow === i ? "on" : ""} aria-pressed={follow === i} disabled={walk} onClick={() => setFollow(follow === i ? null : i)} title={walk ? undefined : `Follow ${p.name}`}>
+                <button key={i} className={follow === i ? "on" : ""} aria-pressed={follow === i} onClick={() => { setFollow(follow === i ? null : i); if (walk) setPov(i); }} title={walk ? `See through ${p.name}'s eyes` : `Follow ${p.name}`}>
                   <i style={{ background: COLOURS[i] }} /><b>{p.name}</b> <span>{!now ? "Nothing yet" : now.out ? "👋 Out" : `${now.act.icon} ${now.act.label}`}</span>
                 </button>
               );
             })}
           </div>
+          {!walk && <div className="play-pov">
+            <span>👁 Walk as</span>
+            {plan.people.map((p, i) => <button key={i} title={`See it through ${p.name}'s eyes`} onClick={() => { setPov(i); setFollow(i); pickView("walk"); }}>{p.name}</button>)}
+          </div>}
         </PlayBar>
       ))}
       {!guide && !bar && <footer className="tour-foot">
@@ -1901,6 +1933,12 @@ export default function Room3D({ roomId, piece, onClose }: { roomId: string; /**
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>}
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}
+      {walk && !error && !bar && !isGuest() && (
+        <div className="walk-as" role="group" aria-label="Walk as">
+          <span>👁 Walk as</span>
+          {routine.people.map((p, i) => <button key={i} className={pov === i ? "on" : ""} aria-pressed={pov === i} title={`From ${p.name}'s eye level`} onClick={() => setPov(pov === i ? null : i)}>{p.name}</button>)}
+        </div>
+      )}
       {walk && !error && <Stick to={stick.current} />}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>

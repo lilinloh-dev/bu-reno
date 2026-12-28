@@ -239,7 +239,7 @@ export function playOn(plan: Plan, t: number, secs: number) {
   return Math.min(t, plan.to);
 }
 
-export type Person = { x: number; y: number; yaw: number; /** How far into the pose (0 = standing or walking). */ k: number; /** How far they've walked, mm; null when not walking. */ walked: number | null; act: Activity; pose: Pose; seat?: number; walkingTo: boolean; dressed: boolean; out: boolean };
+export type Person = { x: number; y: number; yaw: number; /** How far into the pose (0 = standing or walking). */ k: number; /** How far they've walked, mm; null when not walking. */ walked: number | null; act: Activity; pose: Pose; seat?: number; walkingTo: boolean; dressed: boolean; out: boolean; /** The clear floor by where they are. */ stand: Pt };
 
 const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const smooth = (k: number) => k * k * (3 - 2 * k);
@@ -262,14 +262,14 @@ export function personAt(plan: Plan, who: number, t: number): Person | null {
   const { stops } = plan.people[who];
   if (!stops.length) return null;
   const i = Math.max(0, stops.filter((q) => q.go <= t).length - 1), s = stops[i], was = stops[i - 1];
-  const dressed = stops.slice(0, i + 1).some((q) => q.act.dressed && t >= q.settled), base = { act: s.act, pose: s.act.pose, seat: s.act.seat, dressed, out: false };
+  const dressed = stops.slice(0, i + 1).some((q) => q.act.dressed && t >= q.settled), base = { act: s.act, pose: s.act.pose, seat: s.act.seat, dressed, out: false, stand: s.stand };
   if (was && t < s.walk) {
     const k = smooth((s.walk - t) / SETTLE);
-    return { ...base, act: s.act, pose: was.act.pose, seat: was.act.seat, x: was.stand[0] + (was.hips[0] - was.stand[0]) * k, y: was.stand[1] + (was.hips[1] - was.stand[1]) * k, yaw: turnTo(heading(s, 0), was.yaw, k), k, walked: null, walkingTo: true };
+    return { ...base, stand: was.stand, act: s.act, pose: was.act.pose, seat: was.act.seat, x: was.stand[0] + (was.hips[0] - was.stand[0]) * k, y: was.stand[1] + (was.hips[1] - was.stand[1]) * k, yaw: turnTo(heading(s, 0), was.yaw, k), k, walked: null, walkingTo: true };
   }
   if (was && t < s.there) {
     const far = ((t - s.walk) / MIN) * PACE, [x, y] = along(s.path, far);
-    return { ...base, x, y, yaw: heading(s, far), k: 0, walked: far, walkingTo: true };
+    return { ...base, stand: [x, y], x, y, yaw: heading(s, far), k: 0, walked: far, walkingTo: true };
   }
   const k = was ? smooth(Math.min(1, (t - s.there) / SETTLE)) : 1;
   return { ...base, x: s.stand[0] + (s.hips[0] - s.stand[0]) * k, y: s.stand[1] + (s.hips[1] - s.stand[1]) * k, yaw: was ? turnTo(heading(s, s.long), s.yaw, k) : s.yaw, k, walked: null, walkingTo: false, out: !!s.act.out && t > s.settled + SETTLE };
