@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-28",
+  "lastUpdated": "2026-12-31",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -1285,6 +1285,22 @@
       "notes": "PDF support added 2026-12-10. Folders added 2026-12-25."
     },
     {
+      "id": "checklist-questions",
+      "name": "Questions to help decide a checklist item",
+      "category": "Frontend — UI & Interactions",
+      "description": "Any room checklist item can hold questions to talk through before deciding, grouped under headings, each with what to consider. Type our answer under a question (saved when you leave the box) and pick the type it points to; a tally shows which types the answers favour. ★ marks the questions that matter most. Add, rename and remove questions; a closed item shows how many are answered (❓ 2/11). Claude can add questions and answers through save_checklist_item.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/Checklist.tsx",
+        "src/types.ts",
+        "src/styles.css",
+        "server/lib/tools.mts"
+      ],
+      "addedOn": "2026-12-31"
+    },
+    {
       "id": "render-refine",
       "name": "Refine a render",
       "category": "Frontend — UI & Interactions",
@@ -2097,7 +2113,7 @@
       "id": "mcp-save-checklist-item",
       "name": "Tool: save_checklist_item",
       "category": "Backend — MCP / Agent Tools",
-      "description": "Add or update a room checklist item, found by id or by room and title: state (yes, no, open), notes, under (nest under another item by title; \"\" for the top), addOptions, tick, strikeOut, removeOptions (option names, matched case-insensitively; ticking a missing one adds it).",
+      "description": "Add or update a room checklist item, found by id or by room and title: state (yes, no, open), notes, under (nest under another item by title; \"\" for the top), addOptions, tick, strikeOut, removeOptions (option names, matched case-insensitively; ticking a missing one adds it). questions adds or updates questions by their text (group, hint, key, answer, pointsTo an option); removeQuestions deletes them.",
       "audience": "user",
       "status": "live",
       "layer": "backend",
@@ -2259,7 +2275,7 @@
       "id": "data-checklist",
       "name": "Checklist collection",
       "category": "Data & Database",
-      "description": "Room checklist items are a collection (checklist) like the others: room, title, state (open, yes, no), options (name and state each), notes and order. Included in backups.",
+      "description": "Room checklist items are a collection (checklist) like the others: room, title, state (open, yes, no), options (name and state each), questions (text, group, hint, answer and the option it leans to), notes and order. Included in backups.",
       "audience": "internal",
       "status": "live",
       "layer": "backend",
@@ -3178,6 +3194,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-31",
+      "summary": "Room checklist: questions to help decide each item, with our answers and which type they point to"
+    },
     {
       "date": "2026-12-28",
       "summary": "3D view: the Christmas film plays on the TV itself, not the panel or cabinet beside it"

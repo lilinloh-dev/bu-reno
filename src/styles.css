@@ -1038,6 +1038,25 @@ small.due { color: var(--red); font-weight: 650; }
   .ck-options { grid-template-columns: 1fr; }
 }
 
+/* Questions that help decide a checklist item. */
+.ck-qs { margin-top: .8rem; max-width: 720px; }
+.ck-qs h4 { margin: 0 0 .3rem; font-size: .92rem; }
+.ck-qs h4 .muted { font-weight: 400; font-size: .82rem; margin-left: .3rem; }
+.ck-qs h5 { margin: .7rem 0 .1rem; font-size: .8rem; color: var(--muted); }
+.ck-qs ul { list-style: none; margin: 0 0 .5rem; padding: 0; }
+.ck-q { padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.ck-q-head { display: flex; align-items: flex-start; gap: .35rem; }
+.ck-q-text { flex: 1; min-width: 0; font-size: .92rem; font-weight: 600; }
+.ck-q-key { padding: 0 .2rem; color: var(--muted); }
+.ck-q-key.on { color: var(--accent); }
+.ck-q-hint { margin: .1rem 0 .35rem 1.7rem; font-size: .85rem; }
+.ck-q-answer { display: flex; align-items: flex-start; gap: .4rem; margin-left: 1.7rem; }
+.ck-q-answer textarea { flex: 1; min-width: 0; min-height: 34px; padding: .4rem .6rem; font-size: .9rem; resize: vertical; field-sizing: content; }
+.ck-q.done textarea { border-color: var(--green); }
+.ck-q-answer select { width: 150px; flex: none; min-height: 34px; padding: .2rem .4rem; font-size: .82rem; }
+.ck-q-tally { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 .3rem; font-size: .88rem; }
+@media (max-width: 760px) { .ck-q-hint, .ck-q-answer { margin-left: 0; } .ck-q-answer { flex-wrap: wrap; } .ck-q-answer textarea { flex-basis: 100%; } }
+
 /* Ideas linked to checklist items and types, by dragging an idea card onto them. */
 .card.idea[draggable] { cursor: grab; }
 .card.idea.dragging { opacity: .45; }

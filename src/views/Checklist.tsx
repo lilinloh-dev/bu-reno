@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { imgUrl, remove, save, uid, useApp } from "../store";
-import type { CheckItem, CheckOption, CheckState, Idea, Product, Room } from "../types";
+import type { CheckItem, CheckOption, CheckQuestion, CheckState, Idea, Product, Room } from "../types";
 import { confirmDelete, EditableText } from "../ui";
 import { kindFor, suggestOptions, templateFor } from "../checklist";
 import { inRoom } from "./Products";
@@ -92,6 +92,68 @@ function moveItem(all: CheckItem[], id: string, target: CheckItem, where: Where)
   save("checklist", { ...item, parentId, order });
 }
 
+const isAnswered = (q: CheckQuestion) => !!(q.answer?.trim() || q.leanId);
+
+/** One question: what to consider, our answer (saved when you leave the box) and the type it points to. */
+function Question({ q, options, onChange, onRemove }: { q: CheckQuestion; options: CheckOption[]; onChange: (p: Partial<CheckQuestion>) => void; onRemove: () => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const lean = options.some((o) => o.id === q.leanId) ? q.leanId : "";
+  return (
+    <li className={`ck-q${isAnswered(q) ? " done" : ""}`}>
+      <div className="ck-q-head">
+        <button type="button" className={`icon ck-q-key${q.key ? " on" : ""}`} aria-pressed={!!q.key} aria-label={`Matters most: ${q.text}`} title={q.key ? "Matters most" : "Mark as mattering most"} onClick={() => onChange({ key: !q.key })}>{q.key ? "★" : "☆"}</button>
+        <EditableText className="ck-q-text" value={q.text} label="Question" onSave={(text) => onChange({ text })} />
+        <button type="button" className="icon ck-del" aria-label={`Remove question: ${q.text}`} title="Remove" onClick={() => { if (!isAnswered(q) || confirmDelete(`"${q.text}" and its answer`)) onRemove(); }}>×</button>
+      </div>
+      {q.hint && <p className="muted ck-q-hint">{q.hint}</p>}
+      <div className="ck-q-answer">
+        <textarea rows={1} value={draft ?? q.answer ?? ""} placeholder="Our answer…" aria-label={`Our answer: ${q.text}`}
+          onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null && draft !== (q.answer || "")) onChange({ answer: draft }); setDraft(null); }} />
+        {options.length > 0 && (
+          <select className="compact" value={lean} aria-label={`Points to: ${q.text}`} onChange={(e) => onChange({ leanId: e.target.value })}>
+            <option value="">Points to…</option>
+            {options.map((o) => <option key={o.id} value={o.id}>→ {o.name}</option>)}
+          </select>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** Questions to talk through before deciding, grouped, with a count of the types our answers point to. */
+function Questions({ item, onSave }: { item: CheckItem; onSave: (questions: CheckQuestion[]) => void }) {
+  const [adding, setAdding] = useState("");
+  const questions = item.questions || [];
+  const groups = [...new Set(questions.map((q) => q.group || ""))];
+  const tally = item.options.map((o) => ({ name: o.name, n: questions.filter((q) => q.leanId === o.id).length })).filter((t) => t.n).sort((a, b) => b.n - a.n);
+  const add = () => {
+    const text = adding.trim();
+    if (!text) return;
+    onSave([...questions, { id: uid(), text, group: groups[groups.length - 1] || "" }]);
+    setAdding("");
+  };
+  return (
+    <section className="ck-qs" aria-label={`Questions to help us decide on ${item.title}`}>
+      <h4>Questions to help us decide {questions.length > 0 && <span className="muted">{questions.filter(isAnswered).length} of {questions.length} answered</span>}</h4>
+      {tally.length > 0 && <p className="ck-q-tally">Our answers point to: {tally.map((t) => <span key={t.name} className="pill nice">{t.name} × {t.n}</span>)}</p>}
+      {groups.map((g) => (
+        <div key={g}>
+          {g && <h5>{g}</h5>}
+          <ul>
+            {questions.filter((q) => (q.group || "") === g).map((q) => (
+              <Question key={q.id} q={q} options={item.options} onChange={(p) => onSave(questions.map((x) => (x.id === q.id ? { ...x, ...p } : x)))} onRemove={() => onSave(questions.filter((x) => x.id !== q.id))} />
+            ))}
+          </ul>
+        </div>
+      ))}
+      <div className="ck-add">
+        <input value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="Add a question to talk through…" aria-label={`Add a question about ${item.title}`} />
+        <button type="button" disabled={!adding.trim()} onClick={add}>Add</button>
+      </div>
+    </section>
+  );
+}
+
 function Row({ item, room, products, all, hideStruck, onOpenIdea }: { item: CheckItem; room: Room; products: Product[]; all: CheckItem[]; hideStruck: boolean; onOpenIdea?: (i: Idea) => void }) {
   const { user, ideas } = useApp();
   const [moveOver, setMoveOver] = useState<Where | null>(null);
@@ -167,6 +229,7 @@ function Row({ item, room, products, all, hideStruck, onOpenIdea }: { item: Chec
           {!struck && picked.length > 0 && <span className="ck-picked">{picked.map((o) => o.name).join(", ")}</span>}
           {struck && <span className="ck-picked">Not having</span>}
           {linkedCount > 0 && <span className="ck-linked" title="Ideas linked">💡 {linkedCount}</span>}
+          {!!item.questions?.length && <span className="ck-linked" title="Questions answered">❓ {item.questions.filter(isAnswered).length}/{item.questions.length}</span>}
           {kids.length > 0 && !expanded && <span className="ck-count-sub muted">{kids.length} inside</span>}
           <span className="ck-count muted">{item.options.length ? `${item.options.length} option${item.options.length === 1 ? "" : "s"}` : ""} {expanded ? "▴" : "▾"}</span>
         </button>
@@ -196,6 +259,7 @@ function Row({ item, room, products, all, hideStruck, onOpenIdea }: { item: Chec
             <input value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addOption()} placeholder={`Add a type of ${item.title.toLowerCase()}…`} aria-label={`Add an option to ${item.title}`} />
             <button type="button" disabled={!adding.trim()} onClick={addOption}>Add</button>
           </div>
+          <Questions item={item} onSave={(questions) => put({ questions })} />
           <textarea className="ck-notes" rows={notes !== null || item.notes ? 2 : 1} value={notes ?? item.notes ?? ""} placeholder="Notes: what to consider, sizes, what we agreed…"
             onChange={(e) => setNotes(e.target.value)} onBlur={() => { if (notes !== null && notes !== (item.notes || "")) put({ notes }); setNotes(null); }} aria-label={`Notes on ${item.title}`} />
           <div className="ck-tools">

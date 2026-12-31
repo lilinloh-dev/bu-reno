@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-28
+Version 0.1.0 · Last updated 2026-12-31
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -22,7 +22,7 @@ Version 0.1.0 · Last updated 2026-12-28
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 36 | 36 | 0 |
-| Frontend — UI & Interactions | 64 | 64 | 0 |
+| Frontend — UI & Interactions | 65 | 65 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 11 | 11 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-28
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **210** | **209** | **1** |
+| **Total** | **211** | **210** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -207,6 +207,8 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `src/ui.tsx` · Added 2026-11-16
 - **Plans & documents** (`live`, user) — Upload images or PDFs; sort them into folders you name (drag a document onto a folder or use its folder menu; tap a folder's name to rename it; deleting a folder keeps its documents); rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders. _PDF support added 2026-12-10. Folders added 2026-12-25._
   Files: `src/views/Documents.tsx`, `src/pdf.ts` · Added 2026-11-16
+- **Questions to help decide a checklist item** (`live`, user) — Any room checklist item can hold questions to talk through before deciding, grouped under headings, each with what to consider. Type our answer under a question (saved when you leave the box) and pick the type it points to; a tally shows which types the answers favour. ★ marks the questions that matter most. Add, rename and remove questions; a closed item shows how many are answered (❓ 2/11). Claude can add questions and answers through save_checklist_item.
+  Files: `src/views/Checklist.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts` · Added 2026-12-31
 - **Refine a render** (`live`, user) — Follow-up instruction on a finished render ("make the cabinets darker") edits that image instead of starting again.
   Files: `src/views/Rooms.tsx`, `server/lib/render.mts` · Added 2026-11-16
 - **Render a room** (`live`, user) — Pick ideas, add direction and choose the shape (16:9, 4:3, 1:1, 3:4, 9:16) to start an AI render; shows how many idea photos and whether the floor plan will be used.
@@ -327,7 +329,7 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `server/lib/tools.mts` · Added 2026-12-10
 - **Tool: render_status** (`live`, user) — Latest renders of a room or the whole home with status and progress. Inputs: room?, limit.
   Files: `server/lib/tools.mts` · Added 2026-12-10
-- **Tool: save_checklist_item** (`live`, user) — Add or update a room checklist item, found by id or by room and title: state (yes, no, open), notes, under (nest under another item by title; "" for the top), addOptions, tick, strikeOut, removeOptions (option names, matched case-insensitively; ticking a missing one adds it).
+- **Tool: save_checklist_item** (`live`, user) — Add or update a room checklist item, found by id or by room and title: state (yes, no, open), notes, under (nest under another item by title; "" for the top), addOptions, tick, strikeOut, removeOptions (option names, matched case-insensitively; ticking a missing one adds it). questions adds or updates questions by their text (group, hint, key, answer, pointsTo an option); removeQuestions deletes them.
   Files: `server/lib/tools.mts`, `server/mcp.mts` · Added 2026-12-18
 - **Tool: save_contact** (`live`, user) — Add or update a contact. Inputs: id?, name, role, phone, email, link, notes.
   Files: `server/lib/tools.mts` · Added 2026-12-04
@@ -353,7 +355,7 @@ Version 0.1.0 · Last updated 2026-12-28
 ## Data & Database
 - **Bundled tour photos** (`live`, internal) — HDB show-flat photos for 10 rooms (6 cube faces, 4 views and thumbnails each) shipped as static files.
   Files: `public/tour`, `src/tour.ts` · Added 2026-12-09
-- **Checklist collection** (`live`, internal) — Room checklist items are a collection (checklist) like the others: room, title, state (open, yes, no), options (name and state each), notes and order. Included in backups.
+- **Checklist collection** (`live`, internal) — Room checklist items are a collection (checklist) like the others: room, title, state (open, yes, no), options (name and state each), questions (text, group, hint, answer and the option it leans to), notes and order. Included in backups.
   Files: `src/types.ts`, `server/lib/store.mts` · Added 2026-12-18
 - **D1 items table** (`live`, internal) — One row per item: items(col, id, data JSON, PRIMARY KEY (col, id)). Saves merge with SQLite json_patch inside the database, so two people saving at once don't overwrite each other.
   Files: `server/lib/store.mts` · Services: Cloudflare D1 · Added 2026-12-04
@@ -495,6 +497,7 @@ Version 0.1.0 · Last updated 2026-12-28
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-31 — Room checklist: questions to help decide each item, with our answers and which type they point to
 - 2026-12-28 — 3D view: the Christmas film plays on the TV itself, not the panel or cabinet beside it
 - 2026-12-28 — 3D view: watch how to do each maintenance task, step by step, through either person's eyes
 - 2026-12-28 — Faster app: the 3D view draws far less, and refreshing in the background no longer rebuilds it

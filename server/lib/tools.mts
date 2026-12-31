@@ -106,6 +106,10 @@ function present(col: string, item: db.Item, rooms: Map<string, string>, transcr
   if (Array.isArray(photos)) out.meetingPhotos = photos.length;
   if (Array.isArray(images)) out.photos = images.length;
   if (Array.isArray(quoteImages)) out.quotePhotos = quoteImages.length;
+  if (col === "checklist" && Array.isArray(item.questions)) {
+    const names = new Map(((item.options as Args[] | undefined) || []).map((o) => [o.id, o.name]));
+    out.questions = (item.questions as Args[]).map(({ id, leanId, ...q }) => (names.has(leanId) ? { ...q, pointsTo: names.get(leanId) } : q));
+  }
   if (typeof item.roomId === "string") { out.room = rooms.get(item.roomId) || "(deleted room)"; delete out.roomId; }
   if (Array.isArray(item.rooms)) out.rooms = (item.rooms as Args[]).map((x) => ({ room: x.roomId ? rooms.get(String(x.roomId)) || "(deleted room)" : "Whole home", qty: x.qty }));
   if ((col === "expenses" || col === "products") && !item.roomId) out.room = "Whole home";
@@ -375,7 +379,7 @@ export const TOOLS: Tool[] = [
   {
     name: "save_checklist_item",
     title: "Add or update a room checklist item",
-    description: "A room's checklist holds decisions like Fan or Bed frame, each ticked (yes: we'll have one), struck out (no: we won't) or open, with the types to choose between as options (e.g. Ceiling fan, Standing fan), each also yes / no / open. Give the id, or the room and title to find an existing item (one is added if none matches). Option names are matched case-insensitively; ticking or striking a name that isn't there adds it.",
+    description: "A room's checklist holds decisions like Fan or Bed frame, each ticked (yes: we'll have one), struck out (no: we won't) or open, with the types to choose between as options (e.g. Ceiling fan, Standing fan), each also yes / no / open. Give the id, or the room and title to find an existing item (one is added if none matches). Option names are matched case-insensitively; ticking or striking a name that isn't there adds it. An item can also hold questions that help the couple decide, each with their answer and the option it points to.",
     inputSchema: obj(withId({
       room: str("Room name, as listed by get_overview"),
       title: str("The decision, e.g. Fan, Bed frame, Curtains"),
@@ -386,6 +390,19 @@ export const TOOLS: Tool[] = [
       tick: { type: "array", items: { type: "string" }, description: "Options we want (also ticks the item)" },
       strikeOut: { type: "array", items: { type: "string" }, description: "Options we've ruled out" },
       removeOptions: { type: "array", items: { type: "string" }, description: "Options to delete" },
+      questions: {
+        type: "array",
+        description: "Questions to add or update (matched by their text; only the fields sent change, others are kept)",
+        items: obj({
+          text: str("The question, e.g. Do we want wok hei?"),
+          group: str("Heading it sits under, e.g. How we cook"),
+          hint: str("What to consider when answering, in 1-3 short sentences"),
+          key: bool("true if it matters most"),
+          answer: str("The couple's own answer. Only what they said; leave out if they haven't answered"),
+          pointsTo: str("Name of the option their answer leans towards; \"\" clears it"),
+        }, ["text"]),
+      },
+      removeQuestions: { type: "array", items: { type: "string" }, description: "Questions to delete, by their text" },
     }, "checklist item")),
     async run(a, who) {
       const roomId = a.room !== undefined ? await roomIdFor(a.room) : undefined;
@@ -408,6 +425,24 @@ export const TOOLS: Tool[] = [
       const drop = new Set(list("removeOptions").map((n) => n.toLowerCase()));
       options = options.filter((o) => !drop.has(o.name.toLowerCase()));
       const f: Args = { ...pick(a, ["state", "notes"]), options };
+      if (Array.isArray(a.questions) || list("removeQuestions").length) {
+        const gone = new Set(list("removeQuestions").map((t) => t.toLowerCase()));
+        const questions = ((existing?.questions as Args[]) || []).filter((q) => !gone.has(String(q.text).toLowerCase()));
+        for (const sent of (Array.isArray(a.questions) ? a.questions : []) as Args[]) {
+          const q = pick(sent || {}, ["text", "group", "hint", "key", "answer"]);
+          need(q.text, "Each question needs its text");
+          if (sent.pointsTo !== undefined) {
+            const name = String(sent.pointsTo ?? "").trim();
+            const o = options.find((x) => x.name.toLowerCase() === name.toLowerCase());
+            need(!name || o, `No option called "${name}" on this item. Add it with addOptions first.`);
+            q.leanId = o?.id || "";
+          }
+          const i = questions.findIndex((x) => String(x.text).toLowerCase() === String(q.text).toLowerCase());
+          if (i < 0) questions.push({ id: db.newId(), ...q });
+          else questions[i] = { ...questions[i], ...q };
+        }
+        f.questions = questions;
+      }
       if (title) f.title = title;
       if (roomId) f.roomId = roomId;
       if (list("tick").length && !a.state) f.state = "yes";
