@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-31
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 39 | 39 | 0 |
+| Frontend — Pages & Navigation | 40 | 40 | 0 |
 | Frontend — UI & Interactions | 67 | 67 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-31
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **216** | **215** | **1** |
+| **Total** | **217** | **216** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -91,6 +91,8 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `src/App.tsx` · Added 2026-11-16
 - **Each ID's own timeline (Gantt)** (`live`, user) — Every ID card has a Timeline button that opens that ID's proposed schedule for our reno as its own Gantt chart, kept apart from our to-do timeline: phases (design & quote, contract, keys & defects, permits, works, handover), drag to move or resize steps, zoom, shift all steps, add/edit/delete steps, or start from typical steps built from today and our key collection date. Cards and the table show each plan's date span. IDs also get a 'Meeting photos & sketches' field (e.g. the floor plan they marked up).
   Files: `src/views/IdTimeline.tsx`, `src/views/Gantt.tsx`, `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-12
+- **Entrance screen wall and seat** (`live`, user) — From our marked-up plan, in the 3D view: a 940 mm wall carried on from the living room carpentry so the front door doesn't look straight at the window, with a seat behind it facing the door (the morning routine puts shoes on here), and the shoe cupboard beside it.
+  Files: `src/fitout3d.ts`, `src/routine3d.ts`
 - **Furniture tab (in Rooms)** (`live`, user) — Rooms → Furniture (beside Plan & ideas and Mood board), formerly the Buy list tab: furniture and appliances being bought, with summary tiles (decided, bought, still considering, necessities to decide), status chips with counts, a filter panel, cards or a sortable table. Old #buy links open it.
   Files: `src/views/Products.tsx`, `src/views/Rooms.tsx`, `src/App.tsx` · Added 2026-12-11
 - **Gas heater pipes in the 3D view** (`live`, user) — The gas water heater's pipes, numbered in the order the water runs: gas (yellow) and cold water (blue) into the heater, then one insulated hot water main (red) under the yard's louvred window, up its end wall and through the bathroom walls at ceiling height, with a branch to the common basin, common shower, master basin and master shower. Tap one for what it is; 👁 Layers » Pipes hides them, and they're in the CAD file. A proposal: the gas and cold water points are guesses.
@@ -105,8 +107,8 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `src/views/Designers.tsx` · Added 2026-12-04
 - **Mood board share link for IDs** (`live`, user) — A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map, address and window view (shown by default); an idea can be kept off it from its edit form. A name of your choice can go in the link (/board/our-reno-<random part>); changing it doesn't break links already sent.
   Files: `src/views/MoodBoard.tsx`, `src/board.ts`, `src/App.tsx`, `server/lib/board.mts`, `server/api.mts`, `src/sharedFlat.ts`, `src/store.ts`, `src/views/Room3D.tsx`, `src/views/LayoutHistory.tsx` · Added 2026-12-15
-- **Pebble landscaping at the entrance** (`live`, user) — Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner. Kept to 14 mm high so the main and shelter doors can pass over. 👁 Layers » Landscaping hides it.
-  Files: `src/landscape3d.ts`, `src/mesh3d.ts`, `src/fitout3d.ts`
+- **Pebble landscaping at the entrance** (`live`, user) — Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner. Kept to 14 mm high so the main and shelter doors can pass over. A Totoro garden figure stands on the pebbles by the entrance seat. 👁 Layers » Landscaping hides it.
+  Files: `src/landscape3d.ts`, `src/totoro3d.ts`, `src/mesh3d.ts`, `src/fitout3d.ts`
 - **Rooms & ideas tab** (`live`, user) — The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries). A switch at the top flips between this and the mood board.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Settings section** (`live`, user) — Settings on the Home tab: account, render status, sign out, backup, and the Feature Log. Reachable from the user's name in the sidebar.
@@ -507,6 +509,8 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-31 — 3D walk-through: fixed the flashing picture that stayed on one view while the mouse turned.
+- 2026-12-31 — 3D view: the screen wall and seat inside the main door, and a Totoro on the pebbles.
 - 2026-12-31 — 3D view: pebble landscaping with stepping stones and a light strip inside the main door.
 - 2026-12-31 — 3D view: pipes from the gas water heater to both bathrooms.
 - 2026-12-31 — 3D walk-through: the view follows the mouse, W A S D still walks; Esc frees the mouse.

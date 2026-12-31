@@ -23,7 +23,7 @@ export type Part = {
   /** box (default); round = a box with soft edges of radius r; cylX / cylY = a cylinder lying along plan x / y;
    *  panel = a flat sheet at y0, facing +y; panelX = one at x0, facing -x; headboard = an upright slab across plan y
    *  with rounded top corners and a dip in the middle, edges softened by r; piping = the cord round that slab's edges. */
-  shape?: "box" | "round" | "cylX" | "cylY" | "panel" | "panelX" | "headboard" | "piping" | "prismX" | "prismY" | "prismZ" | "cylZ" | "lathe" | "tube" | "bowed" | "pebbles"; r?: number;
+  shape?: "box" | "round" | "cylX" | "cylY" | "panel" | "panelX" | "headboard" | "piping" | "prismX" | "prismY" | "prismZ" | "cylZ" | "lathe" | "tube" | "bowed" | "pebbles" | "ball"; r?: number;
   /** prismY = a flat shape of [x, z] points from y0 to y1 (prismX: [y, z], from x0 to x1), less its `hole`;
    *  prismZ = the same lying flat, [x, y] points from z0 to z1, less its `hole`; cylZ = an upright cylinder (oval if w and d differ);
    *  lathe = [radius, y] points turned round the part's middle along plan y. All in the piece's own mm. */

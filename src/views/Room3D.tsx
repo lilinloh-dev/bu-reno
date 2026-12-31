@@ -1790,9 +1790,9 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       drawnAt = now; wasBusy = busy;
       last = now;
       if (walk) walkOn(dt);
+      else controls.update();
       // The dot grows over something to click.
       if (dot.current && now - dotAt > 120 && holding()) { dotAt = now; dot.current.classList.toggle("on", !!pieceAt({ clientX: 0, clientY: 0 })); }
-      else controls.update();
       if (flatPlan) {
         // Only the heights the flat takes up, so near things don't flicker with far ones.
         camera.near = Math.max(1, camera.position.y - 6); camera.far = camera.position.y + 6;

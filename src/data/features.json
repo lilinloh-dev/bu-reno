@@ -449,6 +449,19 @@
       "addedOn": "2026-12-12"
     },
     {
+      "id": "room-3d-entrance-seat",
+      "name": "Entrance screen wall and seat",
+      "category": "Frontend — Pages & Navigation",
+      "description": "From our marked-up plan, in the 3D view: a 940 mm wall carried on from the living room carpentry so the front door doesn't look straight at the window, with a seat behind it facing the door (the morning routine puts shoes on here), and the shoe cupboard beside it.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/fitout3d.ts",
+        "src/routine3d.ts"
+      ]
+    },
+    {
       "id": "page-buy-list",
       "name": "Furniture tab (in Rooms)",
       "category": "Frontend — Pages & Navigation",
@@ -556,12 +569,13 @@
       "id": "room-3d-pebbles",
       "name": "Pebble landscaping at the entrance",
       "category": "Frontend — Pages & Navigation",
-      "description": "Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner. Kept to 14 mm high so the main and shelter doors can pass over. 👁 Layers » Landscaping hides it.",
+      "description": "Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner. Kept to 14 mm high so the main and shelter doors can pass over. A Totoro garden figure stands on the pebbles by the entrance seat. 👁 Layers » Landscaping hides it.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
       "files": [
         "src/landscape3d.ts",
+        "src/totoro3d.ts",
         "src/mesh3d.ts",
         "src/fitout3d.ts"
       ]
@@ -3274,6 +3288,14 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-31",
+      "summary": "3D walk-through: fixed the flashing picture that stayed on one view while the mouse turned."
+    },
+    {
+      "date": "2026-12-31",
+      "summary": "3D view: the screen wall and seat inside the main door, and a Totoro on the pebbles."
+    },
     {
       "date": "2026-12-31",
       "summary": "3D view: pebble landscaping with stepping stones and a light strip inside the main door."

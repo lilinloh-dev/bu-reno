@@ -1,4 +1,5 @@
 import { pebbleBed } from "./landscape3d";
+import { totoroParts } from "./totoro3d";
 import { PIPES } from "./pipes3d";
 import { HEATER_LABEL, HEATER_PAGE, heaterColour, heaterParts } from "./heater3d";
 import type { Part, Piece } from "./furniture3d";
@@ -288,14 +289,9 @@ function build(): Piece[] {
     b(510, 548, 3045, 4495, 640, 1470, BLACK, { rough: 0.3 }), b(548, 551, 3057, 4483, 655, 1460, "#1f2b33", { rough: 0.15, glow: 0.3 }),
   ]);
   plan(L, "Full-height storage by the shelter wall", { cat: "Carpentry", src: "plan", note: "300 deep" }, [b(255, 575, 6540, 6840, 0, 2400, CREAM, { rough: 0.6 }), ...cabinet(575, 1950, 6540, 6840, 0, 2400, "up", 3, { color: CREAM })]);
-  // The run's rounded end (270 radius), in line with the front over the shelter door.
-  const end = (x0: number, z0: number, z1: number, color: string, more: More = {}): Part => ({
-    ...b(x0, 2870, 6540, 6840, z0, z1, color, { rough: 0.6, ...more }), shape: "prismZ",
-    outline: [[x0, 6840], [x0, 6540], ...Array.from({ length: 13 }, (_, i): [number, number] => { const a = (i / 12) * (Math.PI / 2); return [2600 + 270 * Math.sin(a), 6810 - 270 * Math.cos(a)]; }), [2870, 6840]],
-  });
-  plan(L, "Shoe bench niche", { cat: "Carpentry", src: "meeting", note: "On the shelter wall, at the corner by the shelter door, facing the living room: 920 wide, 300 deep, open on the entrance side, with a drawer below and cupboards above" }, [
-    ...cabinet(1950, 2600, 6540, 6840, 0, 420, "up", 1, { drawers: true }), end(2600, 0, 420, OAK), end(1955, 420, 460, FABRIC, { rough: 0.95 }),
-    b(1950, 2870, 6830, 6840, 460, 1500, OAK), ...cabinet(1950, 2600, 6540, 6840, 1500, 2400, "up", 2, { color: CREAM }), end(2600, 1500, 2400, CREAM),
+  plan(L, "Shoe bench niche", { cat: "Carpentry", src: "meeting", note: "On the shelter wall, facing the living room: 650 wide, 300 deep, with a drawer below and cupboards above" }, [
+    ...cabinet(1950, 2600, 6540, 6840, 0, 420, "up", 1, { drawers: true }), b(1955, 2596, 6540, 6840, 420, 460, FABRIC, { rough: 0.95 }),
+    b(1950, 2600, 6830, 6840, 460, 1500, OAK), ...cabinet(1950, 2600, 6540, 6840, 1500, 2400, "up", 2, { color: CREAM }),
   ]);
   plan(L, "Display and storage cabinet", { cat: "Carpentry", src: "plan", note: "300 deep, on the wall behind the fridge" }, [
     ...cabinet(4175, 5470, 6540, 6840, 0, 900, "up", 3), ...cabinet(4175, 5470, 6540, 6840, 1300, 2400, "up", 3, { glass: true }), b(4175, 5470, 6820, 6840, 900, 1300, OAK), b(4175, 4193, 6540, 6840, 900, 1300, OAK), b(5452, 5470, 6540, 6840, 900, 1300, OAK),
@@ -325,7 +321,20 @@ function build(): Piece[] {
   // ── Entrance and shelter ───────────────────────────────────────────────────
   plan(E, "Shoe cabinet (living end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out, so the main door clears it" }, cabinet(4175, 4405, 6840, 7510, 0, 2400, "left", 1, { rows: 4, color: CREAM }));
   plan(E, "Shoe cabinet (door end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out; the wall juts out between the two" }, cabinet(4175, 4405, 7625, 8320, 0, 2400, "left", 1, { rows: 4, color: CREAM }));
-  plan(E, "Shoe cupboard beside the shelter door", { cat: "Carpentry", src: "plan", note: "270 deep, clear of the main door" }, cabinet(2600, 2870, 6840, 7166, 0, 2400, "right", 1, { color: CREAM }));
+  // The wall marked on our plan: on from the living room carpentry, so the front door doesn't look straight at the window, with a seat behind it.
+  plan(E, "Entrance screen wall", { cat: "Carpentry", src: "plan", note: "940 long, 75 thick, up to the ceiling, in line with the living room carpentry. Leaves 635 to the shoe cabinets: check the fridge and sofa can still get in" }, [
+    b(2600, 3502, 6540, 6615, 0, 2600, "#e6dfd3", { rough: 0.9 }), b(3465, 3540, 6540, 6615, 0, 2600, "#e6dfd3", { shape: "cylZ", rough: 0.9 }),
+  ]);
+  const seat = (x1: number, y1: number, z0: number, z1: number, color: string, more: More = {}): Part => ({
+    ...b(2870, x1, 6615, y1, z0, z1, color, { rough: 0.6, ...more }), shape: "prismZ",
+    outline: [[2870, y1], [2870, 6615], [x1, 6615], ...Array.from({ length: 9 }, (_, i): [number, number] => { const a = (i / 8) * (Math.PI / 2); return [x1 - 80 + 80 * Math.cos(a), y1 - 80 + 80 * Math.sin(a)]; })],
+  });
+  plan(E, "Entrance seat", { cat: "Carpentry", src: "plan", note: "670 wide, 370 deep, 460 high, facing the door. Open below, so the pebbles run under it and shoes tuck in" }, [
+    seat(3540, 6985, 370, 420, OAK), seat(3534, 6979, 420, 460, FABRIC, { rough: 0.95 }), b(2880, 3500, 6615, 6640, 520, 900, FABRIC, { shape: "round", r: 12, rough: 0.95 }), b(2880, 3440, 6950, 6960, 364, 370, WARM, { glow: 1 }),
+  ]);
+  plan(E, "Shoe cupboard beside the shelter door", { cat: "Carpentry", src: "plan", note: "270 deep, clear of the main door: a pull-out beside the seat and a cupboard over it" }, [
+    b(2600, 2870, 6615, 6985, 0, 480, CREAM, { rough: 0.6 }), ...cabinet(2600, 2870, 6615, 6985, 480, 2400, "right", 1, { color: CREAM }), ...cabinet(2600, 2870, 6985, 7166, 0, 2400, "right", 1, { pull: true, color: CREAM }),
+  ]);
   // Hinged in line with its own front but turning by the same angle as the steel door, so the two never touch (past 90° the handle would).
   const hs = { id: "shelter", shared: "shelter", x: 2600, y: 7228, swing: -90 }, cover = { ...hs, id: "cover", x: 2870, y: 7170 };
   plan(E, "Carpentry over the shelter door", { cat: "Carpentry", src: "plan", passable: true, note: "One 1020 wide leaf linked to the steel door: tap either and both open together. Hollow, no shelves; slats above for air. Must be removable, with nothing drilled into the steel door; check the link with HDB and SCDF" }, [
@@ -338,6 +347,8 @@ function build(): Piece[] {
   ]));
   plan(S, "Shelter storage racks", { cat: "Carpentry", src: "guess", note: "Free-standing: nothing drilled into shelter walls" }, [100, 700, 1300, 1900].flatMap((z) => [b(300, 1900, 7100, 7550, z, z + 25, STEEL), ...(z < 1900 ? [360, 860, 1360].map((x, i) => b(x, x + 420, 7140, 7520, z + 25, z + 330 + i * 30, ["#c9a77c", "#e6e6e3", "#8f9aa0"][(i + z / 100) % 3])) : [])]).concat([[300, 7100], [1865, 7100], [300, 7515], [1865, 7515]].map(([x, y]) => b(x, x + 35, y, y + 35, 0, 1925, "#7d8083"))));
   plan(E, "Pebble landscaping with stepping stones", { cat: "Landscaping", src: "plan", passable: true, note: "About 1.3 × 1.8 m. Pebbles set in clear resin, no more than 14 mm high, because the main door and the shelter door swing over them: measure the gap under both first. The shelter door must still open fully" }, pebbleBed());
+  // In front of the seat's left end, just clear of the shelter door when it opens.
+  at(E, "Totoro", { cat: "Landscaping", src: "guess", passable: true, note: "Garden figure, 23 × 33 cm, on the pebbles by the seat, just clear of the shelter door. Loose, so shift it to use the pull-out behind" }, 3000, 7045, 0, totoroParts(8));
   const gate = { id: "gate", x: 2905, y: 8735, swing: 90 };
   plan(E, "Charcoal slatted gate", { cat: "Doors & screens", src: "meeting", passable: true, quiet: true }, [
     b(2880, 4156, 8715, 8755, 2070, 2110, "#4a4744", { door: gate }), b(2880, 4156, 8715, 8755, 20, 60, "#4a4744", { door: gate }), ...Array.from({ length: 21 }, (_, i) => b(2880 + i * 61.8, 2920 + i * 61.8, 8720, 8750, 60, 2070, "#4a4744", { door: gate })), b(4070, 4140, 8755, 8790, 950, 1250, BLACK, { door: gate }),

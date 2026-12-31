@@ -2,7 +2,7 @@ import type { Part } from "./furniture3d";
 
 /**
  * The pebble bed inside the main door, after the photos we saved: pale pebbles, staggered slate stepping stones from
- * the door to the living room, and a warm light strip along its edges. It fills the pink area on our marked-up plan,
+ * the door past the screen wall to the living room, and a warm light strip along its edges. It fills the pink area on our marked-up plan,
  * between the shoe cabinets, with the plan's rounded corner. Plan coordinates, mm.
  *
  * Three doors pass over it (main door, shelter door and the carpentry over that), so nothing stands higher than
@@ -13,13 +13,12 @@ type P2 = [number, number];
 const LEFT = 2870, RIGHT = 4175, LIVING = 6540, DOOR = 8318, ROUND = 380;
 const quarter = (at: (a: number) => P2): P2[] => Array.from({ length: 13 }, (_, i) => at((i / 12) * (Math.PI / 2)));
 
-/** Round the bench's rounded end, down the shelter side, along the door, up the shoe cabinets and round the corner. */
-const BED: P2[] = [
-  ...quarter((a) => [2600 + 270 * Math.sin(a), 6810 - 270 * Math.cos(a)]), [LEFT, DOOR], [RIGHT, DOOR],
-  ...quarter((a) => [RIGHT - ROUND + ROUND * Math.cos(a), LIVING + ROUND - ROUND * Math.sin(a)]),
-];
+/** The rounded corner by the shoe cabinets, and the end and back of the screen wall. */
+const CORNER = quarter((a) => [RIGHT - ROUND + ROUND * Math.cos(a), LIVING + ROUND - ROUND * Math.sin(a)]), WALL_END = 3540, WALL_BACK = 6615;
+/** Under the seat, down the shelter side, along the door, up the shoe cabinets, round the corner and round the wall's end. */
+const BED: P2[] = [[LEFT, WALL_BACK], [LEFT, DOOR], [RIGHT, DOOR], ...CORNER, [WALL_END, LIVING], [WALL_END, WALL_BACK]];
 /** Slabs: middle, size and turn (degrees), a comfortable short step apart. */
-const SLABS = [[3600, 8085, 640, 290, -5], [3420, 7675, 620, 280, 6], [3610, 7265, 640, 290, -7], [3420, 6850, 660, 300, 4]] as const;
+const SLABS = [[3540, 8085, 620, 290, -5], [3650, 7690, 610, 280, 6], [3740, 7290, 600, 290, -6], [3850, 6885, 540, 290, 3]] as const;
 /** Cut slate: straight-ish sides, each corner and the middle of each long side a little out of true. */
 const SLAB_SHAPES = SLABS.map(([x, y, w, d, turn], k) => {
   const a = (turn * Math.PI) / 180, off = (i: number) => (((k * 7 + i * 5) % 9) - 4) * 4;
@@ -49,14 +48,14 @@ export function pebbleBed(): Part[] {
     if (!inside(p, BED) || near(p, BED) < 20 || SLAB_SHAPES.some((s) => inside(p, s) || near(p, s) < 17)) continue;
     piles[Math.floor(chance(n + 0.71) ** 1.5 * 4)].push(p);
   }
-  const light = { glow: 1, rough: 0.5 }, WARM = "#ffd79a", edge = BED.slice(-13);
+  const light = { glow: 1, rough: 0.5 }, WARM = "#ffd79a", edge = CORNER;
   return [
     flat(BED, 0, 3, "#bfb5a5", { rough: 1 }),
     ...piles.map((outline, i): Part => ({ ...extents(outline), z0: 2, z1: PEBBLE_TOP, color: TONES[i], shape: "pebbles", outline, rough: 0.75 })),
     ...SLAB_SHAPES.map((s, i) => flat(s, 0, PEBBLE_TOP - 1, ["#7d7a76", "#85827d", "#777470", "#817d78"][i], { rough: 0.95 })),
     // The light strip: along the cabinets on both sides, round the corner and along the living room edge.
-    { x0: LEFT, x1: LEFT + 9, y0: 6845, y1: DOOR, z0: 3, z1: 10, color: WARM, ...light }, { x0: RIGHT - 9, x1: RIGHT, y0: LIVING + ROUND, y1: DOOR, z0: 3, z1: 10, color: WARM, ...light },
+    { x0: LEFT, x1: LEFT + 9, y0: WALL_BACK, y1: DOOR, z0: 3, z1: 10, color: WARM, ...light }, { x0: RIGHT - 9, x1: RIGHT, y0: LIVING + ROUND, y1: DOOR, z0: 3, z1: 10, color: WARM, ...light },
     flat([...edge, ...edge.map(([x, y]): P2 => { const cx = RIGHT - ROUND, cy = LIVING + ROUND, k = (ROUND - 9) / ROUND; return [cx + (x - cx) * k, cy + (y - cy) * k]; }).reverse()], 0, 10, WARM, light),
-    { x0: 2612, x1: RIGHT - ROUND, y0: LIVING, y1: LIVING + 9, z0: 0, z1: 10, color: WARM, ...light },
+    { x0: WALL_END, x1: RIGHT - ROUND, y0: LIVING, y1: LIVING + 9, z0: 0, z1: 10, color: WARM, ...light },
   ];
 }

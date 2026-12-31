@@ -54,7 +54,7 @@ export const ACTIVITIES: Activity[] = [
   { id: "sofa", icon: "📺", label: "Watch TV on the sofa", pose: "sit", seat: 430, find: /sofa/i, spot: (p, w) => ({ stand: [side(w) * 420, p.d / 2 + 220], hips: [side(w) * 420, 60], face: [0, 1] }) },
   { id: "exercise", icon: "🏋️", label: "Exercise in the gym", pose: "exercise", at: [":gym-floor-mat"], spot: (_, w) => ({ stand: [950, w ? -250 : 450], face: [-1, 0] }) },
   { id: "work", icon: "💻", label: "Work at the desk", pose: "type", seat: 500, at: [[":desk-chair-1"], [":desk-chair-2"]], spot: onChair },
-  { id: "shoes", icon: "👟", label: "Put shoes on", pose: "shoes", seat: 460, single: true, at: [":shoe-bench-niche"], spot: () => ({ stand: [0, -480], hips: [0, -60], face: [0, -1] }) },
+  { id: "shoes", icon: "👟", label: "Put shoes on", pose: "shoes", seat: 460, single: true, at: [":entrance-seat"], spot: () => ({ stand: [130, 480], hips: [130, 40], face: [0, 1] }) },
   { id: "leave", icon: "👋", label: "Leave home", pose: "stand", out: true, doors: ["m:r_entrance:charcoal-slatted-gate/gate"], spot: () => ({ stand: [0, 0], face: [0, 1] }) },
 ];
 const activity = (id: string) => ACTIVITIES.find((a) => a.id === id);
