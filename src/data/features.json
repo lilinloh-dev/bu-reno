@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2026-12-31",
+  "lastUpdated": "2027-01-01",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -119,21 +119,6 @@
         "src/views/Room3D.tsx"
       ],
       "addedOn": "2026-12-24"
-    },
-    {
-      "id": "room-3d-tv-film",
-      "name": "3D view: Christmas film on the TV",
-      "description": "The TV plays an animated Merry Christmas scene (tree lights, snow, sleigh), drawn by the app; switch it off in 👁 Layers.",
-      "files": [
-        "src/christmas3d.ts",
-        "src/views/Room3D.tsx"
-      ],
-      "notes": "No sound.",
-      "category": "Frontend — Pages & Navigation",
-      "audience": "user",
-      "status": "live",
-      "layer": "frontend",
-      "addedOn": "2026-12-28"
     },
     {
       "id": "room-3d-mini-map",
@@ -348,6 +333,21 @@
         "src/walk3d.ts"
       ],
       "notes": "Starts from an example morning. Not on the mood board's share link.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-28"
+    },
+    {
+      "id": "room-3d-tv-film",
+      "name": "3D view: New Year film on the TV",
+      "description": "The TV plays an animated Happy New Year 2027 scene (fireworks over a city bay, mirrored in the water, with a countdown), drawn by the app; switch it off in 👁 Layers.",
+      "files": [
+        "src/newyear3d.ts",
+        "src/views/Room3D.tsx"
+      ],
+      "notes": "No sound.",
       "category": "Frontend — Pages & Navigation",
       "audience": "user",
       "status": "live",
@@ -3288,6 +3288,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-01",
+      "summary": "3D view: the TV shows Happy New Year 2027 with fireworks over the bay, in place of the Christmas film."
+    },
     {
       "date": "2026-12-31",
       "summary": "3D view: the gas heater's hot water pipes go to the two showers only, not the basins."

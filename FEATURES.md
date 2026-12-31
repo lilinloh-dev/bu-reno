@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2026-12-31
+Version 0.1.0 · Last updated 2027-01-01
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -51,8 +51,6 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `src/fitout3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts` · Added 2026-12-24
 - **3D view: CAD file download** (`live`, user) — Downloads the plan as a DXF (AutoCAD R12, millimetres, 1:1) with one layer for each item; hidden items come in with their layer off. For handing to an ID.
   Files: `src/dxf.ts`, `src/views/Room3D.tsx` · Added 2026-12-24
-- **3D view: Christmas film on the TV** (`live`, user) — The TV plays an animated Merry Christmas scene (tree lights, snow, sleigh), drawn by the app; switch it off in 👁 Layers. _No sound._
-  Files: `src/christmas3d.ts`, `src/views/Room3D.tsx` · Added 2026-12-28
 - **3D view: corner map while walking** (`live`, user) — A small floor plan in the corner of the walk-through: the room you're in shaded, a dot where you stand and a cone showing where you're looking, matching the zoom. Tap a room to jump there. 🗺 Map in Tools hides it (remembered on the device, reno.3dMap).
   Files: `src/views/MiniMap.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-28
 - **3D view: everyday accessories** (`live`, user) — Everyday things on and around the furniture: electric toothbrushes, toothpaste, soaps, towels, a wok, pots, knives, a kettle, dishes, cushions, desk and dressing-table things. They move with the furniture they stand on. 🧴 Accessories hides or shows them all. _Shapes and places are typical, not things you own. A library piece put in a dining or coffee table's place keeps what fits on it; other replaced pieces lose theirs._
@@ -79,6 +77,8 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `src/mirror3d.ts`, `src/views/Room3D.tsx` · Added 2026-12-28
 - **3D view: Morning routine** (`live`, user) — 🚶 Routine plays the morning with two animated figures drawn like us (a black shirt and khakis, a coral dress and long hair; which is whose can be changed): they sleep, get up, use the bathrooms, dress, cook, eat and leave, walking round the furniture and using the doors, lids and curtains. Play, pause, 2× speed, a time slider, follow one of them, dots on the walk-through map, and a warning when both need the same thing at once. Names, times and steps can be changed and are saved for both of us. 👁 Watch as either of us, from the panel or while it plays: the view goes along by itself, seeing what they see (drag to look about). Without the routine, the walk-through can be from either one's eye level. _Starts from an example morning. Not on the mood board's share link._
   Files: `src/routine3d.ts`, `src/person3d.ts`, `src/views/RoutinePanel.tsx`, `src/views/PlayBar.tsx`, `src/views/Room3D.tsx`, `src/walk3d.ts` · Added 2026-12-28
+- **3D view: New Year film on the TV** (`live`, user) — The TV plays an animated Happy New Year 2027 scene (fireworks over a city bay, mirrored in the water, with a countdown), drawn by the app; switch it off in 👁 Layers. _No sound._
+  Files: `src/newyear3d.ts`, `src/views/Room3D.tsx` · Added 2026-12-28
 - **3D view: open cabinets, drawers and curtains** (`live`, user) — Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it. Both bathrooms have HDB's two-panel folding door from the virtual tour, which folds and unfolds when tapped. Tap a toilet to lift its lid.
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/views/Room3D.tsx`, `src/toilet3d.ts` · Added 2026-12-24
 - **3D view: Sunlight** (`live`, user) — ☀️ Sunlight shows where the sun comes from on any day and time in Singapore, with beams and light patches through the windows it shines into (drawn curtains stop them), the sun's path and compass, a Play the day button (the panel shrinks to a slim bar while it plays), each window's hours of direct sun, and hours a day by month. Uses the north set on the floor plan. _Counts our own walls and window fins, not nearby blocks or clouds._
@@ -509,6 +509,7 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-01 — 3D view: the TV shows Happy New Year 2027 with fireworks over the bay, in place of the Christmas film.
 - 2026-12-31 — 3D view: the gas heater's hot water pipes go to the two showers only, not the basins.
 - 2026-12-31 — 3D walk-through: fixed the flashing picture that stayed on one view while the mouse turned.
 - 2026-12-31 — 3D view: the screen wall and seat inside the main door, and a Totoro on the pebbles.

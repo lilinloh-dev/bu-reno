@@ -32,7 +32,7 @@ import { planDxf } from "../dxf";
 import { clock, dateOf, dayOf, isLit, litShare, spots, sunAt, sunDir, sunnyHours, sunnyTimes, sunWindows, type SunWindow } from "../sun3d";
 import { buildEstate, facing, floorHeight, storeyOf } from "../estate3d";
 import { unitOf } from "../place";
-import { christmasFilm } from "../christmas3d";
+import { newYearFilm } from "../newyear3d";
 import { accessoriesOn } from "../accessories";
 import { mirrors } from "../mirror3d";
 import { eyesIn, eyesOf, makeFigure } from "../person3d";
@@ -969,7 +969,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   /** Toothbrushes, pans, towels and other everyday things on the furniture. */
   const [showExtras, setShowExtras] = useState(() => localStorage.getItem("reno.3dExtras") !== "off");
   useEffect(() => { localStorage.setItem("reno.3dExtras", showExtras ? "on" : "off"); }, [showExtras]);
-  /** The Christmas film on the TV. */
+  /** The New Year film on the TV. */
   const [film, setFilm] = useState(() => localStorage.getItem("reno.3dFilm") !== "off");
   useEffect(() => { localStorage.setItem("reno.3dFilm", film ? "on" : "off"); }, [film]);
   const [showEstate, setShowEstate] = useState(() => localStorage.getItem("reno.3dEstate") !== "off");
@@ -1802,7 +1802,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       room.sun.castShadow = !flatPlan || !!sunNow.current;
       room.wind.visible = !flatPlan && !routineNow.current.plan; // it would hide the plan, and the people
       actOut(dt, now / 1000);
-      if (screen.current) christmasFilm(still ? 9 : now / 1000);
+      if (screen.current) newYearFilm(still ? 9 : now / 1000);
       swingDoors(dt);
       if (!still) {
         // Fans sweep side to side in 12 seconds, their wind with them.
@@ -1895,13 +1895,13 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     if (a) addPieces(a.room.furniture, shown, a.room.P, { extras: showExtras, stone: stoneOf(home.worktop), labels: !flat || walk, showLabels, selected, doors: doors.current });
   }, [shown, selected, showLabels, showExtras, home.worktop, sceneId, yardOpen]);
 
-  // The Christmas film, on a pane just in front of the TV's screen.
+  // The New Year film, on a pane just in front of the TV's screen.
   const screen = useRef<THREE.Mesh | null>(null);
   useEffect(() => {
     const tv = shown.find((p) => /\bTV\b/i.test(p.label) && !/\b(wall|panel|cabinets?|console|unit|drawers?|bracket|mount|stand)\b/i.test(p.label)), g = tv && api.current?.room.furniture.children.find((c) => c.userData.key === tv.key);
     if (!film || !tv || !g) return;
     const wide = Math.max(tv.w, tv.d) / 1000 - 0.02, tall = (tv.h - (tv.z0 ?? 0)) / 1000 - 0.02, high = Math.min(tall, (wide * 9) / 16);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), new THREE.MeshBasicMaterial({ map: christmasFilm(0), toneMapped: false }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), new THREE.MeshBasicMaterial({ map: newYearFilm(0), toneMapped: false }));
     if (tv.w < tv.d) { mesh.rotation.y = Math.PI / 2; mesh.position.x = tv.w / 2000 + 0.003; } else mesh.position.z = tv.d / 2000 + 0.003;
     mesh.position.y = (tv.h + (tv.z0 ?? 0)) / 2000;
     mesh.raycast = () => {}; mesh.userData.edges = [];
@@ -2433,7 +2433,7 @@ function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, 
       {wind && <p className="wind-key"><span aria-hidden="true" />Strong at the fan, faint at 8.5 m; a line every metre (an estimate)</p>}
       <label className="ruler-snap"><input type="checkbox" checked={cool} onChange={(e) => onCool(e.target.checked)} /> Cold air from the aircon</label>
       {cool && <p className="wind-key cool"><span aria-hidden="true" />Strong at the unit, sinking to seat height; faint at 5.5–8 m by size (an estimate)</p>}
-      <label className="ruler-snap"><input type="checkbox" checked={film} onChange={(e) => onFilm(e.target.checked)} /> 🎄 Christmas film on the TV</label>
+      <label className="ruler-snap"><input type="checkbox" checked={film} onChange={(e) => onFilm(e.target.checked)} /> 🎆 New Year film on the TV</label>
       {groups.map(({ cat, items }) => {
         const on = items.filter((p) => !off.has(p.key)).length;
         return (
