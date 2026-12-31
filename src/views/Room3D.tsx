@@ -1060,10 +1060,17 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   /** Saving the layout as a new version for the mood board. */
   const [updating, setUpdating] = useState(false);
   useFirstVersion();
-  const live = useRef({ arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide });
-  live.current = { arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide };
+  /**
+   * Walking with a mouse: the view follows it (the browser holds the pointer, a dot marks the middle, clicks land there).
+   * Not while something on the page needs the pointer. `wantsMouse`: whether to take it again after that.
+   */
+  const roaming = walk && !measure && !arrange && !routineOn && !guide && !trying && !picked && !touring && !updating && !adding && !library;
+  const [mouseHeld, setMouseHeld] = useState(false);
+  const wantsMouse = useRef(false), dot = useRef<HTMLDivElement>(null);
+  const live = useRef({ roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide });
+  live.current = { roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; face: (p: Piece) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; face: (p: Piece) => void; holdMouse: (on: boolean) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -1295,15 +1302,47 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       camera.position.copy(room.P(p.x + (out[0] * 0.95 - out[1] * -0.3) * far * 1000, p.y + (out[1] * 0.95 + out[0] * -0.3) * far * 1000)).setY(mid + 0.12);
       controls.update();
     };
-    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, face, zoom: () => {}, spotFor: () => null };
+    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, face, holdMouse: () => {}, zoom: () => {}, spotFor: () => null };
     if (walk) { if (toWindow.current) goToWindow(toWindow.current); else goTo(flat ? WALK_START : focus); }
     toWindow.current = null;
+
+    // Walking with a mouse: the browser hides the pointer and tells us only how far it moved. Esc lets it go; a click takes it again.
+    const holding = () => document.pointerLockElement === renderer.domElement;
+    let freedAt = -1e9, cannotHold = !renderer.domElement.requestPointerLock, clicked = false, again = 0;
+    const ask = () => { try { (renderer.domElement.requestPointerLock() as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* onRefused hears of it */ } };
+    const holdMouse = (on: boolean, byClick = false) => {
+      clearTimeout(again); again = 0;
+      if (!on) { if (holding()) document.exitPointerLock(); return; }
+      if (cannotHold || holding()) return;
+      clicked = byClick; wantsMouse.current = true;
+      ask();
+    };
+    const onHeld = () => {
+      const on = holding();
+      if (on && !live.current.roaming) return document.exitPointerLock();
+      if (on) { clearTimeout(again); again = 0; }
+      // Let go by Esc or by switching away, not by us: leave it be until the next click.
+      else if (live.current.roaming) { wantsMouse.current = false; freedAt = performance.now(); }
+      looks.clear(); dropPress();
+      renderer.domElement.style.cursor = "";
+      setMouseHeld(on);
+    };
+    /** Browsers refuse for a second or so after Esc: once more then. Refused a click twice: it can't here, so dragging it is. */
+    const onRefused = () => {
+      if (!clicked) return;
+      if (again) { cannotHold = true; return; }
+      again = window.setTimeout(() => { if (live.current.roaming && !holding()) ask(); }, 1300);
+    };
+    document.addEventListener("pointerlockchange", onHeld);
+    document.addEventListener("pointerlockerror", onRefused);
+    api.current.holdMouse = holdMouse;
 
     // Arrange: press on a piece to pick it, drag to slide it across the floor (kept inside its room).
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const aim = (e: { clientX: number; clientY: number }) => {
       const r = renderer.domElement.getBoundingClientRect();
-      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      if (holding()) ndc.set(0, 0); // the dot in the middle
+      else ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
       return ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
     };
@@ -1449,7 +1488,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       const hit = at && pieceAt({ clientX: at.x, clientY: at.y });
       if (!hit) return;
       const r = el.getBoundingClientRect();
-      setPicked({ key: hit.key, x: at.x - r.left, y: at.y - r.top });
+      setPicked({ key: hit.key, ...(holding() ? { x: r.width / 2, y: r.height / 2 } : { x: at.x - r.left, y: at.y - r.top }) });
       navigator.vibrate?.(15);
       didMove.current("hold");
     };
@@ -1464,12 +1503,13 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       if (e.pointerId !== from?.id) return;
       dropPress();
       if (e.type !== "pointerup" || Math.hypot(e.clientX - from.x, e.clientY - from.y) >= 6) return;
+      if (e.pointerType === "mouse" && live.current.roaming && !holding() && !cannotHold) return holdMouse(true, true);
       const was = live.current.picked, hit = pieceAt(e), { open } = doors.current;
       setPicked(null);
       // Furniture without doors shows its card on a tap too.
       if (hit && !hit.door && !was) {
         const p = live.current.shown.find((q) => q.key === hit.key), r = el.getBoundingClientRect();
-        if (p && (p.product || hit.stone || p.key === HEATER_KEY || replaceType(p))) { setPicked({ key: hit.key, x: e.clientX - r.left, y: e.clientY - r.top }); didMove.current("hold"); }
+        if (p && (p.product || hit.stone || p.key === HEATER_KEY || p.cat === "Pipes" || replaceType(p))) { setPicked({ key: hit.key, ...(holding() ? { x: r.width / 2, y: r.height / 2 } : { x: e.clientX - r.left, y: e.clientY - r.top }) }); didMove.current("hold"); }
       }
       if (!hit?.door) return;
       if (!open.delete(hit.door)) open.add(hit.door);
@@ -1509,7 +1549,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     const onDoorMove = (e: PointerEvent) => {
       // Moved: it's a drag, even if it comes back to where it started.
       if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 6) dropPress();
-      if (e.pointerType === "mouse" && !e.buttons) renderer.domElement.style.cursor = e.target === renderer.domElement && pieceAt(e) ? "pointer" : "";
+      if (e.pointerType === "mouse" && !e.buttons && !holding()) renderer.domElement.style.cursor = e.target === renderer.domElement && pieceAt(e) ? "pointer" : "";
     };
     el.addEventListener("contextmenu", noMenu);
     el.addEventListener("pointerdown", onDoorDown);
@@ -1531,7 +1571,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       if (sunNow.current) drawSun(room, sunNow.current); // a curtain may have cut off the beams
     };
 
-    // Walking: drag to look around (the view follows your finger), pinch or scroll to zoom, keys to move.
+    // Walking: the view follows the mouse, or drag to look around (it follows your finger), pinch or scroll to zoom, keys to move.
     const zoom = (k: number) => {
       camera.fov = Math.max(WALK_FOV.in, Math.min(WALK_FOV.out, camera.fov * k));
       camera.updateProjectionMatrix();
@@ -1541,10 +1581,18 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     const looks = new Map<number, { x: number; y: number }>();
     const apart = () => { const [a, b] = [...looks.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     const onLookDown = (e: PointerEvent) => {
-      if (!walk || looks.size > 1 || e.target !== renderer.domElement) return;
+      if (!walk || holding() || looks.size > 1 || e.target !== renderer.domElement) return;
       looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
     };
     const onLookMove = (e: PointerEvent) => {
+      if (holding()) {
+        if (e.pointerType !== "mouse") return;
+        // Some browsers now and then report one huge jump.
+        const k = (camera.fov * Math.PI) / 180 / el.clientHeight, most = (d: number) => Math.max(-250, Math.min(250, d));
+        me.yaw += most(e.movementX) * k;
+        me.pitch = Math.max(-1.4, Math.min(1.4, me.pitch - most(e.movementY) * k));
+        return;
+      }
       const from = looks.get(e.pointerId);
       if (!from) return;
       const to = { x: e.clientX, y: e.clientY };
@@ -1595,7 +1643,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     window.addEventListener("resize", resize);
 
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0, last = performance.now();
+    let frame = 0, last = performance.now(), dotAt = 0;
     // The routine: the two people, moved to where they are at its time, with the doors they use.
     const figures = routineNow.current.looks.map(makeFigure), tags: { text: string; sprite: THREE.Sprite | null }[] = COLOURS.map(() => ({ text: "", sprite: null }));
     const lent = new Map<string, boolean>(), centre = new THREE.Vector3();
@@ -1742,6 +1790,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       drawnAt = now; wasBusy = busy;
       last = now;
       if (walk) walkOn(dt);
+      // The dot grows over something to click.
+      if (dot.current && now - dotAt > 120 && holding()) { dotAt = now; dot.current.classList.toggle("on", !!pieceAt({ clientX: 0, clientY: 0 })); }
       else controls.update();
       if (flatPlan) {
         // Only the heights the flat takes up, so near things don't flicker with far ones.
@@ -1782,6 +1832,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || live.current.touring || live.current.updating) return;
+      if (holding() || performance.now() - freedAt < 300) return; // that Esc was to free the mouse
       if (live.current.picked) return setPicked(null);
       if (live.current.guide) return endGuide();
       // Esc first lets go of a half-drawn measurement, then closes the view.
@@ -1794,6 +1845,9 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       for (const e of STIRS) window.removeEventListener(e, stir, { capture: true });
       THREE.DefaultLoadingManager.onLoad = () => {};
       glass.drop();
+      clearTimeout(again); setMouseHeld(false);
+      document.removeEventListener("pointerlockchange", onHeld);
+      document.removeEventListener("pointerlockerror", onRefused);
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", onKey);
       el.removeEventListener("pointerdown", onDown, true);
@@ -1824,6 +1878,10 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       api.current = null;
     };
   }, [sceneId, yardOpen]);
+
+  // The mouse turns the view from the start of a walk, unless there's a panel open to use it on.
+  useEffect(() => { wantsMouse.current = walk && !lookOut && !sunOn && matchMedia("(pointer: fine)").matches; }, [walk]);
+  useEffect(() => { if (!roaming) api.current?.holdMouse(false); else if (wantsMouse.current) api.current?.holdMouse(true); }, [roaming]);
 
   // The water heater's colours, opened from the tools: round to its front, once its room is up.
   useEffect(() => {
@@ -2174,8 +2232,9 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           {watchFrom}
         </PlayBar>
       ))}
+      {mouseHeld && <div className="walk-dot" ref={dot} aria-hidden="true" />}
       {!guide && !bar && !trying && <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : viewNow === "top" ? "Drag to move the plan · pinch or scroll to zoom" : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · tap furniture for its details and shop link" : ""}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : viewNow === "top" ? "Drag to move the plan · pinch or scroll to zoom" : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : mouseHeld ? "Move the mouse to look around · W A S D to walk (Shift: faster) · scroll to zoom · Esc frees the mouse" : roaming ? "Click the view to look around with the mouse · W A S D to walk (Shift: faster) · + − to zoom" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · tap furniture for its details and shop link" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>}
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}

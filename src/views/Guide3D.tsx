@@ -23,7 +23,7 @@ const STEPS: Step[] = [
   { does: "door", title: "Open and shut doors", touch: "Tap a door, drawer or curtain.", mouse: "Click a door, drawer or curtain.", done: "Do it again to swing it back." },
   { does: "walk", title: "Go inside", touch: "Tap Walk through, under Tools ».", mouse: "Click Walk through, at the top." },
   { does: "step", title: "Walk around", touch: "Push the stick. Drag the view to look around.", mouse: "Hold W, or push the stick. Drag the view to look around." },
-  { title: "You're ready", touch: "Find this again under Tools » 👆 How to move." },
+  { title: "You're ready", touch: "Find this again under Tools » 👆 How to move.", mouse: "While walking, the view now follows your mouse; Esc frees it. Find this again under Tools » 👆 How to move." },
 ];
 const WALKING = STEPS.findIndex((s) => s.does === "step");
 const PRAISE_MS = 1300;

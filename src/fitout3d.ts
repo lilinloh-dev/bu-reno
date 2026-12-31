@@ -1,3 +1,4 @@
+import { PIPES } from "./pipes3d";
 import { HEATER_LABEL, HEATER_PAGE, heaterColour, heaterParts } from "./heater3d";
 import type { Part, Piece } from "./furniture3d";
 import { washletS5Parts } from "./toilet3d";
@@ -12,7 +13,7 @@ import { washletS5Parts } from "./toilet3d";
  * "guess" = our own filler, to be decided.
  */
 
-export const CATEGORIES = ["Carpentry", "Kitchen", "Appliances", "Furniture", "Curtains & rugs", "Bathroom", "Aircon & fans", "Ceiling & lights", "Doors & screens", "Smart home"] as const;
+export const CATEGORIES = ["Carpentry", "Kitchen", "Appliances", "Furniture", "Curtains & rugs", "Bathroom", "Pipes", "Aircon & fans", "Ceiling & lights", "Doors & screens", "Smart home"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Source = "plan" | "meeting" | "guess";
 /** Where a placement saved before the mark-up stops counting for pieces the mark-up places (see furnitureOf). */
@@ -416,6 +417,7 @@ function build(): Piece[] {
   plan(Y, "Worktop over the washer", { cat: "Carpentry", src: "plan", quiet: true }, [b(9450, 10072, 8888, 9508, TOP - TH, TOP, STONE, SLAB)]);
   // On the end wall over the washer: under the hood's trunking (from 1942 up), clear of the laundry rack, by the louvred window.
   at(Y, HEATER_LABEL, { cat: "Appliances", src: "guess", approx: false, shop: HEATER_PAGE, note: "Hung 1350 off the floor, 140 below the hood's trunking and beside the louvred window. City Energy must confirm the spot, exhaust and pipes" }, 9870, 9425, 180, heaterParts(heaterColour(), 1350));
+  for (const p of PIPES) plan(p.room, p.label, { cat: "Pipes", src: "guess", quiet: true, passable: true, note: p.note }, p.parts);
   plan(Y, "Ceiling laundry rack (1.8 m)", { cat: "Appliances", src: "meeting", note: "Steigen-type, for king-size bedding" }, [
     b(9500, 9760, 7950, 8950, 2520, 2600, WHITE, { shape: "round", r: 20 }), ...[0, 1, 2, 3].map((k) => b(9320 + k * 195, 9345 + k * 195, 7480, 9280, 2150, 2175, WHITE, { shape: "cylY" })), ...[7700, 9050].map((y) => b(9320, 9930, y, y + 25, 2175, 2200, WHITE)), ...[[9500, 8050], [9745, 8050], [9500, 8830], [9745, 8830]].map(([x, y]) => b(x, x + 8, y, y + 8, 2190, 2520, STEEL)),
   ]);
