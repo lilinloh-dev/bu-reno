@@ -1509,7 +1509,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       // Furniture without doors shows its card on a tap too.
       if (hit && !hit.door && !was) {
         const p = live.current.shown.find((q) => q.key === hit.key), r = el.getBoundingClientRect();
-        if (p && (p.product || hit.stone || p.key === HEATER_KEY || p.cat === "Pipes" || replaceType(p))) { setPicked({ key: hit.key, ...(holding() ? { x: r.width / 2, y: r.height / 2 } : { x: e.clientX - r.left, y: e.clientY - r.top }) }); didMove.current("hold"); }
+        if (p && (p.product || hit.stone || p.key === HEATER_KEY || p.cat === "Pipes" || p.cat === "Landscaping" || replaceType(p))) { setPicked({ key: hit.key, ...(holding() ? { x: r.width / 2, y: r.height / 2 } : { x: e.clientX - r.left, y: e.clientY - r.top }) }); didMove.current("hold"); }
       }
       if (!hit?.door) return;
       if (!open.delete(hit.door)) open.add(hit.door);

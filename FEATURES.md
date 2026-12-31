@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2026-12-31
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 38 | 38 | 0 |
+| Frontend — Pages & Navigation | 39 | 39 | 0 |
 | Frontend — UI & Interactions | 67 | 67 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-31
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **215** | **214** | **1** |
+| **Total** | **216** | **215** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -105,6 +105,8 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `src/views/Designers.tsx` · Added 2026-12-04
 - **Mood board share link for IDs** (`live`, user) — A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map, address and window view (shown by default); an idea can be kept off it from its edit form. A name of your choice can go in the link (/board/our-reno-<random part>); changing it doesn't break links already sent.
   Files: `src/views/MoodBoard.tsx`, `src/board.ts`, `src/App.tsx`, `server/lib/board.mts`, `server/api.mts`, `src/sharedFlat.ts`, `src/store.ts`, `src/views/Room3D.tsx`, `src/views/LayoutHistory.tsx` · Added 2026-12-15
+- **Pebble landscaping at the entrance** (`live`, user) — Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner. Kept to 14 mm high so the main and shelter doors can pass over. 👁 Layers » Landscaping hides it.
+  Files: `src/landscape3d.ts`, `src/mesh3d.ts`, `src/fitout3d.ts`
 - **Rooms & ideas tab** (`live`, user) — The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries). A switch at the top flips between this and the mood board.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Settings section** (`live`, user) — Settings on the Home tab: account, render status, sign out, backup, and the Feature Log. Reachable from the user's name in the sidebar.
@@ -505,6 +507,7 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-31 — 3D view: pebble landscaping with stepping stones and a light strip inside the main door.
 - 2026-12-31 — 3D view: pipes from the gas water heater to both bathrooms.
 - 2026-12-31 — 3D walk-through: the view follows the mouse, W A S D still walks; Esc frees the mouse.
 - 2026-12-31 — Room checklist: multiple-choice answers that work out which type they point to

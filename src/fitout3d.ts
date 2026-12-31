@@ -1,3 +1,4 @@
+import { pebbleBed } from "./landscape3d";
 import { PIPES } from "./pipes3d";
 import { HEATER_LABEL, HEATER_PAGE, heaterColour, heaterParts } from "./heater3d";
 import type { Part, Piece } from "./furniture3d";
@@ -13,7 +14,7 @@ import { washletS5Parts } from "./toilet3d";
  * "guess" = our own filler, to be decided.
  */
 
-export const CATEGORIES = ["Carpentry", "Kitchen", "Appliances", "Furniture", "Curtains & rugs", "Bathroom", "Pipes", "Aircon & fans", "Ceiling & lights", "Doors & screens", "Smart home"] as const;
+export const CATEGORIES = ["Carpentry", "Kitchen", "Appliances", "Furniture", "Curtains & rugs", "Landscaping", "Bathroom", "Pipes", "Aircon & fans", "Ceiling & lights", "Doors & screens", "Smart home"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Source = "plan" | "meeting" | "guess";
 /** Where a placement saved before the mark-up stops counting for pieces the mark-up places (see furnitureOf). */
@@ -38,7 +39,7 @@ function onPlan(room: string, label: string, info: Info, parts: Part[]): Piece {
   const x = (x0 + x1) / 2, y = (y0 + y1) / 2;
   return piece(room, label, info, x, y, 0, parts.map((p) => ({
     ...p, x0: p.x0 - x, x1: p.x1 - x, y0: p.y0 - y, y1: p.y1 - y,
-    outline: p.shape === "prismZ" ? p.outline?.map(([a, c]): [number, number] => [a - x, c - y]) : p.outline,
+    outline: p.shape === "prismZ" || p.shape === "pebbles" ? p.outline?.map(([a, c]): [number, number] => [a - x, c - y]) : p.outline,
     door: p.door && { ...p.door, x: p.door.x - x, y: p.door.y - y, on: p.door.on && { ...p.door.on, x: p.door.on.x - x, y: p.door.on.y - y } },
   })));
 }
@@ -336,6 +337,7 @@ function build(): Piece[] {
     b(2436, 2556, 7340, 7950, z, z + 12, OAK, { door: hs }), b(2436, 2448, 7340, 7950, z + 12, z + 80, OAK, { door: hs }), ...[7365, 7520, 7675, 7825].map((y, i) => b(2456, 2548, y, y + 100, z + 12, z + 130 + ((i * 41 + z) % 90), ["#d8cdbb", "#8b8f86", "#a65f3f", "#f0ece3"][(i + z) % 4], { door: hs })),
   ]));
   plan(S, "Shelter storage racks", { cat: "Carpentry", src: "guess", note: "Free-standing: nothing drilled into shelter walls" }, [100, 700, 1300, 1900].flatMap((z) => [b(300, 1900, 7100, 7550, z, z + 25, STEEL), ...(z < 1900 ? [360, 860, 1360].map((x, i) => b(x, x + 420, 7140, 7520, z + 25, z + 330 + i * 30, ["#c9a77c", "#e6e6e3", "#8f9aa0"][(i + z / 100) % 3])) : [])]).concat([[300, 7100], [1865, 7100], [300, 7515], [1865, 7515]].map(([x, y]) => b(x, x + 35, y, y + 35, 0, 1925, "#7d8083"))));
+  plan(E, "Pebble landscaping with stepping stones", { cat: "Landscaping", src: "plan", passable: true, note: "About 1.3 × 1.8 m. Pebbles set in clear resin, no more than 14 mm high, because the main door and the shelter door swing over them: measure the gap under both first. The shelter door must still open fully" }, pebbleBed());
   const gate = { id: "gate", x: 2905, y: 8735, swing: 90 };
   plan(E, "Charcoal slatted gate", { cat: "Doors & screens", src: "meeting", passable: true, quiet: true }, [
     b(2880, 4156, 8715, 8755, 2070, 2110, "#4a4744", { door: gate }), b(2880, 4156, 8715, 8755, 20, 60, "#4a4744", { door: gate }), ...Array.from({ length: 21 }, (_, i) => b(2880 + i * 61.8, 2920 + i * 61.8, 8720, 8750, 60, 2070, "#4a4744", { door: gate })), b(4070, 4140, 8755, 8790, 950, 1250, BLACK, { door: gate }),

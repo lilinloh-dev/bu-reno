@@ -553,6 +553,20 @@
       "addedOn": "2026-12-15"
     },
     {
+      "id": "room-3d-pebbles",
+      "name": "Pebble landscaping at the entrance",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner. Kept to 14 mm high so the main and shelter doors can pass over. 👁 Layers » Landscaping hides it.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/landscape3d.ts",
+        "src/mesh3d.ts",
+        "src/fitout3d.ts"
+      ]
+    },
+    {
       "id": "page-rooms",
       "name": "Rooms & ideas tab",
       "category": "Frontend — Pages & Navigation",
@@ -3260,6 +3274,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-31",
+      "summary": "3D view: pebble landscaping with stepping stones and a light strip inside the main door."
+    },
     {
       "date": "2026-12-31",
       "summary": "3D view: pipes from the gas water heater to both bathrooms."

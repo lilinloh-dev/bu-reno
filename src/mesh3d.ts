@@ -72,6 +72,25 @@ export function partGeometry(b: Part): THREE.BufferGeometry {
     const c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2];
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(b.path!.map(([x, y, z]) => new THREE.Vector3((x - c[0]) / 1000, (z - c[2]) / 1000, (y - c[1]) / 1000))), Math.min(120, 12 * b.path!.length), (b.r ?? 10) / 1000, (b.r ?? 10) < 8 ? 8 : 12);
   }
+  if (b.shape === "pebbles") {
+    // One low dome per point, its size, turn and height varied by its number.
+    const N = 9, ROWS = 3, at: number[] = [], up: number[] = [], uv: number[] = [], faces: number[] = [], cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+    b.outline!.forEach(([x, y], i) => {
+      const long = 23 + ((i * 7) % 6), short = long * (0.68 + ((i * 5) % 7) / 25), turn = i * 2.4, high = (b.z1 - b.z0) * (0.72 + ((i * 3) % 5) * 0.07), from = at.length / 3;
+      for (let r = 0; r <= ROWS; r++) for (let k = 0; k <= N; k++) {
+        const t = (r / ROWS) * (Math.PI / 2), a = (k / N) * Math.PI * 2, u = Math.cos(a) * Math.cos(t), v = Math.sin(a) * Math.cos(t);
+        const px = u * long * Math.cos(turn) - v * short * Math.sin(turn), py = u * long * Math.sin(turn) + v * short * Math.cos(turn);
+        at.push((x - cx + px) / 1000, (b.z0 + high * Math.sin(t) - (b.z0 + b.z1) / 2) / 1000, (y - cy + py) / 1000);
+        const nl = new THREE.Vector3(px / (long * long), (Math.sin(t) + 0.15) / high, py / (short * short)).normalize();
+        up.push(nl.x, nl.y, nl.z); uv.push(k / N, r / ROWS);
+        if (r < ROWS && k < N) { const p = from + r * (N + 1) + k; faces.push(p, p + N + 1, p + 1, p + 1, p + N + 1, p + N + 2); }
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(up, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(faces);
+    return g;
+  }
   if (b.shape === "bowed") {
     // Rows up the front, each as wide as the rounded corners leave it; then its edge, back to y0.
     const r = b.r ?? 0, half = (b.x1 - b.x0) / 2, cy = (b.y0 + b.y1) / 2, cz = (b.z0 + b.z1) / 2, line = b.outline!;
