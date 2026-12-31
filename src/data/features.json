@@ -1288,7 +1288,7 @@
       "id": "checklist-questions",
       "name": "Questions to help decide a checklist item",
       "category": "Frontend — UI & Interactions",
-      "description": "Any room checklist item can hold questions to talk through before deciding, grouped under headings, each with what to consider. Type our answer under a question (saved when you leave the box) and pick the type it points to; a tally shows which types the answers favour. ★ marks the questions that matter most. Add, rename and remove questions; a closed item shows how many are answered (❓ 2/11). Claude can add questions and answers through save_checklist_item. Hob starts with 11 ready-made questions (src/checklist.ts), which save with the item on the first change.",
+      "description": "Any room checklist item can hold questions to talk through before deciding, grouped under headings, each with what to consider. Type our answer under a question (saved when you leave the box) and pick the type it points to; a tally shows which types the answers favour. ★ marks the questions that matter most. Add, rename and remove questions; a closed item shows how many are answered (❓ 2/11). Claude can add questions and answers through save_checklist_item. Hob, Countertop, Hood, Fridge, Sink and Cabinets start with 8–11 ready-made questions each (src/checklist.ts), which save with the item on the first change.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -3195,6 +3195,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-31",
+      "summary": "Kitchen checklist: ready-made questions for Countertop, Hood, Fridge, Sink and Cabinets"
+    },
     {
       "date": "2026-12-31",
       "summary": "Room checklist: questions to help decide each item, with our answers and which type they point to"
