@@ -2,7 +2,8 @@ import type { Part } from "./furniture3d";
 
 /**
  * The gas water heater's pipes, in the order the water runs: gas and cold water into the heater, then one hot water
- * main with a branch to each basin and shower, nearest first (common bathroom, then master). Plan coordinates, mm.
+ * main with a branch to each shower, nearest first (common bathroom, then master). The showers only: basins and sinks
+ * stay on cold water. Plan coordinates, mm.
  *
  * A proposal, not HDB's or City Energy's drawing. The main stays under the louvred window's sill, climbs the end of
  * the yard and crosses into the bathrooms at ceiling height, so it's clear of the hood's trunking, the louvres and the
@@ -12,7 +13,7 @@ import type { Part } from "./furniture3d";
 type P3 = [number, number, number];
 const GAS = "#e3b21c", COLD = "#2f74c4", HOT = "#cf3f2e", BRASS = "#b8923f";
 /** Radii: the main with its insulation on, branches, and gas. */
-const MAIN = 16, BRANCH = 11, HIGH = 2480, SILL = 950, UNDER = 620, MIXER = 1030;
+const MAIN = 16, BRANCH = 11, HIGH = 2480, SILL = 950, MIXER = 1030;
 
 /** Straight lengths along the plan's lines, each run on by its radius so the corners close. */
 function run(path: P3[], r: number, color: string): Part[] {
@@ -39,12 +40,8 @@ export const PIPES: PipeRun[] = [
     run([[9940, 9465, 1350], [9940, 9465, SILL], [10050, 9465, SILL], [10050, 7367, SILL], [10050, 7367, HIGH], [9120, 7367, HIGH], [9120, 6995, HIGH]], MAIN, HOT) },
   { room: CB, label: "Pipe 4: hot water main, common to master bathroom", note: "Red, insulated. Above the false ceiling, round two walls, then through into the master bathroom", parts:
     run([[9120, 6979, HIGH], [9120, 6961, HIGH], [10882, 6961, HIGH], [10882, 6525, HIGH], [10975, 6525, HIGH]], MAIN, HOT) },
-  { room: CB, label: "Pipe 5: hot water to the common basin", note: "First branch. Drops beside the mirror into the vanity; hide it in the wall before tiling", parts:
-    run([[9662, 6961, HIGH], [9662, 6961, UNDER], [9662, 6880, UNDER]], BRANCH, HOT) },
-  { room: CB, label: "Pipe 6: hot water to the common shower", note: "Second branch. Drops to the left side of the mixer; hide it in the wall before tiling", parts:
+  { room: CB, label: "Pipe 5: hot water to the common shower", note: "Drops to the left side of the mixer; hide it in the wall before tiling", parts:
     run([[10882, 6525, HIGH], [10882, 6525, MIXER]], BRANCH, HOT) },
-  { room: MB, label: "Pipe 7: hot water to the master basin", note: "Third branch. Drops beside the mirror into the vanity; hide it in the wall before tiling", parts:
-    run([[11009, 6525, HIGH], [11009, 6030, HIGH], [11009, 6030, UNDER], [11090, 6030, UNDER]], BRANCH, HOT) },
-  { room: MB, label: "Pipe 8: hot water to the master shower", note: "End of the main, so the longest wait for hot water. Above the false ceiling, then down to the left side of the mixer", parts: [
+  { room: MB, label: "Pipe 6: hot water to the master shower", note: "End of the main, so the longest wait for hot water. Above the false ceiling, then down to the left side of the mixer", parts: [
     ...run([[10991, 6525, HIGH], [13222, 6525, HIGH], [13222, 6345, HIGH]], MAIN, HOT), ...run([[13222, 6345, HIGH], [13222, 6345, MIXER]], BRANCH, HOT)] },
 ];

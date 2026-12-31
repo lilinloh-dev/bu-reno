@@ -95,7 +95,7 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `src/fitout3d.ts`, `src/routine3d.ts`
 - **Furniture tab (in Rooms)** (`live`, user) — Rooms → Furniture (beside Plan & ideas and Mood board), formerly the Buy list tab: furniture and appliances being bought, with summary tiles (decided, bought, still considering, necessities to decide), status chips with counts, a filter panel, cards or a sortable table. Old #buy links open it.
   Files: `src/views/Products.tsx`, `src/views/Rooms.tsx`, `src/App.tsx` · Added 2026-12-11
-- **Gas heater pipes in the 3D view** (`live`, user) — The gas water heater's pipes, numbered in the order the water runs: gas (yellow) and cold water (blue) into the heater, then one insulated hot water main (red) under the yard's louvred window, up its end wall and through the bathroom walls at ceiling height, with a branch to the common basin, common shower, master basin and master shower. Tap one for what it is; 👁 Layers » Pipes hides them, and they're in the CAD file. A proposal: the gas and cold water points are guesses.
+- **Gas heater pipes in the 3D view** (`live`, user) — The gas water heater's pipes, numbered in the order the water runs: gas (yellow) and cold water (blue) into the heater, then one insulated hot water main (red) under the yard's louvred window, up its end wall and through the bathroom walls at ceiling height, to the common shower and the master shower only; basins and sinks stay on cold water. Tap one for what it is; 👁 Layers » Pipes hides them, and they're in the CAD file. A proposal: the gas and cold water points are guesses.
   Files: `src/pipes3d.ts`, `src/fitout3d.ts`
 - **Home tab** (`live`, user) — Home details hero (name, type, address with Google Maps link, area), a map of where the home is, summary tiles linking to other tabs, key facts, style, links, notes, contacts, maintenance, plans & documents, and Settings.
   Files: `src/views/Home.tsx` · Added 2026-11-16
@@ -509,6 +509,7 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-31 — 3D view: the gas heater's hot water pipes go to the two showers only, not the basins.
 - 2026-12-31 — 3D walk-through: fixed the flashing picture that stayed on one view while the mouse turned.
 - 2026-12-31 — 3D view: the screen wall and seat inside the main door, and a Totoro on the pebbles.
 - 2026-12-31 — 3D view: pebble landscaping with stepping stones and a light strip inside the main door.

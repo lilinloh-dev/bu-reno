@@ -480,7 +480,7 @@
       "id": "room-3d-water-pipes",
       "name": "Gas heater pipes in the 3D view",
       "category": "Frontend — Pages & Navigation",
-      "description": "The gas water heater's pipes, numbered in the order the water runs: gas (yellow) and cold water (blue) into the heater, then one insulated hot water main (red) under the yard's louvred window, up its end wall and through the bathroom walls at ceiling height, with a branch to the common basin, common shower, master basin and master shower. Tap one for what it is; 👁 Layers » Pipes hides them, and they're in the CAD file. A proposal: the gas and cold water points are guesses.",
+      "description": "The gas water heater's pipes, numbered in the order the water runs: gas (yellow) and cold water (blue) into the heater, then one insulated hot water main (red) under the yard's louvred window, up its end wall and through the bathroom walls at ceiling height, to the common shower and the master shower only; basins and sinks stay on cold water. Tap one for what it is; 👁 Layers » Pipes hides them, and they're in the CAD file. A proposal: the gas and cold water points are guesses.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -3288,6 +3288,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-31",
+      "summary": "3D view: the gas heater's hot water pipes go to the two showers only, not the basins."
+    },
     {
       "date": "2026-12-31",
       "summary": "3D walk-through: fixed the flashing picture that stayed on one view while the mouse turned."
