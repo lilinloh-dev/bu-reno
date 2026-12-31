@@ -1,5 +1,7 @@
 /** Suggested checklist for each kind of room: the decisions to make (e.g. Fan) and the types to choose between. */
 
+import type { CheckItem, CheckQuestion } from "./types";
+
 type Template = [title: string, options: string[]][];
 
 const FAN: [string, string[]] = ["Fan", [
@@ -259,3 +261,21 @@ export function suggestOptions(title: string): string[] {
   }
   return [];
 }
+
+/** Starting questions for an item, by its title. They show until the item has questions of its own; the first change saves the list with it. */
+const QUESTIONS: Record<string, CheckQuestion[]> = {
+  hob: [
+    { id: "hob-1", group: "How we cook", key: true, text: "Do we want wok hei or to toss a wok?", hint: "Induction heats fast, but it loses contact when you lift the pan. If you mostly stir-fry with the wok down, sear steak, boil or steam, it works well." },
+    { id: "hob-2", group: "How we cook", key: true, text: "Do we use claypots, copper or round-bottomed woks?", hint: "These generally need gas. Induction needs flat, magnetic pans, so test yours with a fridge magnet." },
+    { id: "hob-3", group: "How we cook", key: true, text: "Who else will cook here?", hint: "If parents will cook often, would they be comfortable with touch controls?" },
+    { id: "hob-4", group: "How we cook", text: "How many pots do we run at once?", hint: "For 9-10 person dinners, check whether an induction hob can run every zone on high together. Many share power between zones." },
+    { id: "hob-5", group: "How we cook", text: "What are the 5 dishes we cook most?", hint: "That would probably settle it." },
+    { id: "hob-6", group: "How we live", text: "Who wipes the stove, and how much do we hate it?", hint: "Induction is one flat sheet of glass, while gas has grates and burners to scrub." },
+    { id: "hob-7", group: "How we live", text: "How much does heat bother us?", hint: "In a closed kitchen, gas will make it noticeably warmer. Steak creates smoke on either, so you need a strong hood regardless." },
+    { id: "hob-8", group: "How we live", text: "Do we walk away while cooking, or expect kids soon?", hint: "Induction has no flame and usually switches off without a pan, though the glass stays hot for a while." },
+    { id: "hob-9", group: "How we live", text: "Would losing the stove in a power cut bother us?" },
+    { id: "hob-10", group: "What else it affects", text: "Are we getting a gas heater or dryer anyway?", hint: "If so, you'll already have gas piping and a bill, so adding a gas hob is easier. If not, induction could let you skip gas and its exposed yellow pipes." },
+    { id: "hob-11", group: "What else it affects", text: "Can our electrical supply handle it?", hint: "Ask the IDs whether the hob needs its own circuit, especially alongside an oven, electric dryer and aircon. A hybrid hob needs both gas and electrical points." },
+  ],
+};
+export const questionsFor = (item: Pick<CheckItem, "title" | "questions">): CheckQuestion[] => item.questions || QUESTIONS[item.title.trim().toLowerCase()] || [];

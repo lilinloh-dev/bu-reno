@@ -1,4 +1,5 @@
 import { pinKey, validPin } from "../../src/place.ts";
+import { questionsFor } from "../../src/checklist.ts";
 import { cleanPalette } from "../../src/board.ts";
 import { wisprPdfHas, type Doc } from "../../src/types.ts";
 import * as db from "./store.mts";
@@ -106,9 +107,10 @@ function present(col: string, item: db.Item, rooms: Map<string, string>, transcr
   if (Array.isArray(photos)) out.meetingPhotos = photos.length;
   if (Array.isArray(images)) out.photos = images.length;
   if (Array.isArray(quoteImages)) out.quotePhotos = quoteImages.length;
-  if (col === "checklist" && Array.isArray(item.questions)) {
+  if (col === "checklist") {
     const names = new Map(((item.options as Args[] | undefined) || []).map((o) => [o.id, o.name]));
-    out.questions = (item.questions as Args[]).map(({ id, leanId, ...q }) => (names.has(leanId) ? { ...q, pointsTo: names.get(leanId) } : q));
+    const questions = questionsFor(item as never) as Args[];
+    if (questions.length) out.questions = questions.map(({ id, leanId, ...q }) => (names.has(leanId) ? { ...q, pointsTo: names.get(leanId) } : q));
   }
   if (typeof item.roomId === "string") { out.room = rooms.get(item.roomId) || "(deleted room)"; delete out.roomId; }
   if (Array.isArray(item.rooms)) out.rooms = (item.rooms as Args[]).map((x) => ({ room: x.roomId ? rooms.get(String(x.roomId)) || "(deleted room)" : "Whole home", qty: x.qty }));
@@ -427,7 +429,7 @@ export const TOOLS: Tool[] = [
       const f: Args = { ...pick(a, ["state", "notes"]), options };
       if (Array.isArray(a.questions) || list("removeQuestions").length) {
         const gone = new Set(list("removeQuestions").map((t) => t.toLowerCase()));
-        const questions = ((existing?.questions as Args[]) || []).filter((q) => !gone.has(String(q.text).toLowerCase()));
+        const questions = (questionsFor({ title: title || String(existing?.title || ""), questions: existing?.questions as never }) as Args[]).filter((q) => !gone.has(String(q.text).toLowerCase()));
         for (const sent of (Array.isArray(a.questions) ? a.questions : []) as Args[]) {
           const q = pick(sent || {}, ["text", "group", "hint", "key", "answer"]);
           need(q.text, "Each question needs its text");

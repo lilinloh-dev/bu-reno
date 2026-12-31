@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import { imgUrl, remove, save, uid, useApp } from "../store";
 import type { CheckItem, CheckOption, CheckQuestion, CheckState, Idea, Product, Room } from "../types";
 import { confirmDelete, EditableText } from "../ui";
-import { kindFor, suggestOptions, templateFor } from "../checklist";
+import { kindFor, questionsFor, suggestOptions, templateFor } from "../checklist";
 import { inRoom } from "./Products";
 
 const newOption = (name: string): CheckOption => ({ id: uid(), name, state: "open" });
@@ -110,7 +110,7 @@ function Question({ q, options, onChange, onRemove }: { q: CheckQuestion; option
         <textarea rows={1} value={draft ?? q.answer ?? ""} placeholder="Our answer…" aria-label={`Our answer: ${q.text}`}
           onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null && draft !== (q.answer || "")) onChange({ answer: draft }); setDraft(null); }} />
         {options.length > 0 && (
-          <select className="compact" value={lean} aria-label={`Points to: ${q.text}`} onChange={(e) => onChange({ leanId: e.target.value })}>
+          <select className="compact" value={lean} aria-label={`Points to: ${q.text}`} onChange={(e) => onChange({ leanId: e.target.value, ...(draft !== null && { answer: draft }) })}>
             <option value="">Points to…</option>
             {options.map((o) => <option key={o.id} value={o.id}>→ {o.name}</option>)}
           </select>
@@ -123,7 +123,7 @@ function Question({ q, options, onChange, onRemove }: { q: CheckQuestion; option
 /** Questions to talk through before deciding, grouped, with a count of the types our answers point to. */
 function Questions({ item, onSave }: { item: CheckItem; onSave: (questions: CheckQuestion[]) => void }) {
   const [adding, setAdding] = useState("");
-  const questions = item.questions || [];
+  const questions = questionsFor(item);
   const groups = [...new Set(questions.map((q) => q.group || ""))];
   const tally = item.options.map((o) => ({ name: o.name, n: questions.filter((q) => q.leanId === o.id).length })).filter((t) => t.n).sort((a, b) => b.n - a.n);
   const add = () => {
@@ -166,6 +166,7 @@ function Row({ item, room, products, all, hideStruck, onOpenIdea }: { item: Chec
   const expanded = item.state === "yes" ? !open : open; // ticked items open by default; the chevron flips it
   const picked = item.options.filter((o) => o.state === "yes");
   const struck = item.state === "no";
+  const questions = questionsFor(item);
   const setOpt = (id: string, p: Partial<CheckOption>) => put({ options: item.options.map((o) => (o.id === id ? { ...o, ...p } : o)) });
   const addOption = () => {
     const name = adding.trim();
@@ -229,7 +230,7 @@ function Row({ item, room, products, all, hideStruck, onOpenIdea }: { item: Chec
           {!struck && picked.length > 0 && <span className="ck-picked">{picked.map((o) => o.name).join(", ")}</span>}
           {struck && <span className="ck-picked">Not having</span>}
           {linkedCount > 0 && <span className="ck-linked" title="Ideas linked">💡 {linkedCount}</span>}
-          {!!item.questions?.length && <span className="ck-linked" title="Questions answered">❓ {item.questions.filter(isAnswered).length}/{item.questions.length}</span>}
+          {questions.length > 0 && <span className="ck-linked" title="Questions answered">❓ {questions.filter(isAnswered).length}/{questions.length}</span>}
           {kids.length > 0 && !expanded && <span className="ck-count-sub muted">{kids.length} inside</span>}
           <span className="ck-count muted">{item.options.length ? `${item.options.length} option${item.options.length === 1 ? "" : "s"}` : ""} {expanded ? "▴" : "▾"}</span>
         </button>
