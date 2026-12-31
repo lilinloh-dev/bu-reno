@@ -329,4 +329,14 @@ const QUESTIONS: Record<string, CheckQuestion[]> = {
     { id: "cabinets-9", group: "What else it affects", text: "Are the hob, hood, oven, fridge and sink chosen?", hint: "Cabinets are built around their exact sizes, so pick models before the carpenter measures." },
   ],
 };
-export const questionsFor = (item: Pick<CheckItem, "title" | "questions">): CheckQuestion[] => item.questions || QUESTIONS[item.title.trim().toLowerCase()] || [];
+/** Other names for the same items. */
+const SAME: Record<string, string> = { stove: "hob", cooktop: "hob", cooker: "hob", "cooker hob": "hob", "counter top": "countertop", worktop: "countertop", "cooker hood": "hood", refrigerator: "fridge", "kitchen sink": "sink", cabinet: "cabinets", "kitchen cabinets": "cabinets" };
+export function questionsFor(item: Pick<CheckItem, "title" | "questions">): CheckQuestion[] {
+  const t = item.title.trim().toLowerCase();
+  return item.questions || QUESTIONS[SAME[t] || t] || [];
+}
+/** Renaming keeps the starting questions, which go by the old name, by saving them with the item. */
+export const renamed = (item: Pick<CheckItem, "title" | "questions">, title: string): Partial<CheckItem> => {
+  const questions = questionsFor(item);
+  return questions.length ? { title, questions } : { title };
+};

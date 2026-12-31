@@ -1,5 +1,5 @@
 import { pinKey, validPin } from "../../src/place.ts";
-import { questionsFor } from "../../src/checklist.ts";
+import { questionsFor, renamed } from "../../src/checklist.ts";
 import { cleanPalette } from "../../src/board.ts";
 import { wisprPdfHas, type Doc } from "../../src/types.ts";
 import * as db from "./store.mts";
@@ -427,9 +427,10 @@ export const TOOLS: Tool[] = [
       const drop = new Set(list("removeOptions").map((n) => n.toLowerCase()));
       options = options.filter((o) => !drop.has(o.name.toLowerCase()));
       const f: Args = { ...pick(a, ["state", "notes"]), options };
+      if (title) Object.assign(f, existing ? renamed(existing as never, title) : { title });
       if (Array.isArray(a.questions) || list("removeQuestions").length) {
         const gone = new Set(list("removeQuestions").map((t) => t.toLowerCase()));
-        const questions = (questionsFor({ title: title || String(existing?.title || ""), questions: existing?.questions as never }) as Args[]).filter((q) => !gone.has(String(q.text).toLowerCase()));
+        const questions = (questionsFor({ title: String(existing?.title || title), questions: existing?.questions as never }) as Args[]).filter((q) => !gone.has(String(q.text).toLowerCase()));
         for (const sent of (Array.isArray(a.questions) ? a.questions : []) as Args[]) {
           const q = pick(sent || {}, ["text", "group", "hint", "key", "answer"]);
           need(q.text, "Each question needs its text");
@@ -445,7 +446,6 @@ export const TOOLS: Tool[] = [
         }
         f.questions = questions;
       }
-      if (title) f.title = title;
       if (roomId) f.roomId = roomId;
       if (list("tick").length && !a.state) f.state = "yes";
       const all = await db.getCollection("checklist");

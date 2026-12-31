@@ -207,7 +207,7 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `src/ui.tsx` · Added 2026-11-16
 - **Plans & documents** (`live`, user) — Upload images or PDFs; sort them into folders you name (drag a document onto a folder or use its folder menu; tap a folder's name to rename it; deleting a folder keeps its documents); rename inline, remove, open PDFs in a new tab, and star one as the floor plan used for renders. _PDF support added 2026-12-10. Folders added 2026-12-25._
   Files: `src/views/Documents.tsx`, `src/pdf.ts` · Added 2026-11-16
-- **Questions to help decide a checklist item** (`live`, user) — Any room checklist item can hold questions to talk through before deciding, grouped under headings, each with what to consider. Type our answer under a question (saved when you leave the box) and pick the type it points to; a tally shows which types the answers favour. ★ marks the questions that matter most. Add, rename and remove questions; a closed item shows how many are answered (❓ 2/11). Claude can add questions and answers through save_checklist_item. Hob, Countertop, Hood, Fridge, Sink and Cabinets start with 8–11 ready-made questions each (src/checklist.ts), which save with the item on the first change.
+- **Questions to help decide a checklist item** (`live`, user) — Any room checklist item can hold questions to talk through before deciding, grouped under headings, each with what to consider. Type our answer under a question (saved when you leave the box) and pick the type it points to; a tally shows which types the answers favour. ★ marks the questions that matter most. Add, rename and remove questions; a closed item shows how many are answered (❓ 2/11). Claude can add questions and answers through save_checklist_item. Hob, Countertop, Hood, Fridge, Sink and Cabinets start with 8–11 ready-made questions each (src/checklist.ts), which save with the item on the first change. Renaming an item keeps its questions, and common other names (e.g. Stove for Hob) get the same ones.
   Files: `src/views/Checklist.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts`, `src/checklist.ts` · Added 2026-12-31
 - **Refine a render** (`live`, user) — Follow-up instruction on a finished render ("make the cabinets darker") edits that image instead of starting again.
   Files: `src/views/Rooms.tsx`, `server/lib/render.mts` · Added 2026-11-16
@@ -497,6 +497,7 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-31 — Fixed: renaming a checklist item (e.g. Hob to Stove) no longer hides its questions
 - 2026-12-31 — Kitchen checklist: ready-made questions for Countertop, Hood, Fridge, Sink and Cabinets
 - 2026-12-31 — Room checklist: questions to help decide each item, with our answers and which type they point to
 - 2026-12-28 — 3D view: the Christmas film plays on the TV itself, not the panel or cabinet beside it

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import { imgUrl, remove, save, uid, useApp } from "../store";
 import type { CheckItem, CheckOption, CheckQuestion, CheckState, Idea, Product, Room } from "../types";
 import { confirmDelete, EditableText } from "../ui";
-import { kindFor, questionsFor, suggestOptions, templateFor } from "../checklist";
+import { kindFor, questionsFor, renamed, suggestOptions, templateFor } from "../checklist";
 import { inRoom } from "./Products";
 
 const newOption = (name: string): CheckOption => ({ id: uid(), name, state: "open" });
@@ -224,7 +224,7 @@ function Row({ item, room, products, all, hideStruck, onOpenIdea }: { item: Chec
           onDragStart={(e) => { draggingItem = item.id; e.dataTransfer.setData(ITEM_DRAG, item.id); e.dataTransfer.setData("text/plain", item.title); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(e.currentTarget.parentElement!, 20, 20); }}
           onDragEnd={() => { draggingItem = null; }}>⠿</span>
         <Marks state={item.state} label={item.title} onChange={(state) => { put({ state }); setOpen(false); }} />
-        {expanded && <EditableText className="ck-name" value={item.title} label="Item name" onSave={(title) => put({ title })} />}
+        {expanded && <EditableText className="ck-name" value={item.title} label="Item name" onSave={(title) => put(renamed(item, title))} />}
         <button type="button" className="ck-title" aria-expanded={expanded} onClick={() => setOpen(!open)}>
           {!expanded && <span className="ck-name">{item.title}</span>}
           {!struck && picked.length > 0 && <span className="ck-picked">{picked.map((o) => o.name).join(", ")}</span>}
