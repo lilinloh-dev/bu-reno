@@ -1,5 +1,6 @@
 import { pinKey, validPin } from "../../src/place.ts";
 import { questionsFor, renamed } from "../../src/checklist.ts";
+import { choiceOf, choicesFor, pointsOf, verdicts } from "../../src/choices.ts";
 import { idQuestions } from "../../src/idquestions.ts";
 import { cleanPalette } from "../../src/board.ts";
 import { wisprPdfHas, type Doc } from "../../src/types.ts";
@@ -111,7 +112,15 @@ function present(col: string, item: db.Item, rooms: Map<string, string>, transcr
   if (col === "checklist") {
     const names = new Map(((item.options as Args[] | undefined) || []).map((o) => [o.id, o.name]));
     const questions = questionsFor(item as never) as Args[];
-    if (questions.length) out.questions = questions.map(({ id, leanId, ...q }) => (names.has(leanId) ? { ...q, pointsTo: names.get(leanId) } : q));
+    if (questions.length) {
+      out.questions = questions.map(({ id, leanId, pick: _pick, ...q }) => {
+        const full = { id, leanId, pick: _pick, ...q } as never, choices = choicesFor(full).map((x) => x.label), chosen = choiceOf(full)?.label;
+        const points = pointsOf(full, ((item.options as never) || [])).filter((x) => x.n > 0).map((x) => x.option.name);
+        return { ...q, ...(choices.length && { choices }), ...(chosen && { choice: chosen }), ...(names.has(leanId) ? { pointsTo: names.get(leanId) } : points.length && { pointsTo: points.join(", ") }) };
+      });
+      const found = verdicts({ ...item, options: item.options || [] } as never);
+      if (found.length) out.answersPointTo = found.map((v) => ({ ...(v.about && { about: v.about }), ranked: v.ranked.map((r) => `${r.option.name} (${r.score})`) }));
+    }
   }
   if (typeof item.roomId === "string") { out.room = rooms.get(item.roomId) || "(deleted room)"; delete out.roomId; }
   if (Array.isArray(item.rooms)) out.rooms = (item.rooms as Args[]).map((x) => ({ room: x.roomId ? rooms.get(String(x.roomId)) || "(deleted room)" : "Whole home", qty: x.qty }));
@@ -408,6 +417,7 @@ export const TOOLS: Tool[] = [
           hint: str("What to consider when answering, in 1-3 short sentences"),
           key: bool("true if it matters most"),
           answer: str("The couple's own answer. Only what they said; leave out if they haven't answered"),
+          choice: str("One of the question's choices, word for word as find lists them, when their answer matches one; \"\" clears it. The app then works out what it points to, so leave pointsTo out"),
           pointsTo: str("Name of the option their answer leans towards; \"\" clears it"),
         }, ["text"]),
       },
@@ -441,6 +451,11 @@ export const TOOLS: Tool[] = [
         for (const sent of (Array.isArray(a.questions) ? a.questions : []) as Args[]) {
           const q = pick(sent || {}, ["text", "group", "hint", "key", "answer"]);
           need(q.text, "Each question needs its text");
+          if (sent.choice !== undefined) {
+            const said = String(sent.choice ?? "").trim(), labels = choicesFor({ text: String(q.text) }).map((x) => x.label), label = labels.find((x) => x.toLowerCase() === said.toLowerCase());
+            need(!said || label, labels.length ? `Choose one of: ${labels.join(" / ")}` : "That question has no choices. Send answer and pointsTo instead.");
+            Object.assign(q, { pick: label || "", leanId: "" });
+          }
           if (sent.pointsTo !== undefined) {
             const name = String(sent.pointsTo ?? "").trim();
             const o = options.find((x) => x.name.toLowerCase() === name.toLowerCase());

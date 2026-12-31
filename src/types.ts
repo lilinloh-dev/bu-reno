@@ -24,6 +24,8 @@ export type Home = {
   layout3d?: Record<string, Place3D | null>;
   /** The kitchen top's sintered stone, by its id in src/stones.ts; none or null = plain white. */
   worktop?: string | null;
+  /** The gas water heater's colour in the 3D view, by its id in src/heater3d.ts; none = the first. */
+  heater?: string | null;
   /** The daily routine acted out in the 3D view (src/routine3d.ts); none or null = the example. */
   routine?: Routine | null;
   /** Questions to ask every ID we meet; none = the starting list in src/idquestions.ts. */
@@ -182,7 +184,7 @@ export type CheckState = "open" | "yes" | "no";
 /** One type to choose between under a checklist item, e.g. Ceiling fan under Fan. */
 export type CheckOption = { id: string; name: string; state: CheckState; /** Ideas dragged onto this type. */ ideaIds?: string[] };
 /** A question to talk through before deciding, with our answer and the type it points to. `key` ones matter most. */
-export type CheckQuestion = { id: string; text: string; group?: string; hint?: string; key?: boolean; answer?: string; /** Id of the option the answer leans towards. */ leanId?: string };
+export type CheckQuestion = { id: string; text: string; group?: string; hint?: string; key?: boolean; answer?: string; /** The multiple-choice answer picked, by its words in src/choices.ts; "" = unpicked. */ pick?: string; /** Set by hand, instead of what the pick points to: id of the option the answer leans towards. */ leanId?: string };
 /** A decision point in a room's checklist (e.g. Fan): ticked means we'll have one and pick between its options; struck out means we won't. */
 export type CheckItem = { id: string; roomId: string; title: string; state: CheckState; options: CheckOption[]; /** Ideas about the item as a whole. */ ideaIds?: string[]; /** Nested under another item (e.g. Sofa material under Sofa); "" or missing at the top. */ parentId?: string; notes?: string; /** Questions that help us decide. */ questions?: CheckQuestion[]; order: number; by?: string; createdAt: number };
 

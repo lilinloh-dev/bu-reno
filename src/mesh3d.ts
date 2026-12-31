@@ -72,6 +72,26 @@ export function partGeometry(b: Part): THREE.BufferGeometry {
     const c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2];
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(b.path!.map(([x, y, z]) => new THREE.Vector3((x - c[0]) / 1000, (z - c[2]) / 1000, (y - c[1]) / 1000))), Math.min(120, 12 * b.path!.length), (b.r ?? 10) / 1000, (b.r ?? 10) < 8 ? 8 : 12);
   }
+  if (b.shape === "bowed") {
+    // Rows up the front, each as wide as the rounded corners leave it; then its edge, back to y0.
+    const r = b.r ?? 0, half = (b.x1 - b.x0) / 2, cy = (b.y0 + b.y1) / 2, cz = (b.z0 + b.z1) / 2, line = b.outline!;
+    const depth = (z: number) => { const i = Math.max(1, line.findIndex((p) => p[1] >= z)), [y0, z0] = line[i - 1], [y1, z1] = line[i]; return y0 + (y1 - y0) * Math.min(1, Math.max(0, (z - z0) / (z1 - z0))); };
+    const arc = Array.from({ length: 13 }, (_, i) => r * (1 - Math.cos((i * Math.PI) / 24)));
+    const rows = [...new Set([...arc.map((a) => b.z0 + a), ...line.map((p) => p[1]), ...arc.map((a) => b.z1 - a)])].sort((p, q) => p - q);
+    const wide = (z: number) => { const k = Math.max(0, r - Math.min(z - b.z0, b.z1 - z)); return half - r + Math.sqrt(Math.max(0, r * r - k * k)); };
+    const at = (x: number, y: number, z: number) => [x / 1000, (z - cz) / 1000, (y - cy) / 1000];
+    const sheet = (pts: number[][], across: number) => {
+      const g = new THREE.BufferGeometry(), idx: number[] = [];
+      for (let i = 0; i + across < pts.length; i += across) for (let k = 0; k < across - 1; k++) idx.push(i + k, i + k + 1, i + across + k, i + k + 1, i + across + k + 1, i + across + k);
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pts.flat(), 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(pts.flatMap(([x, z]) => [(x * 1000) / (2 * half) + 0.5, z / h + 0.5]), 2));
+      g.setIndex(idx); g.computeVertexNormals();
+      return g;
+    };
+    const front = sheet(rows.flatMap((z) => [-1, 1].map((s) => at(s * wide(z), depth(z), z))), 2);
+    const rim = [...rows.map((z) => [wide(z), z]), ...[...rows].reverse().map((z) => [-wide(z), z])];
+    return mergeGeometries([front, sheet([...rim, rim[0]].flatMap(([x, z]) => [at(x, depth(z), z), at(x, b.y0, z)]), 2)])!;
+  }
   if (b.shape === "panel") return new THREE.PlaneGeometry(w, h);
   if (b.shape === "panelX") return new THREE.PlaneGeometry(d, h).rotateY(-Math.PI / 2);
   if (b.shape === "headboard" || b.shape === "piping") {

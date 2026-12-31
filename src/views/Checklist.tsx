@@ -3,6 +3,7 @@ import { imgUrl, remove, save, uid, useApp } from "../store";
 import type { CheckItem, CheckOption, CheckQuestion, CheckState, Idea, Product, Room } from "../types";
 import { confirmDelete, EditableText } from "../ui";
 import { kindFor, questionsFor, renamed, suggestOptions, templateFor } from "../checklist";
+import { choiceOf, choicesFor, isAnswered, pointsOf, verdicts } from "../choices";
 import { inRoom } from "./Products";
 
 const newOption = (name: string): CheckOption => ({ id: uid(), name, state: "open" });
@@ -92,12 +93,12 @@ function moveItem(all: CheckItem[], id: string, target: CheckItem, where: Where)
   save("checklist", { ...item, parentId, order });
 }
 
-const isAnswered = (q: CheckQuestion) => !!(q.answer?.trim() || q.leanId);
-
-/** One question: what to consider, our answer (saved when you leave the box) and the type it points to. */
+/** One question: what to consider, the answers to choose from, a note in our words (saved when you leave the box) and the types it points to. */
 function Question({ q, options, onChange, onRemove }: { q: CheckQuestion; options: CheckOption[]; onChange: (p: Partial<CheckQuestion>) => void; onRemove: () => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const lean = options.some((o) => o.id === q.leanId) ? q.leanId : "";
+  const choices = choicesFor(q), picked = choiceOf(q), points = pointsOf(q, options);
+  const toward = points.filter((p) => p.n > 0).map((p) => p.option.name), away = points.filter((p) => p.n < 0).map((p) => p.option.name);
   return (
     <li className={`ck-q${isAnswered(q) ? " done" : ""}`}>
       <div className="ck-q-head">
@@ -106,12 +107,23 @@ function Question({ q, options, onChange, onRemove }: { q: CheckQuestion; option
         <button type="button" className="icon ck-del" aria-label={`Remove question: ${q.text}`} title="Remove" onClick={() => { if (!isAnswered(q) || confirmDelete(`"${q.text}" and its answer`)) onRemove(); }}>×</button>
       </div>
       {q.hint && <p className="muted ck-q-hint">{q.hint}</p>}
+      {choices.length > 0 && (
+        <div className="ck-q-choices" role="group" aria-label={`Choose: ${q.text}`}>
+          {choices.map((c) => (
+            // A new pick works out where it points afresh; tapping the one that's on clears it.
+            <button key={c.label} type="button" className={`chip${c === picked ? " on" : ""}`} aria-pressed={c === picked} onClick={() => onChange({ pick: c === picked ? "" : c.label, leanId: "" })}>{c.label}</button>
+          ))}
+        </div>
+      )}
+      {picked && <p className="ck-q-points">{lean ? "You set where this points." : <>
+        {toward.length > 0 && <>→ <b>{toward.join(", ")}</b></>}{toward.length > 0 && away.length > 0 && " · "}{away.length > 0 && <span className="muted">against {away.join(", ")}</span>}
+        {!toward.length && !away.length && <span className="muted">Doesn't favour any type</span>}</>}</p>}
       <div className="ck-q-answer">
-        <textarea rows={1} value={draft ?? q.answer ?? ""} placeholder="Our answer…" aria-label={`Our answer: ${q.text}`}
+        <textarea rows={1} value={draft ?? q.answer ?? ""} placeholder={choices.length ? "Add a note (optional)…" : "Our answer…"} aria-label={`${choices.length ? "Note" : "Our answer"}: ${q.text}`}
           onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null && draft !== (q.answer || "")) onChange({ answer: draft }); setDraft(null); }} />
         {options.length > 0 && (
           <select className="compact" value={lean} aria-label={`Points to: ${q.text}`} onChange={(e) => onChange({ leanId: e.target.value, ...(draft !== null && { answer: draft }) })}>
-            <option value="">Points to…</option>
+            <option value="">{choices.length ? "Points to: auto" : "Points to…"}</option>
             {options.map((o) => <option key={o.id} value={o.id}>→ {o.name}</option>)}
           </select>
         )}
@@ -125,7 +137,7 @@ function Questions({ item, onSave }: { item: CheckItem; onSave: (questions: Chec
   const [adding, setAdding] = useState("");
   const questions = questionsFor(item);
   const groups = [...new Set(questions.map((q) => q.group || ""))];
-  const tally = item.options.map((o) => ({ name: o.name, n: questions.filter((q) => q.leanId === o.id).length })).filter((t) => t.n).sort((a, b) => b.n - a.n);
+  const found = verdicts(item);
   const add = () => {
     const text = adding.trim();
     if (!text) return;
@@ -135,7 +147,18 @@ function Questions({ item, onSave }: { item: CheckItem; onSave: (questions: Chec
   return (
     <section className="ck-qs" aria-label={`Questions to help us decide on ${item.title}`}>
       <h4>Questions to help us decide {questions.length > 0 && <span className="muted">{questions.filter(isAnswered).length} of {questions.length} answered</span>}</h4>
-      {tally.length > 0 && <p className="ck-q-tally">Our answers point to: {tally.map((t) => <span key={t.name} className="pill nice">{t.name} × {t.n}</span>)}</p>}
+      {found.length > 0 && (
+        <div className="ck-verdict" role="status">
+          {found.map(({ about, ranked, tie }) => (
+            <div key={about}>
+              <p><b>{about ? `${about}: ` : "Our answers point to: "}{tie ? `a tie between ${ranked.filter((r) => r.score === ranked[0].score).map((r) => r.option.name).join(" and ")}` : ranked[0].option.name}</b></p>
+              <p className="ck-q-tally">{ranked.slice(0, 4).map((r) => <span key={r.option.id} className="pill nice" title={`For: ${r.why.join(" ")}${r.against.length ? ` Against: ${r.against.join(" ")}` : ""}`}>{r.option.name} · {r.score} pts</span>)}</p>
+              {!tie && ranked[0].against.length > 0 && <p className="muted">But check: {ranked[0].against.join(" ")}</p>}
+            </div>
+          ))}
+          <p className="muted">★ questions count double. A guide, not a decision: tick the type above when you're sure.</p>
+        </div>
+      )}
       {groups.map((g) => (
         <div key={g}>
           {g && <h5>{g}</h5>}

@@ -221,6 +221,23 @@
       "addedOn": "2026-12-28"
     },
     {
+      "id": "room-3d-water-heater",
+      "name": "3D view: gas water heater in four colours",
+      "description": "City Energy's Life L10WFE gas water heater hangs in the service yard at its listed size (300 × 165 × 450 mm), drawn from its product photos. 🚿 Water heater in the tools turns to its front and tries it in sky blue, white, pink or green; the choice is saved for both of you and shows on the shared mood board's 3D view. Tap it for its details, shop page and 3D CAD file.",
+      "files": [
+        "src/heater3d.ts",
+        "src/views/HeaterBar.tsx",
+        "src/views/Room3D.tsx",
+        "src/fitout3d.ts"
+      ],
+      "notes": "The spot is a suggestion: City Energy must confirm it, the exhaust and the pipes, which aren't drawn. The shop gives no side view, so how the depth is shared out is an estimate.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2026-12-31"
+    },
+    {
       "id": "room-3d-guide",
       "name": "3D view: hands-on guide to moving",
       "category": "Frontend — Pages & Navigation",
@@ -1388,6 +1405,22 @@
         "src/styles.css"
       ],
       "addedOn": "2026-12-18"
+    },
+    {
+      "id": "checklist-choices",
+      "name": "Room checklist: multiple-choice answers that point to a type",
+      "description": "The ready-made questions for Hob, Countertop, Hood, Fridge, Sink and Cabinets have answers to choose from. Each pick works out which types it points to or away from, and the item shows what all the answers point to, ranked, with starred questions counting double. You can still add a note or set where a question points yourself.",
+      "files": [
+        "src/choices.ts",
+        "src/views/Checklist.tsx",
+        "server/lib/tools.mts"
+      ],
+      "notes": "Fixed rules, no AI. Struck-out types are left out. Questions you add or reword are answered in your own words. The connector can read and set the choices.",
+      "category": "Frontend — UI & Interactions",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "addedOn": "2026-12-31"
     },
     {
       "id": "tour-floor-sizes",
@@ -3214,6 +3247,14 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-31",
+      "summary": "Room checklist: multiple-choice answers that work out which type they point to"
+    },
+    {
+      "date": "2026-12-31",
+      "summary": "3D view: City Energy's gas water heater in the service yard, in four colours"
+    },
     {
       "date": "2026-12-31",
       "summary": "IDs tab: a standing list of questions to ask, to open at every ID meeting"

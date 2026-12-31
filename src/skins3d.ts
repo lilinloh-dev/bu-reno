@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Skin } from "./furniture3d";
 
 /** Pictures drawn onto furniture parts in the 3D view (Part.skin): brushed metal, a fridge's screen, controls and logo,
- *  a bed's cloth, quilting and label, and a washer's control panel, dial and drum. */
+ *  a bed's cloth, quilting and label, and a washer's control panel, dial and drum, and a water heater's display. */
 
 function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement("canvas");
@@ -211,13 +211,43 @@ function drum(g: CanvasRenderingContext2D) {
   g.strokeStyle = "#8d9095"; g.lineWidth = 3; g.stroke();
 }
 
+/** The gas water heater's glass, 300 × 340 mm, see-through round what's printed on it: logo, display and touch buttons. */
+function heater(g: CanvasRenderingContext2D) {
+  // In mm: x from the left, z up from the heater's underside (this picture runs from 56 to 396).
+  g.scale(g.canvas.width / 300, g.canvas.height / 340); g.translate(0, 396); g.lineCap = g.lineJoin = "round";
+  const line = (w: number, ...p: [number, number][]) => { g.lineWidth = w; g.beginPath(); for (const [x, z] of p) g.lineTo(x, -z); g.stroke(); };
+  const ring = (x: number, z: number, r: number, from: number, to: number, w: number) => { g.lineWidth = w; g.beginPath(); g.arc(x, -z, r, from, to); g.stroke(); };
+  const dot = (x: number, z: number, r: number) => { g.beginPath(); g.arc(x, -z, r, 0, 7); g.fill(); };
+  // "life", its e a ring closing on a dot, over "by City Energy".
+  g.strokeStyle = g.fillStyle = "#24232b";
+  line(2.5, [137, 358], [137, 344]); line(2.5, [142.2, 353.5], [142.2, 344]); dot(142.2, 358, 1.4);
+  g.lineWidth = 2.5; g.beginPath(); g.moveTo(148.2, -344); g.lineTo(148.2, -354.5); g.quadraticCurveTo(148.2, -359.5, 151.3, -360); g.stroke(); line(2, [145.6, 354.3], [151, 354.3]);
+  ring(159, 349.8, 6, 0.1, 5.5, 2.8); dot(160.3, 350.3, 2.1); line(2, [160.3, 350.3], [163.6, 353.2]);
+  g.font = `600 3px ${FONT}`; g.fillText("by", 135, -337.2); ring(142, 338.1, 1.7, 0.1, 5.5, 0.9); g.fillText("CityEnergy", 144.8, -337.2, 15);
+  // 42 °C, with the shower, flame, fan and Wi-Fi signs.
+  g.strokeStyle = g.fillStyle = "#ffffff";
+  line(1.6, [127.2, 156], [127.2, 139.6], [144.2, 139.6]); line(1.6, [144.2, 156], [144.2, 123]);
+  line(1.6, [151, 156.8], [167.4, 156.8], [167.4, 139.6], [150.4, 139.6], [150.4, 122.4], [166.4, 122.4]);
+  line(1.4, [189.4, 134], [180, 134], [180, 122.8], [189.4, 122.8]); ring(177.6, 135.4, 1, 0, 7, 0.6);
+  g.globalAlpha = 0.8;
+  for (const r of [2, 4, 6]) ring(182, 150.4, r, -2.35, -0.8, 0.9); dot(182, 150.2, 0.8);
+  line(1.2, [111, 156], [116.4, 156]); for (const x of [111.6, 113.7, 115.8]) line(0.7, [x, 153.6], [x, 150.6]);
+  g.lineWidth = 0.7; g.beginPath(); g.moveTo(113.7, -143.4); g.quadraticCurveTo(118.2, -137, 113.7, -136.6); g.quadraticCurveTo(109.2, -137, 113.7, -143.4); g.stroke();
+  for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 4, x = 3 * Math.cos(a), z = 3 * Math.sin(a); line(0.7, [113.7 - x, 127 - z], [113.7 + x, 127 + z]); }
+  g.globalAlpha = 1;
+  // Minus, power and plus.
+  g.strokeStyle = "#4d565c";
+  line(0.8, [97.5, 68], [106.5, 68]); line(0.8, [193.5, 68], [202.5, 68]); line(0.8, [198, 63.5], [198, 72.5]);
+  ring(150, 68, 4.7, -1.1, 4.25, 0.8); line(0.8, [150, 72.8], [150, 69.8]);
+}
+
 /** Skins that repeat over a part, and how wide one repeat is (metres). */
 export const CLOTH: Partial<Record<Skin, number>> = { weave: 0.4, quilt: 1.2 };
 
 const DRAW: Record<Skin, [number, number, (g: CanvasRenderingContext2D) => void]> = {
   brushed: [1024, 3072, brushed], screen: [792, 456, screen], controls: [364, 168, controls], samsung: [368, 96, samsung],
   weave: [512, 512, weave], quilt: [1024, 1024, quilt], mysa: [512, 330, mysa],
-  washer: [2368, 344, washer], gloss: [256, 256, gloss], knob: [256, 256, knob], drum: [512, 512, drum],
+  washer: [2368, 344, washer], gloss: [256, 256, gloss], knob: [256, 256, knob], drum: [512, 512, drum], heater: [1200, 1360, heater],
 };
 const made = new Map<Skin, HTMLCanvasElement>();
 

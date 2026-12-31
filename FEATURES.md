@@ -21,8 +21,8 @@ Version 0.1.0 · Last updated 2026-12-31
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 36 | 36 | 0 |
-| Frontend — UI & Interactions | 66 | 66 | 0 |
+| Frontend — Pages & Navigation | 37 | 37 | 0 |
+| Frontend — UI & Interactions | 67 | 67 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 11 | 11 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2026-12-31
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **212** | **211** | **1** |
+| **Total** | **214** | **213** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -63,6 +63,8 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `src/fitout3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts` · Added 2026-12-24
 - **3D view: Furniture library** (`live`, user) — 🛋 Furniture library: 110 real makers' 3D models, five of each of 22 types, together with our own Buy list, with search, room filters, and pictures or a table of sizes. Add one to the best free spot, or tap a piece in the flat and choose ⇄ Replace to see others of its type; a whole set of chairs changes at once, and Undo or the original brings the old one back. Tapping a piece shows its details, its shop page and a search for similar ones in Singapore. Our own items can have their .glb model attached. _Models from Amazon Berkeley Objects (CC BY 4.0), mostly sold in the US and UK. Replacements are saved in the home's layout, not on the Buy list. Uploaded models aren't on the share link._
   Files: `src/library.ts`, `src/data/furniture.json`, `src/cad3d.ts`, `src/views/Library.tsx`, `src/views/Room3D.tsx`, `src/views/AddFurniture.tsx`, `src/furniture3d.ts`, `public/furniture/CREDITS.md`, `server/api.mts` · Added 2026-12-28
+- **3D view: gas water heater in four colours** (`live`, user) — City Energy's Life L10WFE gas water heater hangs in the service yard at its listed size (300 × 165 × 450 mm), drawn from its product photos. 🚿 Water heater in the tools turns to its front and tries it in sky blue, white, pink or green; the choice is saved for both of you and shows on the shared mood board's 3D view. Tap it for its details, shop page and 3D CAD file. _The spot is a suggestion: City Energy must confirm it, the exhaust and the pipes, which aren't drawn. The shop gives no side view, so how the depth is shared out is an estimate._
+  Files: `src/heater3d.ts`, `src/views/HeaterBar.tsx`, `src/views/Room3D.tsx`, `src/fitout3d.ts` · Added 2026-12-31
 - **3D view: hands-on guide to moving** (`live`, user) — Teaches the 3D view one gesture at a time: turn, zoom, slide, hold on a piece for its details, open and shut a door, walk through, walk around. Each step waits until you do it for real, says well done, then shows the next; a ring marks something to try it on. Wording follows touch or mouse. Back, Skip and ✕ (or Esc) any time. Starts by itself the first time the 3D view is opened on a device (reno.3dGuide), on the mood board's share link too, and again from Tools » 👆 How to move.
   Files: `src/views/Guide3D.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-24
 - **3D view: hold on a piece for its details** (`live`, user) — Hold on any piece (about half a second) to see a card with its brand, model, price, status, specs and shop link from the Buy list item it stands for (or a note that it has none yet), its size and where it came from, with a Hide button and Undo. A tap only opens or closes doors, drawers and curtains, and closes an open card.
@@ -221,6 +223,8 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Room checklist** (`live`, user) — Each room in Rooms → Plan & ideas has a checklist of decisions (Fan, Bed frame, Curtains…). Tick an item (we'll have it) to open its types (e.g. ceiling fan, standing fan, tower fan) and tick or strike out each; strike an item out (we won't) and all its types are struck out too. Pressing a mark again sets it back to undecided. Start from a suggested list for the kind of room (bedroom, living & dining, kitchen, bathroom, service yard, entrance, corridor, study, whole home: 10–17 types per item), add single suggestions, or type your own items and types (a known item like Fan gets its types filled in). Add and remove items and types, and rename them in place (tap a type's name, or an open item's name, to edit it; Enter or tapping away saves, Esc cancels), keep notes per item, clear choices, hide struck-out items; a bar shows how many are decided. A ticked type can be added to the room's furniture list in one tap.
   Files: `src/views/Checklist.tsx`, `src/checklist.ts`, `src/views/Rooms.tsx`, `src/styles.css` · Added 2026-12-18
+- **Room checklist: multiple-choice answers that point to a type** (`live`, user) — The ready-made questions for Hob, Countertop, Hood, Fridge, Sink and Cabinets have answers to choose from. Each pick works out which types it points to or away from, and the item shows what all the answers point to, ranked, with starred questions counting double. You can still add a note or set where a question points yourself. _Fixed rules, no AI. Struck-out types are left out. Questions you add or reword are answered in your own words. The connector can read and set the choices._
+  Files: `src/choices.ts`, `src/views/Checklist.tsx`, `server/lib/tools.mts` · Added 2026-12-31
 - **Room sizes drawn on the floor** (`live`, user) — 📏 Sizes draws wall-to-wall length and breadth lines on the floor of bedrooms and living room, and a size label in smaller rooms. _Line positions are hand-calibrated per room; other rooms get a label only._
   Files: `src/floor.ts`, `src/pano.ts`, `src/views/Tour.tsx` · Added 2026-12-10
 - **Room's furniture in Rooms** (`live`, user) — Rooms → Plan & ideas shows each room's confirmed furniture and appliances (decided, ordered, delivered) with their total, under the checklist; Show still considering adds the rest. + Item adds one to that room. Items with no room appear under a Whole home room.
@@ -499,6 +503,8 @@ Version 0.1.0 · Last updated 2026-12-31
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2026-12-31 — Room checklist: multiple-choice answers that work out which type they point to
+- 2026-12-31 — 3D view: City Energy's gas water heater in the service yard, in four colours
 - 2026-12-31 — IDs tab: a standing list of questions to ask, to open at every ID meeting
 - 2026-12-31 — Fixed: renaming a checklist item (e.g. Hob to Stove) no longer hides its questions
 - 2026-12-31 — Kitchen checklist: ready-made questions for Countertop, Hood, Fridge, Sink and Cabinets
