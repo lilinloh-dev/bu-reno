@@ -1,5 +1,6 @@
 import { pinKey, validPin } from "../../src/place.ts";
 import { questionsFor, renamed } from "../../src/checklist.ts";
+import { idQuestions } from "../../src/idquestions.ts";
 import { cleanPalette } from "../../src/board.ts";
 import { wisprPdfHas, type Doc } from "../../src/types.ts";
 import * as db from "./store.mts";
@@ -262,7 +263,7 @@ export const TOOLS: Tool[] = [
       const active = s.designers.filter((d) => !["dropped", "engaged"].includes(String(d.status)));
       return {
         today: t,
-        home: { ...home, documents: Array.isArray(docs) ? docs.map((d: Args) => ({ title: d.title, folder: folderName.get(d.folderId) })) : [] },
+        home: { ...home, idQuestions: idQuestions(home).map(({ group, text }) => ({ group, text })), documents: Array.isArray(docs) ? docs.map((d: Args) => ({ title: d.title, folder: folderName.get(d.folderId) })) : [] },
         money: { budget: home.budget || null, committed, paid, owed: committed - paid, leftInBudget: home.budget ? Number(home.budget) - committed : null },
         rooms: [...s.rooms].sort((a, b) => Number(a.order) - Number(b.order)).map((r) => ({
           id: r.id, name: r.name,
@@ -348,11 +349,17 @@ export const TOOLS: Tool[] = [
       facts: { type: "array", description: "Key facts: sizes, key dates, specs", items: obj({ k: str("Label"), v: str("Value") }, ["k", "v"]) },
       links: { type: "array", items: obj({ label: str("Label"), url: str("URL") }, ["url"]) },
       palette: { type: "array", description: "The look's colours and materials for the mood board (replaces the whole list), e.g. Royal Oak #a87b4f for floors", items: obj({ name: str("Colour or material name"), hex: str("Colour as #rrggbb"), use: str("Where it's used, a few words") }, ["name", "hex"]) },
+      idQuestions: { type: "array", description: "Questions to ask every interior designer we meet (IDs tab → Questions to ask). Replaces the whole list, so read it with get_overview first and send the full list back", items: obj({ group: str("Section, e.g. Water heater"), text: str("The question") }, ["group", "text"]) },
     }),
     annotations: { idempotentHint: true },
     async run(a) {
       const patch = pick(a, ["name", "address", "type", "area", "style", "notes", "budget", "facts", "links"]);
       if (a.palette !== undefined) patch.palette = cleanPalette(a.palette);
+      if (Array.isArray(a.idQuestions)) {
+        const had = idQuestions(await db.getHome());
+        patch.idQuestions = (a.idQuestions as Args[]).map((q) => ({ group: String(q.group || "General").trim(), text: String(q.text || "").trim() })).filter((q) => q.text)
+          .map((q) => ({ id: had.find((h) => h.text === q.text)?.id || db.newId(), ...q }));
+      }
       if (a.northDeg !== undefined) patch.northDeg = ((Math.round(Number(a.northDeg)) % 360) + 360) % 360;
       if (a.pin !== undefined) {
         // Some clients send it as text: JSON, or "1.23, 103.4" as copied from Google Maps.

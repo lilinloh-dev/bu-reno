@@ -3,6 +3,7 @@ import { imgUrl, money, remove, reportError, save, uid, useApp } from "../store"
 import { ID_CRITERIA, ID_REQUIREMENTS, scoreSummary, wisprPdfHas } from "../types";
 import type { Designer, Doc, DesignerLog, DesignerStatus, Requirements, Scores, WisprNote } from "../types";
 import { confirmDelete, Empty, Field, imageFiles, Images, isPdf, Lightbox, Modal, PHOTO_ACCEPT, uploadPdf, uploadPictures, usePastePictures } from "../ui";
+import IdQuestions from "./IdQuestions";
 import IdTimeline, { planSpan } from "./IdTimeline";
 
 export const ID_STATUS: Record<DesignerStatus, string> = {
@@ -683,6 +684,7 @@ export default function Designers() {
   const { designers } = useApp();
   const [editing, setEditing] = useState<Designer | null>(null);
   const [planFor, setPlanFor] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const [filter, setFilter] = useState<"active" | "all" | DesignerStatus>("active");
   const [view, setView] = useState<"cards" | "table">(() => (localStorage.getItem("idView") === "table" ? "table" : "cards"));
   const pickView = (v: "cards" | "table") => { setView(v); localStorage.setItem("idView", v); };
@@ -721,6 +723,7 @@ export default function Designers() {
         </div>
         {view === "table" && <ColumnPicker cols={cols} onChange={pickCols} />}
         <span className="grow" />
+        <button onClick={() => setAsking(true)}>❓ Questions to ask</button>
         <button className="primary" onClick={() => setEditing(blankDesigner())}>+ Log an ID</button>
       </div>
 
@@ -752,6 +755,7 @@ export default function Designers() {
       </>}
 
       {editing && <DesignerForm designer={editing} onClose={() => setEditing(null)} />}
+      {asking && <IdQuestions onClose={() => setAsking(false)} />}
       {planFor && <IdTimeline id={planFor} onClose={() => setPlanFor(null)} />}
     </section>
   );

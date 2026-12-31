@@ -26,7 +26,10 @@ export type Home = {
   worktop?: string | null;
   /** The daily routine acted out in the 3D view (src/routine3d.ts); none or null = the example. */
   routine?: Routine | null;
+  /** Questions to ask every ID we meet; none = the starting list in src/idquestions.ts. */
+  idQuestions?: IdQuestion[];
 };
+export type IdQuestion = { id: string; group: string; text: string };
 /** What someone does from a time (minutes after midnight): an activity's id. */
 export type RoutineStep = { at: number; act: string };
 export type Routine = { people: { name: string; /** How their figure is drawn (src/person3d.ts). */ look?: "shirt" | "dress"; steps: RoutineStep[] }[] };

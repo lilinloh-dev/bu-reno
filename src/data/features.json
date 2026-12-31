@@ -1285,6 +1285,25 @@
       "notes": "PDF support added 2026-12-10. Folders added 2026-12-25."
     },
     {
+      "id": "id-questions",
+      "name": "Questions to ask the ID",
+      "category": "Frontend — UI & Interactions",
+      "description": "❓ Questions to ask on the IDs tab opens one standing list of questions, in sections, to refer to at every ID meeting. Add, reword and remove questions and add sections. It starts from a ready-made list (src/idquestions.ts) and saves in the home details on the first change. Claude reads it in get_overview and can replace it with update_home.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/views/IdQuestions.tsx",
+        "src/idquestions.ts",
+        "src/views/Designers.tsx",
+        "src/types.ts",
+        "src/styles.css",
+        "server/lib/tools.mts",
+        "server/mcp.mts"
+      ],
+      "addedOn": "2026-12-31"
+    },
+    {
       "id": "checklist-questions",
       "name": "Questions to help decide a checklist item",
       "category": "Frontend — UI & Interactions",
@@ -3195,6 +3214,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2026-12-31",
+      "summary": "IDs tab: a standing list of questions to ask, to open at every ID meeting"
+    },
     {
       "date": "2026-12-31",
       "summary": "Fixed: renaming a checklist item (e.g. Hob to Stove) no longer hides its questions"

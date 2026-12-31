@@ -1038,6 +1038,16 @@ small.due { color: var(--red); font-weight: 650; }
   .ck-options { grid-template-columns: 1fr; }
 }
 
+/* The list of questions to ask an ID. */
+.idq h3 { margin: 1rem 0 .2rem; font-size: 1rem; }
+.idq ol { margin: 0; padding-left: 1.5rem; }
+.idq li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.idq li > div { display: flex; align-items: flex-start; gap: .4rem; }
+.idq .editable, .idq .editable-input { flex: 1; min-width: 0; }
+.idq-add { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
+.idq-add input { flex: 1 1 200px; }
+.idq-add select { width: auto; max-width: 200px; }
+
 /* Questions that help decide a checklist item. */
 .ck-qs { margin-top: .8rem; max-width: 720px; }
 .ck-qs h4 { margin: 0 0 .3rem; font-size: .92rem; }
