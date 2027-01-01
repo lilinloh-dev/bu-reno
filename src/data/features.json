@@ -438,6 +438,27 @@
       "addedOn": "2026-12-28"
     },
     {
+      "id": "room-3d-lift-walk",
+      "name": "3D view: walk home from the lift",
+      "description": "🛗 From the lift starts the walk-through in the lift lobby on our storey: along the common corridor past the neighbours' doors, then in through the gate and main door, which open as you walk up and shut behind you. You can walk out the same way. The corner map shows the way from the lifts while you're outside. Door numbers and the storey come from the unit number in the home's address, and are left off when it isn't known.",
+      "files": [
+        "src/corridor.ts",
+        "src/corridor3d.ts",
+        "src/walk3d.ts",
+        "src/estate3d.ts",
+        "src/data/estate.json",
+        "src/views/MiniMap.tsx",
+        "src/views/Room3D.tsx",
+        "src/styles.css"
+      ],
+      "notes": "Lifts, corridor, recesses and doors are measured from the 3rd to 13th storey floor plan in HDB's sales brochure (about 5 cm). Finishes, railing height, signs and lights are a guess. The lifts and stairs don't open.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2027-01-01"
+    },
+    {
       "id": "nav-shell",
       "name": "App shell with tab navigation",
       "category": "Frontend — Pages & Navigation",
@@ -3321,6 +3342,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-01",
+      "summary": "3D view: walk home from the lift, along the corridor and in through the main door; the model now stands on a white background."
+    },
     {
       "date": "2027-01-01",
       "summary": "3D view: cream style (奶油风) is the new look, with a 🎨 Look button to switch back to Japandi."

@@ -14,6 +14,8 @@ import HeaterBar from "./HeaterBar";
 import ThemeBar from "./ThemeBar";
 import { themeOf, type Theme } from "../theme3d";
 import { HEATER_KEY, heaterColour, type HeaterColour } from "../heater3d";
+import { inCorridor, LIFT, LIFT_START } from "../corridor";
+import { buildCorridor } from "../corridor3d";
 import { airAt, inside, leadsOut, roomAt, walkStep } from "../walk3d";
 import { clippedAt, findSnap, joinMeshes, type Snap } from "../snap3d";
 import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
@@ -68,6 +70,7 @@ const NEAR = 0.05, FAR = 4000; // how close and far the camera sees, m
 const PLAN_CUT = 1400; // the 2D plan leaves out what starts higher than this, mm
 const PLAN_FOV = 1.5; // so narrow, from so far up, that the 2D view has no perspective, degrees
 const WALK_START = "r_entrance"; // where a walk of the whole flat begins
+const FRONT_DOOR = ["m:r_entrance:main-door/main", "m:r_entrance:main-door/side", "m:r_entrance:charcoal-slatted-gate/gate"]; // what opens as you walk through
 /** The most pixels drawn for each point on the screen; comes down on a device that can't keep up. */
 let sharpness = 2;
 const WALK_FOV = { in: 25, start: 70, out: 95 }; // field of view while walking (degrees): zoomed right in, at first, right out
@@ -262,7 +265,7 @@ function openingFrame(o: Opening, at: THREE.Vector3, mats: { window: THREE.Mater
 
 type WallGroup = { full: THREE.Group; stub: THREE.Group; tags: THREE.Group; mid: THREE.Vector3; out: THREE.Vector3 };
 
-function buildScene(focus: string, names: (id: string) => string, walk = false, yardOpen = false, theme: Theme = themeOf()) {
+function buildScene(focus: string, names: (id: string) => string, walk = false, yardOpen = false, theme: Theme = themeOf(), unit?: string) {
   const openings = openingsFor(yardOpen);
   const flat = walk || focus === WHOLE_FLAT;
   const room = flat ? null : ROOMS3D[focus];
@@ -276,7 +279,7 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   const size = Math.max(4.5, Math.max(maxX - minX, maxY - minY) / 1000);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(walk ? "#cfe0ea" : "#2a231d");
+  scene.background = new THREE.Color(walk ? "#cfe0ea" : "#ffffff");
   const labels = new THREE.Group(), furniture = new THREE.Group(), ceiling = new THREE.Group(), dims = new THREE.Group();
   // The ruler's measurements (drawn from React state) and the one being drawn now.
   const rulers = new THREE.Group(), rulerNow = new THREE.Group();
@@ -422,7 +425,7 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   if (!flat) {
     const s = roomSize(focus);
     const dimLine = (from: THREE.Vector3, to: THREE.Vector3, text: string) => {
-      const mat = new THREE.LineBasicMaterial({ color: "#fff" });
+      const mat = new THREE.LineBasicMaterial({ color: "#3b2f26" });
       const tick = to.clone().sub(from).normalize().cross(new THREE.Vector3(0, 1, 0)).multiplyScalar(0.12);
       for (const [p, q] of [[from, to], [from.clone().add(tick), from.clone().sub(tick)], [to.clone().add(tick), to.clone().sub(tick)]]) {
         dims.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, q]), mat));
@@ -451,6 +454,9 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   };
   // Sunlight: unseen walls, floors above and main door that only cast shadows, so the sun gets in by the windows
   // alone, even where the walls you see are cut down. Made the first time it's wanted.
+  // Outside the main door: the corridor to the lifts, only while walking.
+  const corridor = walk ? buildCorridor(storeyOf(unit), unit) : null;
+  if (corridor) { corridor.group.position.set(-cx, 0, -cz); scene.add(corridor.group); }
   let shell: THREE.Group | null = null;
   const makeShell = () => {
     const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.DoubleSide });
@@ -470,6 +476,7 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   const setSun = (dir: [number, number, number] | null) => {
     sunUp = dir && dir[2];
     estate?.setSky(sunUp);
+    corridor?.setSky(sunUp);
     if (dir) shell ??= makeShell();
     if (shell) shell.visible = !!dir;
     const up = dir ? Math.max(0, Math.min(1, dir[2] / 0.12)) : 1;
@@ -487,7 +494,7 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   let estate: ReturnType<typeof buildEstate> | null = null;
   const setEstate = (storey: number | null, named = true) => {
     if (storey !== null && !estate) {
-      estate = buildEstate(storey);
+      estate = buildEstate(storey, !walk);
       estate.group.position.x = -cx;
       estate.group.position.z = -cz;
       estate.setSky(sunUp);
@@ -903,6 +910,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const walk = view === "walk";
   const sceneId = walk ? "walk" : focus;
   const [here, setHere] = useState(WALK_START);
+  /** Out in the common corridor (`here` is then the room you left). */
+  const [outside, setOutside] = useState(false);
   /** Set when the walk is zoomed as far in or out as it goes. */
   const [zoomEnd, setZoomEnd] = useState<"in" | "out" | null>(null);
   const stick = useRef({ x: 0, y: 0 });
@@ -984,6 +993,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   estateNow.current = { storey: showEstate && hasEstate ? storey : null, named: showBlocks };
   /** The window to stand at once the walk has started. */
   const toWindow = useRef<SunWindow | null>(null);
+  /** Or to start from the lift. */
+  const toLift = useRef(false);
   const [arrange, setArrange] = useState(!!piece);
   /** The doors layer: the floor each door needs, what hits what, and the clash picked out of its list. */
   const [doorsOn, setDoorsOn] = useState(false);
@@ -1170,7 +1181,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     el.appendChild(renderer.domElement);
     renderer.domElement.className = "room3d-canvas";
 
-    const room = buildScene(focus, names, walk, yardOpen, themeOf(live.current.home.look3d));
+    const room = buildScene(focus, names, walk, yardOpen, themeOf(live.current.home.look3d), unitOf(live.current.home.address));
     setOpenings(room.roomOpenings);
     room.furniture.visible = showFurniture;
     room.labels.visible = showLabels;
@@ -1195,7 +1206,19 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     const me = { x: 0, y: 0, yaw: 0, pitch: 0 }, held = new Set<string>();
     let inRoomId = "";
     const enter = (id: string) => { if (id !== inRoomId) setHere((inRoomId = id)); };
+    /** The main door and gate open as you walk up to them and shut behind you, unless you opened them yourself. */
+    let out = false;
+    setOutside(false);
+    const opened = new Set<string>();
+    const frontDoor = (on: boolean) => {
+      const { open } = doors.current;
+      if (on) { for (const d of FRONT_DOOR) if (!open.has(d)) { open.add(d); opened.add(d); } } else if (opened.size) { for (const d of opened) open.delete(d); opened.clear(); }
+    };
+    const stepOut = (on: boolean) => { if (on !== out) setOutside((out = on)); };
     const goTo = (id: string) => {
+      frontDoor(false);
+      stepOut(id === LIFT);
+      if (id === LIFT) { Object.assign(me, { x: LIFT_START.x, y: LIFT_START.y, yaw: (LIFT_START.look * Math.PI) / 180, pitch: 0 }); return enter(WALK_START); }
       const { eye } = ROOMS3D[id];
       Object.assign(me, { x: eye.x, y: eye.y, yaw: (eye.look * Math.PI) / 180, pitch: 0 });
       enter(id);
@@ -1207,6 +1230,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
         x: along ? x : (out[0] > 0 ? o.x0 : o.x1) - out[0] * AT_WINDOW, y: along ? (out[1] > 0 ? o.y0 : o.y1) - out[1] * AT_WINDOW : y,
         yaw: Math.atan2(out[0], -out[1]), pitch: -0.06,
       });
+      frontDoor(false); stepOut(false);
       for (const d of [...doors.current.open]) if (d.startsWith("curtain:")) doors.current.open.delete(d);
       enter(id);
     };
@@ -1229,6 +1253,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       ride = { who, yaw: p.yaw, tilt: at.tilt };
       // Looking about by dragging, then slowly back to the way they're facing.
       if (playing && !looks.size) { const k = 1 - Math.exp(-0.9 * dt); me.yaw += wrap(p.yaw - me.yaw) * k; me.pitch += (at.tilt - me.pitch) * k; }
+      frontDoor(false); stepOut(false);
       const back = (at.back - 0.09) * 1000;
       me.x = p.x - Math.sin(p.yaw) * back; me.y = p.y + Math.cos(p.yaw) * back; off = p.stand;
       if (job) {
@@ -1264,9 +1289,13 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
         const to = walkStep([me.x, me.y], (ahead * sin + side * cos) * step, (side * sin - ahead * cos) * step, live.current.showFurniture ? live.current.shown : [], live.current.yardOpen);
         didMove.current("step", Math.hypot(to[0] - me.x, to[1] - me.y) / 1200);
         strode += Math.hypot(to[0] - me.x, to[1] - me.y) / 1000;
+        const went = to[1] - me.y;
         [me.x, me.y] = to;
         const id = roomAt(to);
-        if (id) enter(id);
+        if (id) { enter(id); stepOut(false); } else if (inCorridor(to)) stepOut(true);
+        const atDoor = to[0] > 1800 && to[0] < 5400;
+        if (atDoor && to[1] > 7900 && to[1] < 10900 && (went > 0 ? to[1] < 8700 : went < 0)) frontDoor(true);
+        else if (!atDoor || to[1] < 7100 || to[1] > 10400) frontDoor(false);
       }
       if (!ride) { const { pov: as, looks: l } = routineNow.current; eyes += ((as === null ? EYE : eyesOf(l[as])) - eyes) * (1 - Math.exp(-6 * dt)); lookOutFrom(); }
       const wide = Math.round((Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) * 360) / Math.PI);
@@ -1327,6 +1356,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     const face = (p: Piece) => {
       const a = (p.rot * Math.PI) / 180, out: Pt = [-Math.sin(a), Math.cos(a)], mid = ((p.z0 ?? 0) + p.h) / 2000;
       if (walk) {
+        frontDoor(false); stepOut(false);
         Object.assign(me, { x: p.x + out[0] * 1300, y: p.y + out[1] * 1300, yaw: Math.atan2(-out[0], out[1]), pitch: Math.atan2(mid - EYE - 0.15, 1.3) });
         const id = roomAt([me.x, me.y]);
         return id && enter(id);
@@ -1361,8 +1391,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       controls.update();
     };
     api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, face, showDoors, holdMouse: () => {}, zoom: () => {}, spotFor: () => null };
-    if (walk) { if (toWindow.current) goToWindow(toWindow.current); else goTo(flat ? WALK_START : focus); }
-    toWindow.current = null;
+    if (walk) { if (toWindow.current) goToWindow(toWindow.current); else goTo(toLift.current ? LIFT : flat ? WALK_START : focus); }
+    toWindow.current = null; toLift.current = false;
 
     // Walking with a mouse: the browser hides the pointer and tells us only how far it moved. Esc lets it go; a click takes it again.
     const holding = () => document.pointerLockElement === renderer.domElement;
@@ -2114,6 +2144,12 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     setView(v);
   }
   function pickRoom(id: string) {
+    if (id === LIFT) {
+      setRoutineOn(false); setFollow(null);
+      if (walk) return api.current?.goTo(LIFT);
+      toLift.current = true;
+      return pickView("walk");
+    }
     if (!walk) return setFocus(id);
     if (id !== WHOLE_FLAT) { if (!routineOn) api.current?.goTo(id); return; }
     setFocus(id);
@@ -2174,20 +2210,22 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       <div ref={host} className="room3d-host" onPointerDownCapture={tuck} />
       <header className={`tour-bar room3d-bar${tools ? " open" : ""}`}>
         {/* Lets go of the picker once used, so the arrow keys walk instead of changing room. */}
-        <select value={at} onChange={(e) => { pickRoom(e.target.value); e.target.blur(); }} aria-label="Room">
+        <select value={walk && outside ? LIFT : at} onChange={(e) => { pickRoom(e.target.value); e.target.blur(); }} aria-label="Room">
           <option value={WHOLE_FLAT}>Whole flat</option>
           {ids.map((id) => <option key={id} value={id}>{names(id)}</option>)}
+          <option value={LIFT}>Lift &amp; corridor outside</option>
         </select>
         <button className="tour-plan-btn tools-btn" onClick={() => setTools(!tools)} aria-expanded={tools} aria-controls="room3d-tools">{tools ? "Hide" : "Tools"} <span aria-hidden="true">»</span></button>
         {!tools && inUse && <button className="tour-plan-btn on" onClick={inUse.stop} aria-label={`Stop: ${inUse.name}`}>{inUse.name} ✕</button>}
         {tools && <div id="room3d-tools" className="room3d-tools">
-          {size && <span className="tour-size">{m(size.w)} × {m(size.d)} m clear · {m(FLAT.height)} m high</span>}
+          {size && !(walk && outside) && <span className="tour-size">{m(size.w)} × {m(size.d)} m clear · {m(FLAT.height)} m high</span>}
           <div className="seg" role="group" aria-label="View">
             <button className={viewNow === "overview" ? "on" : ""} onClick={() => pickView("overview")}>3D</button>
             <button className={viewNow === "top" ? "on" : ""} onClick={() => pickView("top")}>2D plan</button>
             {!flat && <button className={viewNow === "eye" ? "on" : ""} onClick={() => pickView("eye")}>Stand in it</button>}
             <button data-guide="walk" className={walk ? "on" : ""} onClick={() => pickView("walk")}>Walk through</button>
           </div>
+          <button className="tour-plan-btn" onClick={() => { pickRoom(LIFT); tuck(); }} title="Walk home from the lift, as you would every day">🛗 From the lift</button>
           {flat && !walk && (
             <div className="seg" role="group" aria-label="Walls">
               <button className={low ? "on" : ""} onClick={() => setLow(true)}>Low walls</button>
@@ -2220,7 +2258,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
         <button className="icon tour-close" onClick={onClose} aria-label="Close 3D view">✕</button>
       </header>
 
-      {walk && showMap && !error && !(routineOn && chores) && <MiniMap here={here} yardOpen={yardOpen} names={names} onPick={pickRoom} you={you} cone={cone} people={plan && { ref: peopleDots, colours: COLOURS }} />}
+      {walk && showMap && !error && !(routineOn && chores) && <MiniMap here={here} outside={outside} yardOpen={yardOpen} names={names} onPick={pickRoom} you={you} cone={cone} people={plan && { ref: peopleDots, colours: COLOURS }} />}
 
       {showInfo && (!walk || toolOn) && (
         <aside className="tour-plan room3d-info" aria-label="About this model">

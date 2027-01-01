@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { CORRIDOR, SIDES } from "./corridor";
 import { FLAT, type Pt } from "./model3d";
 import { inside } from "./walk3d";
 import { label } from "./mesh3d";
@@ -12,7 +13,7 @@ import estate from "./data/estate.json";
  *
  * Positions are in src/data/estate.json, in decimetres from the flat's own plan origin: along plan x (which is
  * north) then plan y (east), so everything sits where it does around our stack. Block outlines are traced from
- * OneMap; storeys, linkways, porches, play areas and the trees along the edges are from the site plan in HDB's
+ * OneMap, except our own block between the corner and the lifts, which is from its floor plan; storeys, linkways, porches, play areas and the trees along the edges are from the site plan in HDB's
  * sales brochure (May 2023). Heights in metres are worked out from the storeys (≈), other trees are only for looks,
  * and blocks outside the precinct are all drawn 14 storeys high (a guess).
  */
@@ -134,8 +135,11 @@ function strip(line: Pt[], w: number, z: number, t = 0) {
   });
 }
 
-/** The estate as seen from a storey, with the flat's plan origin at (0, 0) and its floor at height 0. */
-export function buildEstate(storey: number) {
+/**
+ * The estate as seen from a storey, with the flat's plan origin at (0, 0) and its floor at height 0. Leave out our own
+ * storey's corridor (`ours` false) when it's drawn to walk through (src/corridor3d.ts).
+ */
+export function buildEstate(storey: number, ours = true) {
   const g = new THREE.Group(), up = floorHeight(storey), blockNames = new THREE.Group();
   const bins = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const add = (mat: THREE.Material, ...geo: THREE.BufferGeometry[]) => { bins.set(mat, [...(bins.get(mat) ?? []), ...geo]); };
@@ -167,6 +171,8 @@ export function buildEstate(storey: number) {
     const top = heightOf(b.storeys);
     if (b.kind === "carpark") { add(cars, walls(b.poly, 0, top, 4, top / b.storeys)); add(garden, slab(b.poly, top)); return; }
     if (b.kind === "pavilion") { add(voidDeck, walls(b.poly, 0, top, 5, top)); add(shelter, slab(b.poly, top)); return; }
+    // Lift shafts and stairs.
+    if (b.kind === "core") { add(concrete, walls(b.poly, 0, top + 3, 4, 4)); add(roof, slab(b.poly, top + 3)); return; }
     tower(b.poly, b.storeys, b.kind === "far" ? plain : fins[/A$|C$/.test(b.name) ? 0 : 1]);
     add(concrete, walls(b.poly, top, top + 1.2, 4, 4));
     add(roof, slab(b.poly, top + 0.6));
@@ -176,9 +182,14 @@ export function buildEstate(storey: number) {
   const above = FLAT.height / 1000 + 0.02;
   if (storey < TOP) { add(concrete, slab(flatOutline, up + above)); tower(flatOutline, TOP, fins[1], storey + 1); }
   for (let s = 2; s <= TOP; s++) {
-    const z = floorHeight(s), run: Pt[] = [[-5, 10.55], [44, 10.55]];
-    add(concrete, ...strip(run, 1.4, z - 0.02, 0.18));
-    add(concrete, ...strip([[15.4, 9.85], [44, 9.85]], 0.12, z + 1.1, 1.1));
+    if (s === storey && !ours) continue;
+    const z = floorHeight(s);
+    for (const c of CORRIDOR) {
+      const g = new THREE.BoxGeometry((c.x1 - c.x0) / 1000, 0.18, (c.y1 - c.y0) / 1000).translate((c.x0 + c.x1) / 2000, z - 0.11, (c.y0 + c.y1) / 2000);
+      add(concrete, g.toNonIndexed());
+      g.dispose();
+    }
+    for (const { a, b, rail } of SIDES) if (rail) add(concrete, ...strip([[a[0] / 1000, a[1] / 1000], [b[0] / 1000, b[1] / 1000]], 0.12, z + 1.1, 1.1));
   }
 
   estate.links.forEach((l) => add(shelter, ...strip(pairs(l), 3.4, 3.2, 0.3)));

@@ -1,9 +1,11 @@
 import { FLAT, openingsFor, ROOMS3D, type Opening, type Pt } from "./model3d";
+import { inCorridor } from "./corridor";
 import { footprint, type Piece } from "./furniture3d";
 
 /**
  * Walking through the 3D model: where you can stand and how you move, in plan units (mm).
- * You can go anywhere on the clear floor and through the inside doors, but not through walls or furniture.
+ * You can go anywhere on the clear floor and through the doors, and along the corridor outside to the lifts, but not
+ * through walls or furniture.
  */
 
 const BODY = 200; // how close you get to a wall, mm (from the middle of you)
@@ -22,7 +24,7 @@ export function inside([x, y]: Pt, poly: Pt[]) {
 
 const onFloor = (p: Pt) => FLAT.holes.some((h) => inside(p, h));
 
-/** A door with the flat's floor on one side only (the main door): it stays shut. */
+/** A door with the flat's floor on one side only (the main door). */
 export function leadsOut(o: Opening) {
   const cx = (o.x0 + o.x1) / 2, cy = (o.y0 + o.y1) / 2, out = 50;
   const sides: Pt[] = o.x1 - o.x0 >= o.y1 - o.y0 ? [[cx, o.y0 - out], [cx, o.y1 + out]] : [[o.x0 - out, cy], [o.x1 + out, cy]];
@@ -33,11 +35,15 @@ const doorways = (yardOpen: boolean) => openingsFor(yardOpen).filter((o) => o.bo
   .map((o): Pt[] => [[o.x0, o.y0], [o.x1, o.y0], [o.x1, o.y1], [o.x0, o.y1]]);
 const AROUND = Array.from({ length: 16 }, (_, i): Pt => [Math.cos((i * Math.PI) / 8) * BODY, Math.sin((i * Math.PI) / 8) * BODY]);
 
+/** The main door's opening, and the corridor beyond it: for walking by hand only. */
+const FRONT = FLAT.openings.filter((o) => o.bottom === 0 && leadsOut(o));
+const outdoors = (p: Pt) => inCorridor(p) || FRONT.some((o) => p[0] >= o.x0 && p[0] <= o.x1 && p[1] >= o.y0 && p[1] <= o.y1);
+
 const DOORWAYS = { hdb: doorways(false), open: doorways(true) };
 
-const clearOfWalls = ([x, y]: Pt, ways: Pt[][]) => AROUND.every(([dx, dy]) => {
+const clearOfWalls = ([x, y]: Pt, ways: Pt[][], out = false) => AROUND.every(([dx, dy]) => {
   const p: Pt = [x + dx, y + dy];
-  return onFloor(p) || ways.some((d) => inside(p, d));
+  return onFloor(p) || ways.some((d) => inside(p, d)) || (out && outdoors(p));
 });
 
 function bumps(piece: Piece, [x, y]: Pt) {
@@ -54,7 +60,7 @@ export function walkStep(from: Pt, dx: number, dy: number, furniture: Piece[], y
   for (const [sx, sy] of [[dx, dy], [dx, 0], [0, dy]]) {
     if (!sx && !sy) continue;
     const to: Pt = [from[0] + sx, from[1] + sy];
-    if (clearOfWalls(to, ways) && !solid.some((p) => bumps(p, to))) return to;
+    if (clearOfWalls(to, ways, true) && !solid.some((p) => bumps(p, to))) return to;
   }
   return from;
 }

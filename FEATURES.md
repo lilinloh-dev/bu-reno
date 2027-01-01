@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2027-01-01
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 42 | 42 | 0 |
+| Frontend — Pages & Navigation | 43 | 43 | 0 |
 | Frontend — UI & Interactions | 67 | 67 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2027-01-01
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **219** | **218** | **1** |
+| **Total** | **220** | **219** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -89,6 +89,8 @@ Version 0.1.0 · Last updated 2027-01-01
   Files: `src/sun3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts`, `src/styles.css`, `src/views/PlayBar.tsx` · Added 2026-12-24
 - **3D view: try sintered stone on the kitchen top** (`live`, user) — 🪨 Kitchen top shows 30 sintered stone colours sold in Singapore (Dekton at Cosentino, Mysa at Aurastone, Lapitec at Hafary), each with its supplier's page. Tapping one puts the real slab picture, at its real size, on the counters, island, pantry and yard tops. The choice is saved for both of you and shows on the shared mood board's 3D view. _Slab pictures load from the suppliers' sites and are not copied here. Lapitec colours are plain and measured from small pictures; Mysa slabs' scale is assumed. Screens can't show exact colours: check a real sample._
   Files: `src/stones.ts`, `src/views/StoneBar.tsx`, `src/views/Room3D.tsx` · Added 2026-12-28
+- **3D view: walk home from the lift** (`live`, user) — 🛗 From the lift starts the walk-through in the lift lobby on our storey: along the common corridor past the neighbours' doors, then in through the gate and main door, which open as you walk up and shut behind you. You can walk out the same way. The corner map shows the way from the lifts while you're outside. Door numbers and the storey come from the unit number in the home's address, and are left off when it isn't known. _Lifts, corridor, recesses and doors are measured from the 3rd to 13th storey floor plan in HDB's sales brochure (about 5 cm). Finishes, railing height, signs and lights are a guess. The lifts and stairs don't open._
+  Files: `src/corridor.ts`, `src/corridor3d.ts`, `src/walk3d.ts`, `src/estate3d.ts`, `src/data/estate.json`, `src/views/MiniMap.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2027-01-01
 - **App shell with tab navigation** (`live`, user) — Six tabs (Home, Rooms, To-do, IDs, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px. Furniture & appliances live in the Rooms tab.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
 - **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #todos…) via history.replaceState, so reloads and bookmarks land on the same tab. #buy (the old Buy list tab) opens Rooms → Furniture.
@@ -513,6 +515,7 @@ Version 0.1.0 · Last updated 2027-01-01
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-01 — 3D view: walk home from the lift, along the corridor and in through the main door; the model now stands on a white background.
 - 2027-01-01 — 3D view: cream style (奶油风) is the new look, with a 🎨 Look button to switch back to Japandi.
 - 2027-01-01 — 3D view: 🚪 Doors shows the floor every door needs, opens them all at once and lists the ones that collide; the main door opens, the shoe cabinets tilt out and the yard pull-out faces the yard.
 - 2027-01-01 — 3D view: the TV shows Happy New Year 2027 with fireworks over the bay, in place of the Christmas film.

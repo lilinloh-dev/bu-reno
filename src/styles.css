@@ -852,6 +852,13 @@ small.due { color: var(--red); font-weight: 650; }
 }
 
 /* 3D room view (src/views/Room3D.tsx), on top of the tour's full-screen styles. */
+/* The model stands on white; only the walk-through fills the view behind the controls. */
+.room3d { background: #fff; }
+.room3d:not(.walking) :is(.tour-bar, .tour-foot) { background: none; }
+.room3d:not(.walking) .tour-foot { color: #2a211a; }
+.room3d:not(.walking) .tour-foot .muted { color: #7b7067; }
+.room3d:not(.walking) .tour-bar > .tour-close { color: #2a211a !important; }
+.room3d:not(.walking) .seg { background: rgba(29, 24, 19, .62); }
 .room3d-host { position: absolute; inset: 0; }
 /* Holding on a piece shows its details, so iOS mustn't start selecting text or show its own menu. */
 .room3d { -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -870,6 +877,10 @@ small.due { color: var(--red); font-weight: 650; }
 .mini-you { pointer-events: none; }
 .mini-you path { fill: rgba(72, 66, 200, .35); }
 .mini-you circle { fill: #1d1bb8; stroke: #fff; stroke-width: 130; }
+.mini-out > rect { fill: #dedad0; }
+.mini-out text { font-size: 1900px; font-weight: 700; fill: #3b2f26; text-anchor: middle; stroke: #fff; stroke-width: 420px; paint-order: stroke; }
+.mini-lift { cursor: pointer; }
+.mini-lift rect { fill: #c9743a; }
 .look-out ul { list-style: none; padding: 0; margin: .3rem 0; display: grid; gap: .3rem; }
 .look-out li button { width: 100%; text-align: left; font-size: .88rem; padding: .4rem .6rem; }
 .look-out li small { display: block; color: #7b7067; }
