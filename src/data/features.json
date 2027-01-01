@@ -136,6 +136,24 @@
       "addedOn": "2026-12-28"
     },
     {
+      "id": "room-3d-look",
+      "name": "3D view: cream style (奶油风) or Japandi",
+      "description": "🎨 Look in the 3D view's tools changes the whole flat between cream style (milky walls and cabinets, pale oak, soft fabrics, champagne metal) and Japandi (white walls, warm oak, black metal). Cream style is the one shown until you pick. The choice is saved for both of you and shows on the shared mood board's 3D view.",
+      "files": [
+        "src/theme3d.ts",
+        "src/views/ThemeBar.tsx",
+        "src/views/Room3D.tsx",
+        "src/furniture3d.ts",
+        "src/sharedFlat.ts"
+      ],
+      "notes": "Colours only, not shapes. Real products, appliances, Buy list and library furniture, the chosen kitchen top and what HDB fits (floors, window frames, main door, folding bathroom doors) keep their own colours.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2027-01-01"
+    },
+    {
       "id": "room-3d-accessories",
       "name": "3D view: everyday accessories",
       "description": "Everyday things on and around the furniture: electric toothbrushes, toothpaste, soaps, towels, a wok, pots, knives, a kettle, dishes, cushions, desk and dressing-table things. They move with the furniture they stand on. 🧴 Accessories hides or shows them all.",
@@ -3288,6 +3306,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-01",
+      "summary": "3D view: cream style (奶油风) is the new look, with a 🎨 Look button to switch back to Japandi."
+    },
     {
       "date": "2027-01-01",
       "summary": "3D view: the TV shows Happy New Year 2027 with fireworks over the bay, in place of the Christmas film."

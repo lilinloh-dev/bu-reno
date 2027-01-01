@@ -9,7 +9,7 @@ import { furnitureOf, itemOf, lookWords } from "./furniture3d";
 import type { Home, LayoutVersion, Product, Render, Room } from "./types";
 
 /** `home.address` is only the unit number, for the view from its windows; left out when the map and address are hidden. */
-export type SharedFlat = { home: Pick<Home, "northDeg" | "layout3d" | "worktop" | "heater" | "address">; rooms: Room[]; products: Product[]; layouts: LayoutVersion[]; renders: Render[] };
+export type SharedFlat = { home: Pick<Home, "northDeg" | "layout3d" | "worktop" | "heater" | "look3d" | "address">; rooms: Room[]; products: Product[]; layouts: LayoutVersion[]; renders: Render[] };
 
 /** The finished 360° designs, which the virtual tour shows. */
 export const sharedTours = (renders: Render[]) => renders.filter((r) => r.kind === "tour" && r.status === "done" && r.faces?.length === 6);
@@ -19,7 +19,7 @@ export function buildFlat(home: Home, rooms: Room[], products: Product[], layout
   // Only the Buy list items that stand in the 3D view, or that a piece in it stands for.
   const used = new Set(furnitureOf(home, products).placed.map((p) => (p.lib && p.key.startsWith("p:") ? p.key.slice(2) : itemOf(p, products)?.id)));
   return {
-    home: { northDeg: home.northDeg, layout3d: home.layout3d, worktop: home.worktop, heater: home.heater, address: opts.hideMap ? undefined : unitOf(home.address) },
+    home: { northDeg: home.northDeg, layout3d: home.layout3d, worktop: home.worktop, heater: home.heater, look3d: home.look3d, address: opts.hideMap ? undefined : unitOf(home.address) },
     rooms: rooms.map((r) => ({ id: r.id, name: r.name, order: r.order })),
     products: products.filter((p) => used.has(p.id)).map((p): Product => ({
       id: p.id, name: clean(p.name) || p.name, kind: p.kind, status: p.status, brand: p.brand, model: p.model, supplier: p.supplier, link: p.link,

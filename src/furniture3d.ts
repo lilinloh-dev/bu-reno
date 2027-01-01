@@ -6,6 +6,7 @@ import { FITOUT, PLAN_VERSION, type Category, type Source } from "./fitout3d";
 import { guessKind, shapeLook, shapeParts } from "./shapes3d";
 import { libCad, libItem, libName, libParts, turnOf, type LibItem } from "./library";
 import { HEATER_KEY, heaterColour, heaterPage, heaterParts } from "./heater3d";
+import { dress, themeOf } from "./theme3d";
 import type { Home, Place3D, Product } from "./types";
 
 /**
@@ -255,13 +256,14 @@ export function sofaParts({ w, d, h }: Dims, text: string, look?: { color: strin
 /** Every piece in the flat: the ones standing, the model pieces taken out, and the
  *  Buy list items that can be placed (confirmed ones, and any with a 3D model) with their sizes. */
 export function furnitureOf(home: Home, products: Product[]) {
-  const layout = home.layout3d ?? {};
+  const layout = home.layout3d ?? {}, theme = themeOf(home.look3d);
   const placed: Piece[] = [], removed: Piece[] = [];
   for (const m of MODEL) {
     const at = savedSpot(layout[m.key], m.start), item = libItem(at?.model);
     let piece: Piece = at && item ? { ...libPiece(m.key, item, at), was: m.label, turn: turnOf(m.key), start: m.start } : at ? { ...m, room: at.room, x: at.x, y: at.y, rot: at.rot } : m;
     // The gas water heater comes in the colour chosen for it.
     if (m.key === HEATER_KEY && !item) { const c = heaterColour(home.heater); piece = { ...piece, parts: heaterParts(c, m.z0!), shop: heaterPage(c) }; }
+    if (!item) piece = dress(piece, theme);
     (at?.hidden ? removed : placed).push(piece);
   }
   const confirmed = products.filter((p) => isConfirmed(p) || (p.status !== "dropped" && (p.shape3d || modelled(p)))).map((p) => {

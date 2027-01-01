@@ -11,6 +11,8 @@ import { CLOTH, skinTexture } from "../skins3d";
 import { slabUv, stoneName, stoneOf, stoneTexture, type Stone } from "../stones";
 import StoneBar from "./StoneBar";
 import HeaterBar from "./HeaterBar";
+import ThemeBar from "./ThemeBar";
+import { themeOf, type Theme } from "../theme3d";
 import { HEATER_KEY, heaterColour, type HeaterColour } from "../heater3d";
 import { airAt, inside, leadsOut, roomAt, walkStep } from "../walk3d";
 import { clippedAt, findSnap, joinMeshes, type Snap } from "../snap3d";
@@ -69,7 +71,7 @@ const WALK_START = "r_entrance"; // where a walk of the whole flat begins
 let sharpness = 2;
 const WALK_FOV = { in: 25, start: 70, out: 95 }; // field of view while walking (degrees): zoomed right in, at first, right out
 const AT_WINDOW = 250; // how far back from a window you stand to look out of it, mm
-const WALL = "#f3f1ec", FRAME_WINDOW = "#4a4340", FRAME_DOOR = "#8a5a33", THRESHOLD = "#bdb5a9";
+const FRAME_WINDOW = "#4a4340", MAIN_DOOR = "#8a5a33", THRESHOLD = "#bdb5a9";
 
 const within = (o: { x0: number; y0: number; x1: number; y1: number }, [x, y]: Pt) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1;
 
@@ -259,7 +261,7 @@ function openingFrame(o: Opening, at: THREE.Vector3, mats: { window: THREE.Mater
 
 type WallGroup = { full: THREE.Group; stub: THREE.Group; tags: THREE.Group; mid: THREE.Vector3; out: THREE.Vector3 };
 
-function buildScene(focus: string, names: (id: string) => string, walk = false, yardOpen = false) {
+function buildScene(focus: string, names: (id: string) => string, walk = false, yardOpen = false, theme: Theme = themeOf()) {
   const openings = openingsFor(yardOpen);
   const flat = walk || focus === WHOLE_FLAT;
   const room = flat ? null : ROOMS3D[focus];
@@ -307,8 +309,9 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
       labels.add(tag);
     }
   }
+  const ceilMat = new THREE.MeshStandardMaterial({ color: theme.ceiling, emissive: "#e9e4da", emissiveIntensity: 0.55, side: THREE.DoubleSide });
   if (room || walk) {
-    const ceil = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(extent)), new THREE.MeshStandardMaterial({ color: "#fbfaf7", emissive: "#e9e4da", emissiveIntensity: 0.55, side: THREE.DoubleSide }));
+    const ceil = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(extent)), ceilMat);
     ceil.rotation.x = -Math.PI / 2;
     ceil.position.y = H;
     ceiling.add(ceil);
@@ -346,11 +349,12 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
     for (let i = 0; i < grid.nx; i++) groupOf[j].push(flat ? 0 : grid.wall[j][i] ? zoneOf(grid.centre(i, j)) : -1);
   }
 
-  const wallMat = new THREE.MeshStandardMaterial({ color: WALL, roughness: 0.95 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: theme.wall, roughness: 0.95 });
   const lowPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), LOW / 1000);
   const frameMats = {
     window: new THREE.MeshStandardMaterial({ color: FRAME_WINDOW, roughness: 0.6 }),
-    door: new THREE.MeshStandardMaterial({ color: FRAME_DOOR, roughness: 0.6 }),
+    door: new THREE.MeshStandardMaterial({ color: theme.frame, roughness: 0.6 }),
+    main: new THREE.MeshStandardMaterial({ color: MAIN_DOOR, roughness: 0.6 }),
     glass: new THREE.MeshStandardMaterial({ color: "#cfe3ee", transparent: true, depthWrite: false, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide }),
   };
   const wallMesh = (pick: (i: number, j: number) => boolean, cut: number) => {
@@ -380,7 +384,7 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
     // In the whole flat, frames sit outside the wall groups so they stay when the walls are low (clipped instead).
     if (o.kind !== "gap") (flat ? scene : g.full).add(openingFrame(o, at, frameMats));
     if (flat && o.kind === "door" && leadsOut(o)) {
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry((o.x1 - o.x0) / 1000, o.top / 1000, 0.05), frameMats.door);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry((o.x1 - o.x0) / 1000, o.top / 1000, 0.05), frameMats.main);
       leaf.position.set(at.x, o.top / 2000, at.z);
       scene.add(leaf);
     }
@@ -498,8 +502,10 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
     if (estate) { estate.group.visible = storey !== null; estate.names.visible = named; }
     frameMats.glass.opacity = storey !== null ? 0.08 : 0.35;
   };
+  /** Paints the walls, ceiling and door frames in a look's colours. */
+  const paint = (t: Theme) => { wallMat.color.set(t.wall); ceilMat.color.set(t.ceiling); frameMats.door.color.set(t.frame); };
   const toPlan = (v: THREE.Vector3): Pt => [(v.x + cx) * 1000, (v.z + cz) * 1000];
-  return { scene, sun, wind, people, sunMarks, setSun, setEstate, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
+  return { scene, sun, wind, people, sunMarks, setSun, setEstate, paint, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
 }
 
 function disposeTree(root: THREE.Object3D) {
@@ -988,7 +994,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const [adding, setAdding] = useState(false);
   /** The furniture library: to add something, or to replace this piece. */
   /** The colours being tried on, in the bar: the kitchen top's stone or the water heater's. */
-  const [trying, setTrying] = useState<"stone" | "heater" | null>(null);
+  const [trying, setTrying] = useState<"stone" | "heater" | "look" | null>(null);
   /** The key of a piece to look at from the front, once it's in the scene. */
   const toFace = useRef<string | null>(null);
   const [library, setLibrary] = useState<{ replacing?: Piece } | null>(null);
@@ -1134,7 +1140,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     el.appendChild(renderer.domElement);
     renderer.domElement.className = "room3d-canvas";
 
-    const room = buildScene(focus, names, walk, yardOpen);
+    const room = buildScene(focus, names, walk, yardOpen, themeOf(live.current.home.look3d));
     setOpenings(room.roomOpenings);
     room.furniture.visible = showFurniture;
     room.labels.visible = showLabels;
@@ -1895,6 +1901,9 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     if (a) addPieces(a.room.furniture, shown, a.room.P, { extras: showExtras, stone: stoneOf(home.worktop), labels: !flat || walk, showLabels, selected, doors: doors.current });
   }, [shown, selected, showLabels, showExtras, home.worktop, sceneId, yardOpen]);
 
+  // The look of the walls; the furniture comes in its colours already.
+  useEffect(() => { api.current?.room.paint(themeOf(home.look3d)); stirred.current = performance.now(); }, [home.look3d]);
+
   // The New Year film, on a pane just in front of the TV's screen.
   const screen = useRef<THREE.Mesh | null>(null);
   useEffect(() => {
@@ -2087,7 +2096,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   /** The slim bar in place of the panel while the sun or the routine is on. */
   /** The colours take the place of whatever tool was open, and the other way round. */
-  function openColours(what: "stone" | "heater") {
+  function openColours(what: "stone" | "heater" | "look") {
     setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); if (guide) endGuide();
     setShowFurniture(true); setShowInfo(false); setTrying(what);
     if (what === "heater") show([HEATER_KEY]);
@@ -2123,6 +2132,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           )}
           <span className="grow" />
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setPicked(null); if (guide) endGuide(); setLibrary({}); tuck(); }}>🛋 Furniture library</button>}
+          {!isGuest() && <button className={`tour-plan-btn${trying === "look" ? " on" : ""}`} onClick={() => { if (trying === "look") setTrying(null); else openColours("look"); tuck(); }} aria-pressed={trying === "look"}>🎨 Look</button>}
           {!isGuest() && hasFurniture && <button className={`tour-plan-btn${trying === "stone" ? " on" : ""}`} onClick={() => { if (trying === "stone") setTrying(null); else { openColours("stone"); if (!KITCHEN.includes(at)) pickRoom("r_kitchen"); } tuck(); }} aria-pressed={trying === "stone"}>🪨 Kitchen top</button>}
           {!isGuest() && furniture.placed.some((p) => p.key === HEATER_KEY && !p.lib) && <button className={`tour-plan-btn${trying === "heater" ? " on" : ""}`} onClick={() => { if (trying === "heater") setTrying(null); else { openColours("heater"); toFace.current = HEATER_KEY; if (!walk) setView("overview"); const room = furniture.placed.find((p) => p.key === HEATER_KEY)!.room; if (at !== room) pickRoom(room); } tuck(); }} aria-pressed={trying === "heater"}>🚿 Water heater</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
@@ -2210,6 +2220,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           spotFor={(what) => api.current?.spotFor(what) ?? null} onEnd={endGuide} />
       )}
       {trying === "stone" && !error && <StoneBar now={home.worktop} onPick={(id) => saveHome({ worktop: id })} onClose={() => setTrying(null)} />}
+      {trying === "look" && !error && <ThemeBar now={home.look3d} onPick={(id) => saveHome({ look3d: id })} onClose={() => setTrying(null)} />}
       {trying === "heater" && !error && <HeaterBar now={home.heater} onPick={(id) => saveHome({ heater: id })} onClose={() => setTrying(null)} />}
       {bar && !error && (sunOn ? (
         <PlayBar name="Sunlight" min={sunMin} from={405} to={1155} step={5} playing={playing} onPlay={togglePlay} onScrub={(m) => { setPlaying(false); setSunMin(m); }} onPanel={() => setShowInfo(true)} onStop={() => setSunOn(false)} />

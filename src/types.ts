@@ -26,6 +26,8 @@ export type Home = {
   worktop?: string | null;
   /** The gas water heater's colour in the 3D view, by its id in src/heater3d.ts; none = the first. */
   heater?: string | null;
+  /** The 3D view's overall look, by its id in src/theme3d.ts; none = the first. */
+  look3d?: string | null;
   /** The daily routine acted out in the 3D view (src/routine3d.ts); none or null = the example. */
   routine?: Routine | null;
   /** Questions to ask every ID we meet; none = the starting list in src/idquestions.ts. */
