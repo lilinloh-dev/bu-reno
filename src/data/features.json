@@ -737,6 +737,26 @@
       "notes": "The overall size is exact; legs, cushions and doors are typical of the kind, not copied from the product."
     },
     {
+      "id": "room-3d-compare-looks",
+      "name": "3D view: compare two looks",
+      "description": "🌗 Compare looks in the 3D view draws the flat in two looks at once, such as Japandi and cream style, either side of a line you drag (or move with the arrow keys). Both sides turn, zoom and walk together. Pick the look for each side; Use this look saves one as ours. Comparing alone saves nothing, so it also works on the shared mood board's 3D view.",
+      "files": [
+        "src/compare3d.ts",
+        "src/views/CompareLooks.tsx",
+        "src/views/Room3D.tsx",
+        "src/views/ThemeBar.tsx",
+        "src/theme3d.ts",
+        "src/furniture3d.ts",
+        "src/snap3d.ts"
+      ],
+      "notes": "One scene drawn twice a frame, clipped at the line; only colours change between the two. New looks added to src/theme3d.ts show up in the pickers.",
+      "category": "Frontend — UI & Interactions",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2027-01-01"
+    },
+    {
       "id": "buy-add-to-spend",
       "name": "Add buy-list item to Spending",
       "category": "Frontend — UI & Interactions",
@@ -3321,6 +3341,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-01",
+      "summary": "3D view: 🌗 Compare looks shows two looks side by side, such as Japandi and cream style, with a line to drag between them."
+    },
     {
       "date": "2027-01-01",
       "summary": "3D view: cream style (奶油风) is the new look, with a 🎨 Look button to switch back to Japandi."

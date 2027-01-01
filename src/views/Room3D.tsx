@@ -12,7 +12,9 @@ import { slabUv, stoneName, stoneOf, stoneTexture, type Stone } from "../stones"
 import StoneBar from "./StoneBar";
 import HeaterBar from "./HeaterBar";
 import ThemeBar from "./ThemeBar";
-import { themeOf, type Theme } from "../theme3d";
+import { CompareBar, CompareLine } from "./CompareLooks";
+import { drawBoth, switches, type Alt, type Pair } from "../compare3d";
+import { THEMES, themeOf, type Theme } from "../theme3d";
 import { HEATER_KEY, heaterColour, type HeaterColour } from "../heater3d";
 import { airAt, inside, leadsOut, roomAt, walkStep } from "../walk3d";
 import { clippedAt, findSnap, joinMeshes, type Snap } from "../snap3d";
@@ -610,7 +612,7 @@ function mergeBoxes(parts: Part[]): { part: Part; geo?: THREE.BufferGeometry; ed
   const same = new Map<string, Part[]>(), out: ReturnType<typeof mergeBoxes> = [];
   for (const b of parts) {
     if ((b.shape && b.shape !== "box") || b.skin || b.stone || b.opacity || b.tilt) { out.push({ part: b }); continue; }
-    const key = [b.color, b.rough, b.metal, b.glow, b.osc, b.door?.id].join();
+    const key = [b.color, b.alt, b.rough, b.metal, b.glow, b.osc, b.door?.id].join();
     same.set(key, [...(same.get(key) ?? []), b]);
   }
   for (const list of same.values()) {
@@ -789,6 +791,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       if (b.skin === "brushed") spreadUv(geo, b, p);
       if (b.skin === "gloss") spreadUv(geo, { ...b, x0: 0, x1: 0, z0: 0, z1: b.z1 - b.z0 }, { w: b.x1 - b.x0, h: b.z1 - b.z0 });
       const mesh = new THREE.Mesh(geo, mat);
+      if (b.alt && !stone) mesh.userData.alt = { color: new THREE.Color(b.alt), glow: !!b.glow && p.key !== opts.selected } satisfies Alt;
       if (b.stone) mesh.userData.stone = true;
       if (b.mirror) mesh.userData.mirror = b.mirror;
       if (edges) mesh.userData.edges = edges; // for the ruler to snap to
@@ -923,7 +926,11 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const [error, setError] = useState("");
   const [openings, setOpenings] = useState<Opening[]>([]);
   const app = useApp(), { home, products } = app;
-  const furniture = useMemo(() => furnitureOf(home, products), [home, products]);
+  /** Two looks side by side, each on its side of a line (`cutAt`, 0 to 1 across). */
+  const [pair, setPair] = useState<Pair | null>(null);
+  const cutAt = useRef(0.5), pairNow = useRef<Pair | null>(null), dressed = useRef<ReturnType<typeof switches>>([]);
+  pairNow.current = pair;
+  const furniture = useMemo(() => furnitureOf(home, products, pair), [home, products, pair]);
   /** Layers: the pieces switched off (on this device), and whether the wall to the yard is taken out as marked on our plan. */
   const [layers, setLayers] = useState(false);
   const [off, setOff] = useState<Set<string>>(readOff);
@@ -997,7 +1004,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const [adding, setAdding] = useState(false);
   /** The furniture library: to add something, or to replace this piece. */
   /** The colours being tried on, in the bar: the kitchen top's stone or the water heater's. */
-  const [trying, setTrying] = useState<"stone" | "heater" | "look" | null>(null);
+  const [trying, setTrying] = useState<"stone" | "heater" | "look" | "compare" | null>(null);
+  useEffect(() => { if (trying !== "compare") setPair(null); }, [trying]);
   /** The key of a piece to look at from the front, once it's in the scene. */
   const toFace = useRef<string | null>(null);
   const [library, setLibrary] = useState<{ replacing?: Piece } | null>(null);
@@ -1884,7 +1892,9 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       room.setEstate(inRoom || walk ? estateNow.current.storey : null, estateNow.current.named);
       room.dims.visible = !inRoom && room.labels.visible;
       glass.update(renderer, camera, now, (inRoom || walk) && !flatPlan);
-      renderer.render(room.scene, camera);
+      const two = pairNow.current, sides = two && [themeOf(two.left), themeOf(two.right)];
+      if (sides) drawBoth(renderer, cutAt.current, (side) => { room.paint(sides[side]); for (const wear of dressed.current) wear(side); }, () => renderer.render(room.scene, camera));
+      else renderer.render(room.scene, camera);
       // Still gliding to a stop: keep going.
       if (lens !== camera.fov || !stood.equals(camera.matrixWorld)) { lens = camera.fov; stood.copy(camera.matrixWorld); stirred.current = now; }
     };
@@ -1953,10 +1963,11 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   useEffect(() => {
     const a = api.current;
     if (a) addPieces(a.room.furniture, shown, a.room.P, { extras: showExtras, stone: stoneOf(home.worktop), labels: !flat || walk, showLabels, selected, doors: doors.current });
+    dressed.current = a && pair ? switches(a.room.furniture) : [];
   }, [shown, selected, showLabels, showExtras, home.worktop, sceneId, yardOpen]);
 
-  // The look of the walls; the furniture comes in its colours already.
-  useEffect(() => { api.current?.room.paint(themeOf(home.look3d)); stirred.current = performance.now(); }, [home.look3d]);
+  // The look of the walls; the furniture comes in its colours already. (Comparing, each side is painted as it's drawn.)
+  useEffect(() => { api.current?.room.paint(themeOf(home.look3d)); stirred.current = performance.now(); }, [home.look3d, pair]);
 
   // The doors layer: the floor each needs, and the ones that hit something coloured in (just the pair picked from the list, if any).
   useEffect(() => {
@@ -2160,10 +2171,12 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   /** The slim bar in place of the panel while the sun or the routine is on. */
   /** The colours take the place of whatever tool was open, and the other way round. */
-  function openColours(what: "stone" | "heater" | "look") {
+  function openColours(what: "stone" | "heater" | "look" | "compare") {
     setDoorsOn(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); if (guide) endGuide();
     setShowFurniture(true); setShowInfo(false); setTrying(what);
     if (what === "heater") show([HEATER_KEY]);
+    // Ours on the left, the next one on the right.
+    if (what === "compare") { const now = themeOf(home.look3d); cutAt.current = 0.5; setPair({ left: now.id, right: THEMES[(THEMES.indexOf(now) + 1) % THEMES.length].id }); }
   }
   useEffect(() => { if (toolOn) setTrying(null); }, [toolOn]);
   const bar = !showInfo && (sunOn || !!plan);
@@ -2172,6 +2185,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   return (<>
     <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}${showInfo && toolOn ? " with-panel" : ""}${bar || trying ? " with-bar" : ""}${trying || (bar && routineOn) ? " tall-bar" : ""}${trying ? " stones-on" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
       <div ref={host} className="room3d-host" onPointerDownCapture={tuck} />
+      {pair && !error && <CompareLine pair={pair} at={cutAt} />}
       <header className={`tour-bar room3d-bar${tools ? " open" : ""}`}>
         {/* Lets go of the picker once used, so the arrow keys walk instead of changing room. */}
         <select value={at} onChange={(e) => { pickRoom(e.target.value); e.target.blur(); }} aria-label="Room">
@@ -2197,6 +2211,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           <span className="grow" />
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setPicked(null); if (guide) endGuide(); setLibrary({}); tuck(); }}>🛋 Furniture library</button>}
           {!isGuest() && <button className={`tour-plan-btn${trying === "look" ? " on" : ""}`} onClick={() => { if (trying === "look") setTrying(null); else openColours("look"); tuck(); }} aria-pressed={trying === "look"}>🎨 Look</button>}
+          <button className={`tour-plan-btn${trying === "compare" ? " on" : ""}`} onClick={() => { if (trying === "compare") setTrying(null); else openColours("compare"); tuck(); }} aria-pressed={trying === "compare"} title="Two looks side by side, with a line to drag between them">🌗 Compare looks</button>
           {!isGuest() && hasFurniture && <button className={`tour-plan-btn${trying === "stone" ? " on" : ""}`} onClick={() => { if (trying === "stone") setTrying(null); else { openColours("stone"); if (!KITCHEN.includes(at)) pickRoom("r_kitchen"); } tuck(); }} aria-pressed={trying === "stone"}>🪨 Kitchen top</button>}
           {!isGuest() && furniture.placed.some((p) => p.key === HEATER_KEY && !p.lib) && <button className={`tour-plan-btn${trying === "heater" ? " on" : ""}`} onClick={() => { if (trying === "heater") setTrying(null); else { openColours("heater"); toFace.current = HEATER_KEY; if (!walk) setView("overview"); const room = furniture.placed.find((p) => p.key === HEATER_KEY)!.room; if (at !== room) pickRoom(room); } tuck(); }} aria-pressed={trying === "heater"}>🚿 Water heater</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
@@ -2288,7 +2303,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           spotFor={(what) => api.current?.spotFor(what) ?? null} onEnd={endGuide} />
       )}
       {trying === "stone" && !error && <StoneBar now={home.worktop} onPick={(id) => saveHome({ worktop: id })} onClose={() => setTrying(null)} />}
-      {trying === "look" && !error && <ThemeBar now={home.look3d} onPick={(id) => saveHome({ look3d: id })} onClose={() => setTrying(null)} />}
+      {trying === "look" && !error && <ThemeBar now={home.look3d} onPick={(id) => saveHome({ look3d: id })} onCompare={() => openColours("compare")} onClose={() => setTrying(null)} />}
+      {pair && !error && <CompareBar pair={pair} now={home.look3d} onPair={setPair} onKeep={isGuest() ? undefined : (id) => saveHome({ look3d: id })} onClose={() => setTrying(null)} />}
       {trying === "heater" && !error && <HeaterBar now={home.heater} onPick={(id) => saveHome({ heater: id })} onClose={() => setTrying(null)} />}
       {bar && !error && (sunOn ? (
         <PlayBar name="Sunlight" min={sunMin} from={405} to={1155} step={5} playing={playing} onPlay={togglePlay} onScrub={(m) => { setPlaying(false); setSunMin(m); }} onPanel={() => setShowInfo(true)} onStop={() => setSunOn(false)} />

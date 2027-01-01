@@ -34,10 +34,13 @@ function swapFor(p: Piece): Swap | null {
   }
 }
 
-/** A piece of the model in a look's colours. */
-export function dress(p: Piece, theme: Theme): Piece {
-  const swap = theme.id === "cream" ? swapFor(p) : null;
+/** A piece of the model in a look's colours; comparing it with `other`, its parts carry that look's colours too. */
+export function dress(p: Piece, theme: Theme, other?: Theme): Piece {
+  const swapIn = (t?: Theme) => (t?.id === "cream" ? swapFor(p) : null), swap = swapIn(theme), swapOther = other ? swapIn(other) : swap;
   // HDB's own main door and folding doors stay as they are.
-  if (!swap || /^Main door$| bath door$/.test(p.label)) return p;
-  return { ...p, parts: p.parts.map((b): Part => (swap[b.color] ? { ...b, color: swap[b.color] } : b)) };
+  if ((!swap && !swapOther) || /^Main door$| bath door$/.test(p.label)) return p;
+  return { ...p, parts: p.parts.map((b): Part => {
+    const color = swap?.[b.color] ?? b.color, alt = swapOther?.[b.color] ?? b.color;
+    return color === b.color && alt === color ? b : { ...b, color, ...(alt !== color && { alt }) };
+  }) };
 }
