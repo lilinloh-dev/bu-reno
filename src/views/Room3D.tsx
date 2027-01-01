@@ -12,7 +12,9 @@ import { slabUv, stoneName, stoneOf, stoneTexture, type Stone } from "../stones"
 import StoneBar from "./StoneBar";
 import HeaterBar from "./HeaterBar";
 import ThemeBar from "./ThemeBar";
-import { themeOf, type Theme } from "../theme3d";
+import { CompareBar, CompareLine } from "./CompareLooks";
+import { drawBoth, switches, type Alt, type Pair } from "../compare3d";
+import { THEMES, themeOf, type Theme } from "../theme3d";
 import { HEATER_KEY, heaterColour, type HeaterColour } from "../heater3d";
 import { inCorridor, LIFT, LIFT_START } from "../corridor";
 import { buildCorridor } from "../corridor3d";
@@ -22,6 +24,7 @@ import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
 import MiniMap, { conePath } from "./MiniMap";
 import Guide3D, { guideIsNew, type OnMove } from "./Guide3D";
 import Tour from "./Tour";
+import ViewRender, { nearestShape, RenderNote, type Shot } from "./ViewRender";
 import AddFurniture from "./AddFurniture";
 import Library from "./Library";
 import { addCad } from "../cad3d";
@@ -617,7 +620,7 @@ function mergeBoxes(parts: Part[]): { part: Part; geo?: THREE.BufferGeometry; ed
   const same = new Map<string, Part[]>(), out: ReturnType<typeof mergeBoxes> = [];
   for (const b of parts) {
     if ((b.shape && b.shape !== "box") || b.skin || b.stone || b.opacity || b.tilt) { out.push({ part: b }); continue; }
-    const key = [b.color, b.rough, b.metal, b.glow, b.osc, b.door?.id].join();
+    const key = [b.color, b.alt, b.rough, b.metal, b.glow, b.osc, b.door?.id].join();
     same.set(key, [...(same.get(key) ?? []), b]);
   }
   for (const list of same.values()) {
@@ -796,6 +799,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       if (b.skin === "brushed") spreadUv(geo, b, p);
       if (b.skin === "gloss") spreadUv(geo, { ...b, x0: 0, x1: 0, z0: 0, z1: b.z1 - b.z0 }, { w: b.x1 - b.x0, h: b.z1 - b.z0 });
       const mesh = new THREE.Mesh(geo, mat);
+      if (b.alt && !stone) mesh.userData.alt = { color: new THREE.Color(b.alt), glow: !!b.glow && p.key !== opts.selected } satisfies Alt;
       if (b.stone) mesh.userData.stone = true;
       if (b.mirror) mesh.userData.mirror = b.mirror;
       if (edges) mesh.userData.edges = edges; // for the ruler to snap to
@@ -932,7 +936,11 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const [error, setError] = useState("");
   const [openings, setOpenings] = useState<Opening[]>([]);
   const app = useApp(), { home, products } = app;
-  const furniture = useMemo(() => furnitureOf(home, products), [home, products]);
+  /** Two looks side by side, each on its side of a line (`cutAt`, 0 to 1 across). */
+  const [pair, setPair] = useState<Pair | null>(null);
+  const cutAt = useRef(0.5), pairNow = useRef<Pair | null>(null), dressed = useRef<ReturnType<typeof switches>>([]);
+  pairNow.current = pair;
+  const furniture = useMemo(() => furnitureOf(home, products, pair), [home, products, pair]);
   /** Layers: the pieces switched off (on this device), and whether the wall to the yard is taken out as marked on our plan. */
   const [layers, setLayers] = useState(false);
   const [off, setOff] = useState<Set<string>>(readOff);
@@ -1008,7 +1016,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const [adding, setAdding] = useState(false);
   /** The furniture library: to add something, or to replace this piece. */
   /** The colours being tried on, in the bar: the kitchen top's stone or the water heater's. */
-  const [trying, setTrying] = useState<"stone" | "heater" | "look" | null>(null);
+  const [trying, setTrying] = useState<"stone" | "heater" | "look" | "compare" | null>(null);
+  useEffect(() => { if (trying !== "compare") setPair(null); }, [trying]);
   /** The key of a piece to look at from the front, once it's in the scene. */
   const toFace = useRef<string | null>(null);
   const [library, setLibrary] = useState<{ replacing?: Piece } | null>(null);
@@ -1085,18 +1094,22 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const [touring, setTouring] = useState<string | null>(null);
   /** Saving the layout as a new version for the mood board. */
   const [updating, setUpdating] = useState(false);
+  /** The view being rendered: its picture, the room it's in, whether its window is open, and the render once it's started. */
+  const [shot, setShot] = useState<(Shot & { room: string }) | null>(null);
+  const [shotOpen, setShotOpen] = useState(false);
+  const [renderId, setRenderId] = useState<string | null>(null);
   useFirstVersion();
   /**
    * Walking with a mouse: the view follows it (the browser holds the pointer, a dot marks the middle, clicks land there).
    * Not while something on the page needs the pointer. `wantsMouse`: whether to take it again after that.
    */
-  const roaming = walk && !measure && !arrange && !routineOn && !guide && !trying && !picked && !touring && !updating && !adding && !library;
+  const roaming = walk && !measure && !arrange && !routineOn && !guide && !trying && !picked && !touring && !updating && !adding && !library && !shotOpen;
   const [mouseHeld, setMouseHeld] = useState(false);
   const wantsMouse = useRef(false), dot = useRef<HTMLDivElement>(null);
-  const live = useRef({ roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide });
-  live.current = { roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide };
+  const live = useRef({ roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library || shotOpen, guide });
+  live.current = { roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library || shotOpen, guide };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; face: (p: Piece) => void; showDoors: (list: DoorWay[]) => void; holdMouse: (on: boolean) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; face: (p: Piece) => void; showDoors: (list: DoorWay[]) => void; holdMouse: (on: boolean) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null; snap: () => Shot } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -1152,7 +1165,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   }
   useEffect(() => { if (lookOut) { setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setRoutineOn(false); setShowInfo(true); } }, [lookOut]);
   // (Closed a moment later, so the Esc that closes the tour doesn't close this view too.) The page stays still under both.
-  useEffect(() => { if (!touring && !updating && !adding && !library) document.body.style.overflow = "hidden"; }, [touring, updating, adding, library]);
+  useEffect(() => { if (!touring && !updating && !adding && !library && !shotOpen) document.body.style.overflow = "hidden"; }, [touring, updating, adding, library, shotOpen]);
   useEffect(() => { setPicked(null); }, [arrange, measure, sceneId]);
   useEffect(() => {
     if (!justHid) return;
@@ -1390,7 +1403,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       camera.position.copy(middle).add(back);
       controls.update();
     };
-    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, face, showDoors, holdMouse: () => {}, zoom: () => {}, spotFor: () => null };
+    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, face, showDoors, holdMouse: () => {}, zoom: () => {}, spotFor: () => null, snap: () => snap() };
     if (walk) { if (toWindow.current) goToWindow(toWindow.current); else goTo(toLift.current ? LIFT : flat ? WALK_START : focus); }
     toWindow.current = null; toLift.current = false;
 
@@ -1914,11 +1927,50 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       room.setEstate(inRoom || walk ? estateNow.current.storey : null, estateNow.current.named);
       room.dims.visible = !inRoom && room.labels.visible;
       glass.update(renderer, camera, now, (inRoom || walk) && !flatPlan);
-      renderer.render(room.scene, camera);
+      const two = pairNow.current, sides = two && [themeOf(two.left), themeOf(two.right)];
+      if (sides) drawBoth(renderer, cutAt.current, (side) => { room.paint(sides[side]); for (const wear of dressed.current) wear(side); }, () => renderer.render(room.scene, camera));
+      else renderer.render(room.scene, camera);
       // Still gliding to a stop: keep going.
       if (lens !== camera.fov || !stood.equals(camera.matrixWorld)) { lens = camera.fov; stood.copy(camera.matrixWorld); stirred.current = now; }
     };
     tick();
+
+    /** A clean picture of what's on screen, in a shape the image model can make: nothing the screen shows is left out. */
+    const snap = (): Shot => {
+      const [aspect, shape] = nearestShape(camera.aspect), fov = camera.fov, ratio = renderer.getPixelRatio(), acting = routineNow.current;
+      const inRoom = walk || room.isInside(camera.position), hid: THREE.Object3D[] = [];
+      const hide = (o: THREE.Object3D | null) => { if (o?.visible) { o.visible = false; hid.push(o); } };
+      [room.labels, room.dims, room.people, room.rulers, room.rulerNow, room.sunMarks, room.doorMarks, room.wind, screen.current].forEach(hide);
+      room.furniture.traverse((o) => { if (o.name === "tag" || (o as THREE.LineSegments).isLineSegments) hide(o); });
+      if (inRoom) room.setEstate(estateNow.current.storey, false);
+      routineNow.current = { ...acting, plan: null, pov: null, follow: null }; // nobody in the mirrors either
+      const canvas = document.createElement("canvas");
+      try {
+        camera.fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * Math.max(1, camera.aspect / shape)) * 360) / Math.PI;
+        camera.aspect = shape;
+        camera.updateProjectionMatrix();
+        canvas.width = Math.round(Math.min(1, shape) * 1600); canvas.height = Math.round(canvas.width / shape);
+        renderer.setPixelRatio(1);
+        renderer.setSize(canvas.width, canvas.height, false);
+        renderer.render(room.scene, camera);
+        canvas.getContext("2d")!.drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height);
+        const spot = inRoom ? roomAt(room.toPlan(camera.position)) : null, at = new THREE.Vector3();
+        const pieces = !live.current.showFurniture ? [] : live.current.shown.filter((p) => {
+          if (p.quiet || (inRoom && p.room !== spot)) return false;
+          at.copy(room.P(p.x, p.y)).setY(((p.z0 ?? 0) + p.h) / 2000).project(camera);
+          return at.z < 1 && Math.abs(at.x) < 1 && Math.abs(at.y) < 1;
+        }).map((p) => p.label);
+        return { url: canvas.toDataURL("image/jpeg", 0.88), aspect, from: inRoom ? "inside" : room.flat ? "flat" : "room", pieces: [...new Set(pieces)].slice(0, 30) };
+      } finally {
+        routineNow.current = acting;
+        for (const o of hid) o.visible = true;
+        camera.fov = fov;
+        renderer.setPixelRatio(ratio);
+        resize();
+        renderer.render(room.scene, camera); // resizing wiped the screen
+        stir();
+      }
+    };
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || live.current.touring || live.current.updating) return;
@@ -1983,10 +2035,11 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   useEffect(() => {
     const a = api.current;
     if (a) addPieces(a.room.furniture, shown, a.room.P, { extras: showExtras, stone: stoneOf(home.worktop), labels: !flat || walk, showLabels, selected, doors: doors.current });
+    dressed.current = a && pair ? switches(a.room.furniture) : [];
   }, [shown, selected, showLabels, showExtras, home.worktop, sceneId, yardOpen]);
 
-  // The look of the walls; the furniture comes in its colours already.
-  useEffect(() => { api.current?.room.paint(themeOf(home.look3d)); stirred.current = performance.now(); }, [home.look3d]);
+  // The look of the walls; the furniture comes in its colours already. (Comparing, each side is painted as it's drawn.)
+  useEffect(() => { api.current?.room.paint(themeOf(home.look3d)); stirred.current = performance.now(); }, [home.look3d, pair]);
 
   // The doors layer: the floor each needs, and the ones that hit something coloured in (just the pair picked from the list, if any).
   useEffect(() => {
@@ -2163,6 +2216,27 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     pickView("walk");
   }
 
+  /** Stops whatever is playing and takes the view as it is now, to render it. */
+  const canRender = !isGuest() && !(walk && outside) && !error && !doorsOn && !pair && !guide;
+  function renderView() {
+    if (!canRender || !api.current) return;
+    setPlaying(false); setPicked(null); tuck();
+    setShot({ ...api.current.snap(), room: at });
+    setRenderId(null);
+    setShotOpen(true);
+  }
+  const renderNow = useRef(renderView);
+  renderNow.current = renderView;
+  useEffect(() => {
+    const onP = (e: KeyboardEvent) => {
+      if (e.code !== "KeyP" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || live.current.touring || live.current.updating || (e.target as HTMLElement).closest?.("input, select, textarea")) return;
+      e.preventDefault();
+      renderNow.current();
+    };
+    window.addEventListener("keydown", onP);
+    return () => window.removeEventListener("keydown", onP);
+  }, []);
+
   /** Starts the guide, putting away any tool in use. */
   function startGuide() {
     setDoorsOn(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); setShowInfo(false);
@@ -2183,6 +2257,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
 
   const closeLibrary = useCallback(() => { setTimeout(() => setLibrary(null)); }, []);
   const closeAdding = useCallback(() => { setTimeout(() => setAdding(false)); }, []);
+  const closeShot = useCallback((seen: boolean) => { setTimeout(() => { setShotOpen(false); if (seen) setRenderId(null); }); }, []);
   const closeUpdate = useCallback(() => { setTimeout(() => setUpdating(false)); }, []);
   const at = walk ? here : focus;
   const size = at === WHOLE_FLAT ? null : roomSize(at);
@@ -2196,10 +2271,12 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   /** The slim bar in place of the panel while the sun or the routine is on. */
   /** The colours take the place of whatever tool was open, and the other way round. */
-  function openColours(what: "stone" | "heater" | "look") {
+  function openColours(what: "stone" | "heater" | "look" | "compare") {
     setDoorsOn(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); if (guide) endGuide();
     setShowFurniture(true); setShowInfo(false); setTrying(what);
     if (what === "heater") show([HEATER_KEY]);
+    // Ours on the left, the next one on the right.
+    if (what === "compare") { const now = themeOf(home.look3d); cutAt.current = 0.5; setPair({ left: now.id, right: THEMES[(THEMES.indexOf(now) + 1) % THEMES.length].id }); }
   }
   useEffect(() => { if (toolOn) setTrying(null); }, [toolOn]);
   const bar = !showInfo && (sunOn || !!plan);
@@ -2208,6 +2285,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   return (<>
     <div className={`tour room3d${measure ? " measuring" : ""}${walk ? " walking" : ""}${showInfo && toolOn ? " with-panel" : ""}${bar || trying ? " with-bar" : ""}${trying || (bar && routineOn) ? " tall-bar" : ""}${trying ? " stones-on" : ""}`} role="dialog" aria-modal="true" aria-label={`3D view: ${title}`}>
       <div ref={host} className="room3d-host" onPointerDownCapture={tuck} />
+      {pair && !error && <CompareLine pair={pair} at={cutAt} />}
       <header className={`tour-bar room3d-bar${tools ? " open" : ""}`}>
         {/* Lets go of the picker once used, so the arrow keys walk instead of changing room. */}
         <select value={walk && outside ? LIFT : at} onChange={(e) => { pickRoom(e.target.value); e.target.blur(); }} aria-label="Room">
@@ -2215,6 +2293,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           {ids.map((id) => <option key={id} value={id}>{names(id)}</option>)}
           <option value={LIFT}>Lift &amp; corridor outside</option>
         </select>
+        {canRender && <button className="tour-plan-btn render-btn" onClick={(e) => { e.currentTarget.blur(); renderView(); }} title="Make a photorealistic picture from right here (P)" aria-label="Render this view">✨<span> Render this view</span></button>}
         <button className="tour-plan-btn tools-btn" onClick={() => setTools(!tools)} aria-expanded={tools} aria-controls="room3d-tools">{tools ? "Hide" : "Tools"} <span aria-hidden="true">»</span></button>
         {!tools && inUse && <button className="tour-plan-btn on" onClick={inUse.stop} aria-label={`Stop: ${inUse.name}`}>{inUse.name} ✕</button>}
         {tools && <div id="room3d-tools" className="room3d-tools">
@@ -2235,6 +2314,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           <span className="grow" />
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setPicked(null); if (guide) endGuide(); setLibrary({}); tuck(); }}>🛋 Furniture library</button>}
           {!isGuest() && <button className={`tour-plan-btn${trying === "look" ? " on" : ""}`} onClick={() => { if (trying === "look") setTrying(null); else openColours("look"); tuck(); }} aria-pressed={trying === "look"}>🎨 Look</button>}
+          <button className={`tour-plan-btn${trying === "compare" ? " on" : ""}`} onClick={() => { if (trying === "compare") setTrying(null); else openColours("compare"); tuck(); }} aria-pressed={trying === "compare"} title="Two looks side by side, with a line to drag between them">🌗 Compare looks</button>
           {!isGuest() && hasFurniture && <button className={`tour-plan-btn${trying === "stone" ? " on" : ""}`} onClick={() => { if (trying === "stone") setTrying(null); else { openColours("stone"); if (!KITCHEN.includes(at)) pickRoom("r_kitchen"); } tuck(); }} aria-pressed={trying === "stone"}>🪨 Kitchen top</button>}
           {!isGuest() && furniture.placed.some((p) => p.key === HEATER_KEY && !p.lib) && <button className={`tour-plan-btn${trying === "heater" ? " on" : ""}`} onClick={() => { if (trying === "heater") setTrying(null); else { openColours("heater"); toFace.current = HEATER_KEY; if (!walk) setView("overview"); const room = furniture.placed.find((p) => p.key === HEATER_KEY)!.room; if (at !== room) pickRoom(room); } tuck(); }} aria-pressed={trying === "heater"}>🚿 Water heater</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
@@ -2326,7 +2406,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           spotFor={(what) => api.current?.spotFor(what) ?? null} onEnd={endGuide} />
       )}
       {trying === "stone" && !error && <StoneBar now={home.worktop} onPick={(id) => saveHome({ worktop: id })} onClose={() => setTrying(null)} />}
-      {trying === "look" && !error && <ThemeBar now={home.look3d} onPick={(id) => saveHome({ look3d: id })} onClose={() => setTrying(null)} />}
+      {trying === "look" && !error && <ThemeBar now={home.look3d} onPick={(id) => saveHome({ look3d: id })} onCompare={() => openColours("compare")} onClose={() => setTrying(null)} />}
+      {pair && !error && <CompareBar pair={pair} now={home.look3d} onPair={setPair} onKeep={isGuest() ? undefined : (id) => saveHome({ look3d: id })} onClose={() => setTrying(null)} />}
       {trying === "heater" && !error && <HeaterBar now={home.heater} onPick={(id) => saveHome({ heater: id })} onClose={() => setTrying(null)} />}
       {bar && !error && (sunOn ? (
         <PlayBar name="Sunlight" min={sunMin} from={405} to={1155} step={5} playing={playing} onPlay={togglePlay} onScrub={(m) => { setPlaying(false); setSunMin(m); }} onPanel={() => setShowInfo(true)} onStop={() => setSunOn(false)} />
@@ -2351,7 +2432,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       ))}
       {mouseHeld && <div className="walk-dot" ref={dot} aria-hidden="true" />}
       {!guide && !bar && !trying && <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : viewNow === "top" ? "Drag to move the plan · pinch or scroll to zoom" : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : mouseHeld ? "Move the mouse to look around · W A S D to walk (Shift: faster) · scroll to zoom · Esc frees the mouse" : roaming ? "Click the view to look around with the mouse · W A S D to walk (Shift: faster) · + − to zoom" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · tap furniture for its details and shop link" : ""}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : viewNow === "top" ? "Drag to move the plan · pinch or scroll to zoom" : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : mouseHeld ? "Move the mouse to look around · W A S D to walk (Shift: faster) · scroll to zoom · P to render this view · Esc frees the mouse" : roaming ? "Click the view to look around with the mouse · W A S D to walk (Shift: faster) · + − to zoom" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · tap furniture for its details and shop link" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>}
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}
@@ -2362,12 +2443,14 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
         </div>
       )}
       {walk && !error && !routineOn && <Stick to={stick.current} />}
+      {renderId && <RenderNote renderId={renderId} hidden={shotOpen} byKey={mouseHeld} onOpen={() => setShotOpen(true)} onDrop={() => setRenderId(null)} />}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>
     {adding && <AddFurniture room={at === WHOLE_FLAT || at === "r_entrance" || at === "r_corridor" ? undefined : at} onClose={closeAdding} onPlaced={showPlaced} />}
     {library && <Library replacing={library.replacing} type={library.replacing && replaceType(library.replacing)} pieces={furniture.placed} onClose={closeLibrary} onOwn={() => { setLibrary(null); setAdding(true); }}
       onPick={(i, set) => { setLibrary(null); if (library.replacing) replaceWith(library.replacing, i, set); else addItem(i); }}
       onOurs={(p, d) => { setLibrary(null); putOurs(p, d, library.replacing); }} onOriginal={(set) => { setLibrary(null); putOriginal(library.replacing!, set); }} />}
+    {shot && shotOpen && <ViewRender shot={shot} roomId={shot.room} renderId={renderId} onStarted={setRenderId} onAgain={() => setRenderId(null)} onClose={closeShot} />}
     {updating && <UpdateLayout placed={furniture.placed} off={off} yardOpen={yardOpen} onClose={closeUpdate} />}
     {touring && <Tour startRoom={touring} onClose={() => setTimeout(() => setTouring(null))} />}
   </>);

@@ -293,7 +293,7 @@ function RenderCard({ render, onOpenTour }: { render: Render; onOpenTour: () => 
     if (!refine.trim() || !render.imageId) return;
     setBusy(true);
     try {
-      await api<Render>("/api/render", { method: "POST", body: JSON.stringify({ roomId: render.roomId, ideaIds: render.ideaIds, note: refine, aspect: render.aspect, parentImageId: render.imageId, parentPrompt: render.prompt }) });
+      await api<Render>("/api/render", { method: "POST", body: JSON.stringify({ roomId: render.roomId, ideaIds: render.ideaIds, note: refine, aspect: render.aspect, viewImageId: render.viewImageId, parentImageId: render.imageId, parentPrompt: render.prompt }) });
       setRefine("");
       await load();
     } catch (e) {
@@ -328,7 +328,7 @@ function RenderCard({ render, onOpenTour }: { render: Render; onOpenTour: () => 
       {render.status === "pending" && <div className="render-wait"><span className="spinner" />Generating… usually under a minute</div>}
       {render.status === "error" && <div className="render-err">{render.error}</div>}
       <div className="render-meta">
-        <span className="muted">{when(render.createdAt)}{render.by ? ` · ${render.by}` : ""}{render.parentImageId ? " · refined" : ""}</span>
+        <span className="muted">{when(render.createdAt)}{render.by ? ` · ${render.by}` : ""}{render.viewImageId ? " · from the 3D view" : ""}{render.parentImageId ? " · refined" : ""}</span>
         <span className="grow" />
         <button className="link" onClick={() => navigator.clipboard?.writeText(render.prompt)}>Copy brief</button>
         <button className="link danger" onClick={() => confirmDelete("this render") && remove("renders", render.id)}>Delete</button>
@@ -340,7 +340,7 @@ function RenderCard({ render, onOpenTour }: { render: Render; onOpenTour: () => 
           <button disabled={busy || !refine.trim()} onClick={doRefine}>Refine</button>
         </div>
       )}
-      {open && render.imageId && <Lightbox ids={[render.imageId]} start={0} onClose={() => setOpen(false)} />}
+      {open && render.imageId && <Lightbox ids={[render.imageId, ...(render.viewImageId ? [render.viewImageId] : [])]} start={0} onClose={() => setOpen(false)} />}
     </article>
   );
 }

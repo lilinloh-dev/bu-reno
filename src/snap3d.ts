@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Alt } from "./compare3d";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /**
@@ -27,6 +28,8 @@ function boxEdges({ min: a, max: b }: THREE.Box3) {
   return out;
 }
 
+const glowing = (mesh: THREE.Mesh) => !!(mesh.userData.alt as Alt | undefined)?.glow;
+
 /**
  * Joins the plain meshes directly in a group into one for each finish, coloured by corner, so a piece takes a few
  * drawings instead of dozens. Pictures, glass, mirrors and worktops stay as they are. The ruler still finds their edges.
@@ -37,13 +40,15 @@ export function joinMeshes(into: THREE.Object3D) {
     const mesh = o as THREE.Mesh, mat = mesh.material as THREE.MeshStandardMaterial;
     if (!mesh.isMesh || Array.isArray(mat) || !mat.isMeshStandardMaterial || mat.map || mat.bumpMap || mat.transparent || mesh.userData.mirror || mesh.userData.stone) continue;
     const glow = mat.emissive.getHex() ? `${mat.emissive.getHexString()}${mat.emissiveIntensity}` : "";
-    const key = [Math.round(mat.roughness * 8), Math.round(mat.metalness * 8), mat.side, glow].join();
+    const key = [Math.round(mat.roughness * 8), Math.round(mat.metalness * 8), mat.side, glow, glow && (mesh.userData.alt as Alt | undefined)?.color.getHexString()].join();
     const list = same.get(key);
     if (list) list.push(mesh); else same.set(key, [mesh]);
   }
   for (const list of same.values()) {
     if (list.length < 2) continue;
     const edges: THREE.Vector3[] = [], round: { geo: THREE.BufferGeometry; at: THREE.Matrix4 }[] = [];
+    // Comparing two looks: the corners' colours in the other one as well.
+    const both = list.some((mesh) => mesh.userData.alt), other: number[] = [];
     const geos = list.map((mesh) => {
       mesh.updateMatrix();
       const from = mesh.geometry, geo = from.index ? from.toNonIndexed() : from.clone(), { color } = mesh.material as THREE.MeshStandardMaterial;
@@ -57,6 +62,7 @@ export function joinMeshes(into: THREE.Object3D) {
       const n = geo.attributes.position.count, tint = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { tint[i * 3] = color.r; tint[i * 3 + 1] = color.g; tint[i * 3 + 2] = color.b; }
       geo.setAttribute("color", new THREE.BufferAttribute(tint, 3));
+      if (both) { const c = (mesh.userData.alt as Alt | undefined)?.color ?? color; for (let i = 0; i < n; i++) other.push(c.r, c.g, c.b); }
       return geo.applyMatrix4(mesh.matrix);
     });
     const mat = (list[0].material as THREE.MeshStandardMaterial).clone();
@@ -64,6 +70,10 @@ export function joinMeshes(into: THREE.Object3D) {
     const joined = new THREE.Mesh(mergeGeometries(geos)!, mat);
     joined.castShadow = list[0].castShadow; joined.receiveShadow = true;
     joined.userData.edges = edges;
+    if (both) {
+      joined.userData.tints = [joined.geometry.getAttribute("color"), new THREE.BufferAttribute(new Float32Array(other), 3)];
+      if (glowing(list[0])) joined.userData.alt = list[0].userData.alt;
+    }
     if (round.length) joined.userData.round = round;
     for (const g of geos) g.dispose();
     for (const mesh of list) { into.remove(mesh); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }

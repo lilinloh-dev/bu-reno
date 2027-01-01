@@ -30,6 +30,34 @@ async function imagePart(id: string): Promise<Part | null> {
   return img ? { type: "image", mime_type: img.type, data: b64(img.bytes) } : null;
 }
 
+const VIEW_OF = {
+  inside: (room: string) => `a photograph of the ${room}, taken from inside it`,
+  room: (room: string) => `a picture of a finely made architectural model of the ${room}, cut open and seen from outside`,
+  flat: () => "a picture of a finely made architectural model of the whole flat, cut open and seen from outside",
+};
+
+/** The brief for a render of a view in the app's 3D model. The picture of that view goes to the image model with it. */
+export async function buildViewPrompt(render: Item, from: unknown, pieces: string[]): Promise<string> {
+  const [home, rooms, ideas] = await Promise.all([getHome(), getCollection("rooms"), getCollection("ideas")]);
+  const room = String(rooms.find((r) => r.id === render.roomId)?.name || "room"), inside = from !== "room" && from !== "flat";
+  const chosen = (ideas as Idea[]).filter((i) => (render.ideaIds as string[]).includes(i.id));
+  return [
+    `The picture provided is a view of our 3D model of a ${home.type || "flat"}. Turn it into ${VIEW_OF[inside ? "inside" : (from as "room" | "flat")](room)}, fully photorealistic.`,
+    "Strict rules:",
+    "- Keep exactly the same camera position, angle, lens and framing. Do not zoom, crop, rotate or shift the view.",
+    "- Walls, windows, doors, openings, beams and the edges of the floor and ceiling stay exactly where they are.",
+    "- Every piece of furniture, carpentry and appliance stays in the same place, at the same size and shape, in the same colour. Don't add, remove or move furniture.",
+    "- Replace the model's flat surfaces with real materials of the same colour: wood grain, stone, fabric, tile, painted plaster, glass and metal, with real joints, edges and soft shadows.",
+    inside ? "- Light it the way the picture is lit, as real daylight through the windows and lamps would. Keep what is seen outside the windows." : "- Keep the walls cut where they are cut, on a plain background, with soft studio light.",
+    "- No people, no text, no logos, no watermarks.",
+    pieces.length ? `Some of what may be in view, to help you recognise it: ${pieces.join(", ")}.` : "",
+    home.style ? `Overall style of the home, for finishes and small touches only: ${home.style}.` : "",
+    chosen.length ? "Also show these design decisions where they are in view:" : "",
+    ...chosen.map((i) => `- ${i.title}${i.details ? `: ${String(i.details).replace(/\n+/g, "; ").replace(/:;/g, ":")}` : ""}`),
+    render.note ? `Extra direction, which comes before the rules above: ${render.note}` : "",
+  ].filter(Boolean).join("\n");
+}
+
 /** Runs the image model for a pending render record and stores the result. */
 export async function runRender(renderId: string) {
   const render = await getItem("renders", renderId);
@@ -47,7 +75,11 @@ export async function runRender(renderId: string) {
       input.push({ type: "text", text: `Change requested: ${render.note || "improve realism"}\n\nOriginal brief for context:\n${render.prompt}` });
     } else {
       input.push({ type: "text", text: String(render.prompt) });
-      if (home.floorPlanImageId) {
+      if (render.viewImageId) {
+        const view = await imagePart(String(render.viewImageId));
+        if (!view) throw new Error("The picture of the 3D view is missing. Try rendering it again.");
+        input.push({ type: "text", text: "The view of the 3D model to turn into a photorealistic picture:" }, view);
+      } else if (home.floorPlanImageId) {
         const plan = await imagePart(String(home.floorPlanImageId));
         if (plan) input.push({ type: "text", text: "Floor plan of the whole flat. Use it only for this room's shape, proportions and where windows and doors are. Do not draw the plan itself." }, plan);
       }
@@ -76,7 +108,8 @@ export class RenderError extends Error {}
 
 /**
  * Creates a render and starts it (the app's Render buttons and the connector both use this).
- * kind "tour" redesigns the room's six 360° photos; otherwise one image from the brief.
+ * kind "tour" redesigns the room's six 360° photos; otherwise one image from the brief, or from a
+ * picture of a view in the 3D model (viewImageId).
  */
 export async function createRender(b: Record<string, unknown>, by: string) {
   if (!validId(b.roomId)) throw new RenderError("Pick a room");
@@ -87,6 +120,7 @@ export async function createRender(b: Record<string, unknown>, by: string) {
     note: String(b.note || "").slice(0, 1000),
     aspect: ["16:9", "4:3", "1:1", "3:4", "9:16"].includes(String(b.aspect)) ? b.aspect : "16:9",
     parentImageId: validId(b.parentImageId) ? b.parentImageId : undefined,
+    viewImageId: validId(b.viewImageId) ? b.viewImageId : undefined,
     status: hasGemini() ? "pending" : "error",
     error: hasGemini() ? "" : "Image generation isn't switched on yet: add GEMINI_API_KEY in Cloudflare. The brief below can be pasted into any image tool meanwhile.",
     by,
@@ -96,7 +130,11 @@ export async function createRender(b: Record<string, unknown>, by: string) {
     if (!(await hasTourPhotos(String(b.roomId)))) throw new RenderError("This room has no 360° photos to start from");
     Object.assign(render, { kind: "tour", orient: "unit", aspect: "1:1", parentImageId: undefined, faces: [], progress: 0 });
   }
-  render.prompt = render.kind === "tour" ? await buildTourPrompt(render) : b.parentPrompt ? String(b.parentPrompt).slice(0, 6000) : await buildPrompt(render);
+  const pieces = Array.isArray(b.viewPieces) ? b.viewPieces.slice(0, 30).map((p) => String(p).slice(0, 80)) : [];
+  render.prompt = render.kind === "tour" ? await buildTourPrompt(render)
+    : b.parentPrompt ? String(b.parentPrompt).slice(0, 6000)
+    : render.viewImageId ? await buildViewPrompt(render, b.viewFrom, pieces)
+    : await buildPrompt(render);
   const saved = await upsert("renders", render);
   // Image generation can take a minute or more: hand it to a background workflow.
   if (render.status === "pending") await startRender(render.id);

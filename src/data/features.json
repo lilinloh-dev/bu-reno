@@ -635,6 +635,29 @@
       ]
     },
     {
+      "id": "room-3d-render-view",
+      "name": "Render this view (3D)",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Stop anywhere in the 3D view (walking, standing in a room, from outside, or a paused routine) and ✨ Render this view (or P) turns exactly that view into a photorealistic picture. Optional direction and ideas; carry on walking while it renders, then flip between the render and the 3D view. Kept under the room's Renders. Not on the share link, or while 🚪 Doors, 🌗 Compare looks or the guide is open.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "src/views/ViewRender.tsx",
+        "src/views/Room3D.tsx",
+        "src/views/Rooms.tsx",
+        "server/lib/render.mts"
+      ],
+      "services": [
+        "Google Gemini"
+      ],
+      "envVars": [
+        "GEMINI_API_KEY",
+        "GEMINI_IMAGE_MODEL"
+      ],
+      "addedOn": "2027-01-01"
+    },
+    {
       "id": "page-rooms",
       "name": "Rooms & ideas tab",
       "category": "Frontend — Pages & Navigation",
@@ -756,6 +779,26 @@
       ],
       "addedOn": "2026-12-27",
       "notes": "The overall size is exact; legs, cushions and doors are typical of the kind, not copied from the product."
+    },
+    {
+      "id": "room-3d-compare-looks",
+      "name": "3D view: compare two looks",
+      "description": "🌗 Compare looks in the 3D view draws the flat in two looks at once, such as Japandi and cream style, either side of a line you drag (or move with the arrow keys). Both sides turn, zoom and walk together. Pick the look for each side; Use this look saves one as ours. Comparing alone saves nothing, so it also works on the shared mood board's 3D view.",
+      "files": [
+        "src/compare3d.ts",
+        "src/views/CompareLooks.tsx",
+        "src/views/Room3D.tsx",
+        "src/views/ThemeBar.tsx",
+        "src/theme3d.ts",
+        "src/furniture3d.ts",
+        "src/snap3d.ts"
+      ],
+      "notes": "One scene drawn twice a frame, clipped at the line; only colours change between the two. New looks added to src/theme3d.ts show up in the pickers.",
+      "category": "Frontend — UI & Interactions",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2027-01-01"
     },
     {
       "id": "buy-add-to-spend",
@@ -2110,7 +2153,7 @@
       "id": "api-render",
       "name": "POST /api/render",
       "category": "Backend — API & Server Logic",
-      "description": "Creates a render record (flat or 360°), builds its brief and starts the background workflow.",
+      "description": "Creates a render record (flat, 360° or from a picture of a 3D view), builds its brief and starts the background workflow.",
       "audience": "internal",
       "status": "live",
       "layer": "backend",
@@ -3345,6 +3388,14 @@
     {
       "date": "2027-01-01",
       "summary": "3D view: walk home from the lift, along the corridor and in through the main door; the model now stands on a white background."
+    },
+    {
+      "date": "2027-01-01",
+      "summary": "3D view: ✨ Render this view makes a photorealistic picture from wherever you stop."
+    },
+    {
+      "date": "2027-01-01",
+      "summary": "3D view: 🌗 Compare looks shows two looks side by side, such as Japandi and cream style, with a line to drag between them."
     },
     {
       "date": "2027-01-01",

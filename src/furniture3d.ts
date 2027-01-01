@@ -7,6 +7,7 @@ import { guessKind, shapeLook, shapeParts } from "./shapes3d";
 import { libCad, libItem, libName, libParts, turnOf, type LibItem } from "./library";
 import { HEATER_KEY, heaterColour, heaterPage, heaterParts } from "./heater3d";
 import { dress, themeOf } from "./theme3d";
+import type { Pair } from "./compare3d";
 import type { Home, Place3D, Product } from "./types";
 
 /**
@@ -21,6 +22,7 @@ export type Skin = "brushed" | "screen" | "controls" | "samsung" | "weave" | "qu
 /** One box of a piece, relative to the piece's centre (mm), unturned. */
 export type Part = {
   x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; color: string;
+  /** Its colour in the look on the right while two are compared (src/compare3d.ts), if that differs. */ alt?: string;
   /** box (default); round = a box with soft edges of radius r; cylX / cylY = a cylinder lying along plan x / y;
    *  panel = a flat sheet at y0, facing +y; panelX = one at x0, facing -x; headboard = an upright slab across plan y
    *  with rounded top corners and a dip in the middle, edges softened by r; piping = the cord round that slab's edges. */
@@ -256,16 +258,17 @@ export function sofaParts({ w, d, h }: Dims, text: string, look?: { color: strin
 }
 
 /** Every piece in the flat: the ones standing, the model pieces taken out, and the
- *  Buy list items that can be placed (confirmed ones, and any with a 3D model) with their sizes. */
-export function furnitureOf(home: Home, products: Product[]) {
-  const layout = home.layout3d ?? {}, theme = themeOf(home.look3d);
+ *  Buy list items that can be placed (confirmed ones, and any with a 3D model) with their sizes.
+ *  Comparing two looks (their ids), in the left one's colours with the right one's alongside. */
+export function furnitureOf(home: Home, products: Product[], pair?: Pair | null) {
+  const layout = home.layout3d ?? {}, theme = themeOf(pair ? pair.left : home.look3d), other = pair ? themeOf(pair.right) : undefined;
   const placed: Piece[] = [], removed: Piece[] = [];
   for (const m of MODEL) {
     const at = savedSpot(layout[m.key], m.start), item = libItem(at?.model);
     let piece: Piece = at && item ? { ...libPiece(m.key, item, at), was: m.label, turn: turnOf(m.key), start: m.start } : at ? { ...m, room: at.room, x: at.x, y: at.y, rot: at.rot } : m;
     // The gas water heater comes in the colour chosen for it.
     if (m.key === HEATER_KEY && !item) { const c = heaterColour(home.heater); piece = { ...piece, parts: heaterParts(c, m.z0!), shop: heaterPage(c) }; }
-    if (!item) piece = dress(piece, theme);
+    if (!item) piece = dress(piece, theme, other);
     (at?.hidden ? removed : placed).push(piece);
   }
   const confirmed = products.filter((p) => isConfirmed(p) || (p.status !== "dropped" && (p.shape3d || modelled(p)))).map((p) => {
