@@ -20,6 +20,7 @@ import ZoomButtons, { ZOOM_STEP, zoomKey } from "./ZoomButtons";
 import MiniMap, { conePath } from "./MiniMap";
 import Guide3D, { guideIsNew, type OnMove } from "./Guide3D";
 import Tour from "./Tour";
+import ViewRender, { nearestShape, RenderNote, type Shot } from "./ViewRender";
 import AddFurniture from "./AddFurniture";
 import Library from "./Library";
 import { addCad } from "../cad3d";
@@ -1074,18 +1075,22 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const [touring, setTouring] = useState<string | null>(null);
   /** Saving the layout as a new version for the mood board. */
   const [updating, setUpdating] = useState(false);
+  /** The view being rendered: its picture, the room it's in, whether its window is open, and the render once it's started. */
+  const [shot, setShot] = useState<(Shot & { room: string }) | null>(null);
+  const [shotOpen, setShotOpen] = useState(false);
+  const [renderId, setRenderId] = useState<string | null>(null);
   useFirstVersion();
   /**
    * Walking with a mouse: the view follows it (the browser holds the pointer, a dot marks the middle, clicks land there).
    * Not while something on the page needs the pointer. `wantsMouse`: whether to take it again after that.
    */
-  const roaming = walk && !measure && !arrange && !routineOn && !guide && !trying && !picked && !touring && !updating && !adding && !library;
+  const roaming = walk && !measure && !arrange && !routineOn && !guide && !trying && !picked && !touring && !updating && !adding && !library && !shotOpen;
   const [mouseHeld, setMouseHeld] = useState(false);
   const wantsMouse = useRef(false), dot = useRef<HTMLDivElement>(null);
-  const live = useRef({ roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide });
-  live.current = { roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide };
+  const live = useRef({ roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library || shotOpen, guide });
+  live.current = { roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library || shotOpen, guide };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; face: (p: Piece) => void; showDoors: (list: DoorWay[]) => void; holdMouse: (on: boolean) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; face: (p: Piece) => void; showDoors: (list: DoorWay[]) => void; holdMouse: (on: boolean) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null; snap: () => Shot } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -1141,7 +1146,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   }
   useEffect(() => { if (lookOut) { setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setRoutineOn(false); setShowInfo(true); } }, [lookOut]);
   // (Closed a moment later, so the Esc that closes the tour doesn't close this view too.) The page stays still under both.
-  useEffect(() => { if (!touring && !updating && !adding && !library) document.body.style.overflow = "hidden"; }, [touring, updating, adding, library]);
+  useEffect(() => { if (!touring && !updating && !adding && !library && !shotOpen) document.body.style.overflow = "hidden"; }, [touring, updating, adding, library, shotOpen]);
   useEffect(() => { setPicked(null); }, [arrange, measure, sceneId]);
   useEffect(() => {
     if (!justHid) return;
@@ -1360,7 +1365,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       camera.position.copy(middle).add(back);
       controls.update();
     };
-    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, face, showDoors, holdMouse: () => {}, zoom: () => {}, spotFor: () => null };
+    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, face, showDoors, holdMouse: () => {}, zoom: () => {}, spotFor: () => null, snap: () => snap() };
     if (walk) { if (toWindow.current) goToWindow(toWindow.current); else goTo(flat ? WALK_START : focus); }
     toWindow.current = null;
 
@@ -1890,6 +1895,43 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     };
     tick();
 
+    /** A clean picture of what's on screen, in a shape the image model can make: nothing the screen shows is left out. */
+    const snap = (): Shot => {
+      const [aspect, shape] = nearestShape(camera.aspect), fov = camera.fov, ratio = renderer.getPixelRatio(), acting = routineNow.current;
+      const inRoom = walk || room.isInside(camera.position), hid: THREE.Object3D[] = [];
+      const hide = (o: THREE.Object3D | null) => { if (o?.visible) { o.visible = false; hid.push(o); } };
+      [room.labels, room.dims, room.people, room.rulers, room.rulerNow, room.sunMarks, room.doorMarks, room.wind, screen.current].forEach(hide);
+      room.furniture.traverse((o) => { if (o.name === "tag" || (o as THREE.LineSegments).isLineSegments) hide(o); });
+      if (inRoom) room.setEstate(estateNow.current.storey, false);
+      routineNow.current = { ...acting, plan: null, pov: null, follow: null }; // nobody in the mirrors either
+      const canvas = document.createElement("canvas");
+      try {
+        camera.fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * Math.max(1, camera.aspect / shape)) * 360) / Math.PI;
+        camera.aspect = shape;
+        camera.updateProjectionMatrix();
+        canvas.width = Math.round(Math.min(1, shape) * 1600); canvas.height = Math.round(canvas.width / shape);
+        renderer.setPixelRatio(1);
+        renderer.setSize(canvas.width, canvas.height, false);
+        renderer.render(room.scene, camera);
+        canvas.getContext("2d")!.drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height);
+        const spot = inRoom ? roomAt(room.toPlan(camera.position)) : null, at = new THREE.Vector3();
+        const pieces = !live.current.showFurniture ? [] : live.current.shown.filter((p) => {
+          if (p.quiet || (inRoom && p.room !== spot)) return false;
+          at.copy(room.P(p.x, p.y)).setY(((p.z0 ?? 0) + p.h) / 2000).project(camera);
+          return at.z < 1 && Math.abs(at.x) < 1 && Math.abs(at.y) < 1;
+        }).map((p) => p.label);
+        return { url: canvas.toDataURL("image/jpeg", 0.88), aspect, from: inRoom ? "inside" : room.flat ? "flat" : "room", pieces: [...new Set(pieces)].slice(0, 30) };
+      } finally {
+        routineNow.current = acting;
+        for (const o of hid) o.visible = true;
+        camera.fov = fov;
+        renderer.setPixelRatio(ratio);
+        resize();
+        renderer.render(room.scene, camera); // resizing wiped the screen
+        stir();
+      }
+    };
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || live.current.touring || live.current.updating) return;
       if (holding() || performance.now() - freedAt < 300) return; // that Esc was to free the mouse
@@ -2127,6 +2169,27 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     pickView("walk");
   }
 
+  /** Stops whatever is playing and takes the view as it is now, to render it. */
+  const canRender = !isGuest() && !error && !doorsOn && !guide;
+  function renderView() {
+    if (!canRender || !api.current) return;
+    setPlaying(false); setPicked(null); tuck();
+    setShot({ ...api.current.snap(), room: at });
+    setRenderId(null);
+    setShotOpen(true);
+  }
+  const renderNow = useRef(renderView);
+  renderNow.current = renderView;
+  useEffect(() => {
+    const onP = (e: KeyboardEvent) => {
+      if (e.code !== "KeyP" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || live.current.touring || live.current.updating || (e.target as HTMLElement).closest?.("input, select, textarea")) return;
+      e.preventDefault();
+      renderNow.current();
+    };
+    window.addEventListener("keydown", onP);
+    return () => window.removeEventListener("keydown", onP);
+  }, []);
+
   /** Starts the guide, putting away any tool in use. */
   function startGuide() {
     setDoorsOn(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); setShowInfo(false);
@@ -2147,6 +2210,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
 
   const closeLibrary = useCallback(() => { setTimeout(() => setLibrary(null)); }, []);
   const closeAdding = useCallback(() => { setTimeout(() => setAdding(false)); }, []);
+  const closeShot = useCallback((seen: boolean) => { setTimeout(() => { setShotOpen(false); if (seen) setRenderId(null); }); }, []);
   const closeUpdate = useCallback(() => { setTimeout(() => setUpdating(false)); }, []);
   const at = walk ? here : focus;
   const size = at === WHOLE_FLAT ? null : roomSize(at);
@@ -2178,6 +2242,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           <option value={WHOLE_FLAT}>Whole flat</option>
           {ids.map((id) => <option key={id} value={id}>{names(id)}</option>)}
         </select>
+        {canRender && <button className="tour-plan-btn render-btn" onClick={(e) => { e.currentTarget.blur(); renderView(); }} title="Make a photorealistic picture from right here (P)" aria-label="Render this view">✨<span> Render this view</span></button>}
         <button className="tour-plan-btn tools-btn" onClick={() => setTools(!tools)} aria-expanded={tools} aria-controls="room3d-tools">{tools ? "Hide" : "Tools"} <span aria-hidden="true">»</span></button>
         {!tools && inUse && <button className="tour-plan-btn on" onClick={inUse.stop} aria-label={`Stop: ${inUse.name}`}>{inUse.name} ✕</button>}
         {tools && <div id="room3d-tools" className="room3d-tools">
@@ -2313,7 +2378,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       ))}
       {mouseHeld && <div className="walk-dot" ref={dot} aria-hidden="true" />}
       {!guide && !bar && !trying && <footer className="tour-foot">
-        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : viewNow === "top" ? "Drag to move the plan · pinch or scroll to zoom" : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : mouseHeld ? "Move the mouse to look around · W A S D to walk (Shift: faster) · scroll to zoom · Esc frees the mouse" : roaming ? "Click the view to look around with the mouse · W A S D to walk (Shift: faster) · + − to zoom" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · tap furniture for its details and shop link" : ""}</span>
+        <span>{measure ? (pending ? "Tap the other end · Shift keeps it straight · Esc to let go" : "Tap a point to start measuring · drag to turn the view") : viewNow === "top" ? "Drag to move the plan · pinch or scroll to zoom" : arrange ? "Drag a piece to move it · drag elsewhere to turn the view" : walk ? (matchMedia("(pointer: coarse)").matches ? "Drag to look around · push the stick to walk" : mouseHeld ? "Move the mouse to look around · W A S D to walk (Shift: faster) · scroll to zoom · P to render this view · Esc frees the mouse" : roaming ? "Click the view to look around with the mouse · W A S D to walk (Shift: faster) · + − to zoom" : "W A S D to walk (Shift: faster) · Q E to turn · R F to look up, down · + − to zoom · or drag to look around") : viewNow === "eye" ? "Drag to look around" : "Drag to turn · pinch or scroll to zoom · right-drag or two fingers to move"}{!measure && !arrange && showFurniture && shown.length > 0 ? " · tap doors, drawers and curtains to open them · tap furniture for its details and shop link" : ""}</span>
         <span className="muted">Measured from a SketchUp model of HDB's plan</span>
       </footer>}
       {walk && !error && <ZoomButtons onZoom={(k) => api.current?.zoom(k)} canIn={zoomEnd !== "in"} canOut={zoomEnd !== "out"} />}
@@ -2324,12 +2389,14 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
         </div>
       )}
       {walk && !error && !routineOn && <Stick to={stick.current} />}
+      {renderId && <RenderNote renderId={renderId} hidden={shotOpen} byKey={mouseHeld} onOpen={() => setShotOpen(true)} onDrop={() => setRenderId(null)} />}
       {error && <div className="tour-wait"><p className="callout bad">{error}</p></div>}
     </div>
     {adding && <AddFurniture room={at === WHOLE_FLAT || at === "r_entrance" || at === "r_corridor" ? undefined : at} onClose={closeAdding} onPlaced={showPlaced} />}
     {library && <Library replacing={library.replacing} type={library.replacing && replaceType(library.replacing)} pieces={furniture.placed} onClose={closeLibrary} onOwn={() => { setLibrary(null); setAdding(true); }}
       onPick={(i, set) => { setLibrary(null); if (library.replacing) replaceWith(library.replacing, i, set); else addItem(i); }}
       onOurs={(p, d) => { setLibrary(null); putOurs(p, d, library.replacing); }} onOriginal={(set) => { setLibrary(null); putOriginal(library.replacing!, set); }} />}
+    {shot && shotOpen && <ViewRender shot={shot} roomId={shot.room} renderId={renderId} onStarted={setRenderId} onAgain={() => setRenderId(null)} onClose={closeShot} />}
     {updating && <UpdateLayout placed={furniture.placed} off={off} yardOpen={yardOpen} onClose={closeUpdate} />}
     {touring && <Tour startRoom={touring} onClose={() => setTimeout(() => setTouring(null))} />}
   </>);

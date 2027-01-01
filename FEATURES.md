@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2027-01-01
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 42 | 42 | 0 |
+| Frontend — Pages & Navigation | 43 | 43 | 0 |
 | Frontend — UI & Interactions | 67 | 67 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2027-01-01
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **219** | **218** | **1** |
+| **Total** | **220** | **219** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -113,6 +113,8 @@ Version 0.1.0 · Last updated 2027-01-01
   Files: `src/views/MoodBoard.tsx`, `src/board.ts`, `src/App.tsx`, `server/lib/board.mts`, `server/api.mts`, `src/sharedFlat.ts`, `src/store.ts`, `src/views/Room3D.tsx`, `src/views/LayoutHistory.tsx` · Added 2026-12-15
 - **Pebble landscaping at the entrance** (`live`, user) — Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner. Kept to 14 mm high so the main and shelter doors can pass over. A Totoro garden figure stands on the pebbles by the entrance seat. 👁 Layers » Landscaping hides it.
   Files: `src/landscape3d.ts`, `src/totoro3d.ts`, `src/mesh3d.ts`, `src/fitout3d.ts`
+- **Render this view (3D)** (`live`, user) — Stop anywhere in the 3D view (walking, standing in a room, from outside, or a paused routine) and ✨ Render this view (or P) turns exactly that view into a photorealistic picture. Optional direction and ideas; carry on walking while it renders, then flip between the render and the 3D view. Kept under the room's Renders. Not on the share link, or while 🚪 Doors or the guide is open.
+  Files: `src/views/ViewRender.tsx`, `src/views/Room3D.tsx`, `src/views/Rooms.tsx`, `server/lib/render.mts` · Services: Google Gemini · Env: `GEMINI_API_KEY`, `GEMINI_IMAGE_MODEL` · Added 2027-01-01
 - **Rooms & ideas tab** (`live`, user) — The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries). A switch at the top flips between this and the mood board.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
 - **Settings section** (`live`, user) — Settings on the Home tab: account, render status, sign out, backup, and the Feature Log. Reachable from the user's name in the sidebar.
@@ -321,7 +323,7 @@ Version 0.1.0 · Last updated 2027-01-01
   Files: `server/api.mts`, `server/lib/inbox.mts` · Added 2026-11-16
 - **POST /api/page and /api/page-image** (`live`, developer) — Fetches a shop's page (as plain text, up to 5 MB) for the browser to read, and saves a product photo from it. Signed in only; public http(s) hosts only, checked again at each redirect of a page.
   Files: `server/api.mts`, `server/lib/inbox.mts` · Added 2026-12-27
-- **POST /api/render** (`live`, internal) — Creates a render record (flat or 360°), builds its brief and starts the background workflow.
+- **POST /api/render** (`live`, internal) — Creates a render record (flat, 360° or from a picture of a 3D view), builds its brief and starts the background workflow.
   Files: `server/api.mts`, `server/lib/render.mts` · Added 2026-11-16
 - **Render background workflow** (`live`, internal) — Cloudflare Workflow RenderWorkflow runs renders outside the request. 360° renders are six steps (one per face, each retried once, 5-minute timeout) so finished faces survive restarts. _Replaced a Netlify background function on the 2026-12-04 move to Cloudflare._
   Files: `server/index.ts`, `server/lib/render.mts`, `wrangler.jsonc` · Services: Cloudflare Workflows · Added 2026-12-04
@@ -513,6 +515,7 @@ Version 0.1.0 · Last updated 2027-01-01
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-01 — 3D view: ✨ Render this view makes a photorealistic picture from wherever you stop.
 - 2027-01-01 — 3D view: cream style (奶油风) is the new look, with a 🎨 Look button to switch back to Japandi.
 - 2027-01-01 — 3D view: 🚪 Doors shows the floor every door needs, opens them all at once and lists the ones that collide; the main door opens, the shoe cabinets tilt out and the yard pull-out faces the yard.
 - 2027-01-01 — 3D view: the TV shows Happy New Year 2027 with fireworks over the bay, in place of the Christmas film.

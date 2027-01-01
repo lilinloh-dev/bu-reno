@@ -614,6 +614,29 @@
       ]
     },
     {
+      "id": "room-3d-render-view",
+      "name": "Render this view (3D)",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Stop anywhere in the 3D view (walking, standing in a room, from outside, or a paused routine) and ✨ Render this view (or P) turns exactly that view into a photorealistic picture. Optional direction and ideas; carry on walking while it renders, then flip between the render and the 3D view. Kept under the room's Renders. Not on the share link, or while 🚪 Doors or the guide is open.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "src/views/ViewRender.tsx",
+        "src/views/Room3D.tsx",
+        "src/views/Rooms.tsx",
+        "server/lib/render.mts"
+      ],
+      "services": [
+        "Google Gemini"
+      ],
+      "envVars": [
+        "GEMINI_API_KEY",
+        "GEMINI_IMAGE_MODEL"
+      ],
+      "addedOn": "2027-01-01"
+    },
+    {
       "id": "page-rooms",
       "name": "Rooms & ideas tab",
       "category": "Frontend — Pages & Navigation",
@@ -2089,7 +2112,7 @@
       "id": "api-render",
       "name": "POST /api/render",
       "category": "Backend — API & Server Logic",
-      "description": "Creates a render record (flat or 360°), builds its brief and starts the background workflow.",
+      "description": "Creates a render record (flat, 360° or from a picture of a 3D view), builds its brief and starts the background workflow.",
       "audience": "internal",
       "status": "live",
       "layer": "backend",
@@ -3321,6 +3344,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-01",
+      "summary": "3D view: ✨ Render this view makes a photorealistic picture from wherever you stop."
+    },
     {
       "date": "2027-01-01",
       "summary": "3D view: cream style (奶油风) is the new look, with a 🎨 Look button to switch back to Japandi."

@@ -66,6 +66,8 @@ export type Expense = { id: string; item: string; category: string; roomId?: str
 export type Render = {
   id: string; roomId: string; ideaIds: string[]; note?: string; prompt: string; aspect: string;
   status: "pending" | "done" | "error"; imageId?: string; error?: string; parentImageId?: string; by?: string; createdAt: number;
+  /** Made from a view in the 3D model: the picture of it that was rendered. */
+  viewImageId?: string;
   /** "tour": a 360° render, stored as six photos (see src/tour.ts) in `faces`, `progress` of 6 done so far. */
   kind?: "tour"; faces?: string[]; fov?: number; progress?: number;
   /** "unit": made from the tour photos mirrored to match our unit's floor plan. Older 360° renders are mirrored when shown. */

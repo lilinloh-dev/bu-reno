@@ -503,6 +503,13 @@ p.small { font-size: .82rem; margin: -.3rem 0 .4rem; }
 .tools-btn { white-space: nowrap; }
 .tools-btn span { display: inline-block; transition: transform .15s; }
 .room3d-bar.open .tools-btn span { transform: rotate(180deg); }
+.render-btn { white-space: nowrap; }
+@media (max-width: 560px) { .render-btn span { display: none; } }
+.view-shot { position: relative; border-radius: 12px; overflow: hidden; background: var(--accent-soft); display: grid; place-items: center; flex: none; }
+.view-shot img { display: block; max-width: 100%; max-height: min(56dvh, 560px); }
+.modal .view-shot + .seg { align-self: flex-start; }
+.view-wait { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: center; gap: .5rem; padding: .6rem; background: rgba(29, 24, 19, .72); color: #fff; }
+.view-note { position: absolute; z-index: 4; top: calc(max(.7rem, env(safe-area-inset-top)) + 3.4rem); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .5rem; max-width: calc(100% - 1.6rem); white-space: nowrap; background: rgba(255, 253, 249, .97); color: #2a211a; border-radius: 12px; padding: .4rem .8rem; font-size: .88rem; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); }
 @media (max-width: 700px), (max-height: 500px) {
   .room3d-bar { z-index: 3; pointer-events: none; }
   .room3d-bar > * { pointer-events: auto; }
