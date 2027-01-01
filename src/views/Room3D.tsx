@@ -37,6 +37,7 @@ import { unitOf } from "../place";
 import { newYearFilm } from "../newyear3d";
 import { accessoriesOn } from "../accessories";
 import { mirrors } from "../mirror3d";
+import { clashesOf, doorsOf, drawMarks, TONES, tintDoors, toneOf, tonesOf, type Clash, type DoorWay } from "../doors3d";
 import { eyesIn, eyesOf, makeFigure } from "../person3d";
 import { COLOURS, doorsAt, floorPlan, personAt, planRoutine, playOn, routineOf, type Person, type Plan } from "../routine3d";
 import PlayBar from "./PlayBar";
@@ -71,7 +72,7 @@ const WALK_START = "r_entrance"; // where a walk of the whole flat begins
 let sharpness = 2;
 const WALK_FOV = { in: 25, start: 70, out: 95 }; // field of view while walking (degrees): zoomed right in, at first, right out
 const AT_WINDOW = 250; // how far back from a window you stand to look out of it, mm
-const FRAME_WINDOW = "#4a4340", MAIN_DOOR = "#8a5a33", THRESHOLD = "#bdb5a9";
+const FRAME_WINDOW = "#4a4340", THRESHOLD = "#bdb5a9";
 
 const within = (o: { x0: number; y0: number; x1: number; y1: number }, [x, y]: Pt) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1;
 
@@ -292,8 +293,8 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   scene.add(sun);
   const people = new THREE.Group();
   const sunMarks = new THREE.Group(), usual = { at: sun.position.clone(), far: sun.shadow.camera.far };
-  const wind = new THREE.Group();
-  scene.add(sunMarks, wind, people);
+  const wind = new THREE.Group(), doorMarks = new THREE.Group();
+  scene.add(sunMarks, wind, people, doorMarks);
 
   const shapeOf = (poly: Pt[]) => new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x / 1000 - cx, -(y / 1000 - cz))));
   const floors = floorMaterials();
@@ -354,7 +355,6 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   const frameMats = {
     window: new THREE.MeshStandardMaterial({ color: FRAME_WINDOW, roughness: 0.6 }),
     door: new THREE.MeshStandardMaterial({ color: theme.frame, roughness: 0.6 }),
-    main: new THREE.MeshStandardMaterial({ color: MAIN_DOOR, roughness: 0.6 }),
     glass: new THREE.MeshStandardMaterial({ color: "#cfe3ee", transparent: true, depthWrite: false, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide }),
   };
   const wallMesh = (pick: (i: number, j: number) => boolean, cut: number) => {
@@ -383,11 +383,6 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
     const g = groups[k], at = P(...c);
     // In the whole flat, frames sit outside the wall groups so they stay when the walls are low (clipped instead).
     if (o.kind !== "gap") (flat ? scene : g.full).add(openingFrame(o, at, frameMats));
-    if (flat && o.kind === "door" && leadsOut(o)) {
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry((o.x1 - o.x0) / 1000, o.top / 1000, 0.05), frameMats.main);
-      leaf.position.set(at.x, o.top / 2000, at.z);
-      scene.add(leaf);
-    }
     if (o.bottom === 0) {
       const sill = new THREE.Mesh(new THREE.BoxGeometry((o.x1 - o.x0) / 1000, 0.004, (o.y1 - o.y0) / 1000), new THREE.MeshStandardMaterial({ color: THRESHOLD, roughness: 0.8 }));
       sill.position.set(at.x, 0.002, at.z);
@@ -505,7 +500,7 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   /** Paints the walls, ceiling and door frames in a look's colours. */
   const paint = (t: Theme) => { wallMat.color.set(t.wall); ceilMat.color.set(t.ceiling); frameMats.door.color.set(t.frame); };
   const toPlan = (v: THREE.Vector3): Pt => [(v.x + cx) * 1000, (v.z + cz) * 1000];
-  return { scene, sun, wind, people, sunMarks, setSun, setEstate, paint, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
+  return { scene, sun, wind, doorMarks, people, sunMarks, setSun, setEstate, paint, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
 }
 
 function disposeTree(root: THREE.Object3D) {
@@ -591,9 +586,10 @@ function spreadUv(geo: THREE.BufferGeometry, b: Part, p: Pick<Piece, "w" | "h">)
 type Doors = { open: Set<string>; at: Map<string, number> };
 /** Turns a door (a group standing on its hinge), or slides a drawer, to how far it's open. */
 const turnDoor = (g: THREE.Object3D, doors: Doors) => {
-  const k = doors.at.get(g.userData.door) ?? 0, { x, y, swing, slide, tip, draw, on } = g.userData.hinge as NonNullable<Part["door"]>, turn = (k * swing * Math.PI) / 180;
+  const k = doors.at.get(g.userData.door) ?? 0, { x, y, swing, slide, tip, tipY, draw, on } = g.userData.hinge as NonNullable<Part["door"]>, turn = (k * swing * Math.PI) / 180;
   if (slide) g.position.set((x + slide[0] * k) / 1000, 0, (y + slide[1] * k) / 1000);
   else if (draw) g.scale[draw.axis === "x" ? "x" : "z"] = 1 + k * (draw.by - 1);
+  else if (tipY) g.rotation.z = turn;
   else if (tip !== undefined) g.rotation.x = turn;
   else g.rotation.y = -turn;
   if (on) {
@@ -758,6 +754,8 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
     const g = new THREE.Group();
     g.userData.made = wanted[n];
     g.userData.key = p.key;
+    g.userData.pipes = p.cat === "Pipes"; // red and blue, like the doors' marks
+    g.userData.z0 = p.z0 ?? 0;
     g.userData.high = (p.z0 ?? 0) > PLAN_CUT;
     const hung = new Map<string, THREE.Group>();
     let head: THREE.Group | null = null;
@@ -987,6 +985,11 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   /** The window to stand at once the walk has started. */
   const toWindow = useRef<SunWindow | null>(null);
   const [arrange, setArrange] = useState(!!piece);
+  /** The doors layer: the floor each door needs, what hits what, and the clash picked out of its list. */
+  const [doorsOn, setDoorsOn] = useState(false);
+  const [clashAt, setClashAt] = useState<string | null>(null);
+  /** For the drawing loop: whether it's on, and how high the doors of the clash picked reach (what hangs over them is left out), mm. */
+  const doorsNow = useRef({ on: false, over: Infinity });
   const [selected, setSelected] = useState<string | null>(null);
   /** A piece just placed, to have selected once its room shows. */
   const placed = useRef(piece ? { room: roomId, key: piece } : null);
@@ -1015,6 +1018,12 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const routine = useMemo(() => routineOf(home.routine ?? undefined, whoWeAre(app)), [home.routine, app.worries, app.products, app.ideas]);
   // In the whole flat, whatever the view shows: they walk through all of it.
   const about = useMemo(() => furniture.placed.filter((p) => !off.has(p.key)), [furniture, off]);
+  const ways = useMemo(() => (doorsOn ? doorsOf(about) : []), [doorsOn, about]);
+  const allClashes = useMemo(() => (doorsOn ? clashesOf(ways, about, yardOpen) : []), [doorsOn, ways, about, yardOpen]);
+  const waysHere = useMemo(() => ways.filter((d) => flat || walk || d.room === focus), [ways, flat, walk, focus]);
+  const clashes = useMemo(() => allClashes.filter((c) => flat || walk || c.rooms.includes(focus)), [allClashes, flat, walk, focus]);
+  const clashNow = clashes.find((c) => c.key === clashAt) ?? null;
+  doorsNow.current = { on: doorsOn, over: clashNow ? Math.max(...ways.filter((d) => clashNow.ids.includes(d.id)).map((d) => d.extent.z1)) : Infinity };
   /** Maintenance acted out instead of the morning: which round, its tasks in order, the one shown, and where they come to it from. */
   const [chores, setChores] = useState<{ round: Round; ids: string[]; at: number; from: Pt | null } | null>(() => (showChore ? { round: "one", ids: [showChore], at: 0, from: null } : null));
   const upkeep = useMemo(() => allTasks(app.maintenance), [app.maintenance]), choreWho = pov ?? 0;
@@ -1076,7 +1085,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const live = useRef({ roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide });
   live.current = { roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library, guide };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; face: (p: Piece) => void; holdMouse: (on: boolean) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; face: (p: Piece) => void; showDoors: (list: DoorWay[]) => void; holdMouse: (on: boolean) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -1109,6 +1118,27 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     }
     setPlaying(!playing);
   };
+  useEffect(() => {
+    if (!doorsOn) return;
+    setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setShowFurniture(true); setShowInfo(true);
+    // Doors go back to how they were once it's put away.
+    const was = new Set(doors.current.open);
+    return () => { doors.current.open = was; setClashAt(null); };
+  }, [doorsOn]);
+  useEffect(() => { if (measure || layers || sunOn || routineOn || lookOut || arrange) setDoorsOn(false); }, [measure, layers, sunOn, routineOn, lookOut, arrange]);
+  useEffect(() => { setClashAt(null); }, [sceneId]);
+  /** Of these doors, opens the ones in `ids` and shuts the rest. An inside door is drawn open, so it's the other way round. */
+  function openDoors(list: DoorWay[], ids: Set<string>) {
+    const { open } = doors.current;
+    for (const d of list) if (ids.has(d.id) !== d.drawnOpen) open.add(d.id); else open.delete(d.id);
+    stirred.current = performance.now();
+  }
+  function pickClash(c: Clash | null) {
+    setClashAt(c?.key ?? null);
+    openDoors(ways, new Set(c?.ids));
+    if (c) api.current?.showDoors(ways.filter((d) => c.ids.includes(d.id)));
+    else if (clashNow && !walk) api.current?.setView(viewNow); // back out to all of it
+  }
   useEffect(() => { if (lookOut) { setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setRoutineOn(false); setShowInfo(true); } }, [lookOut]);
   // (Closed a moment later, so the Esc that closes the tour doesn't close this view too.) The page stays still under both.
   useEffect(() => { if (!touring && !updating && !adding && !library) document.body.style.overflow = "hidden"; }, [touring, updating, adding, library]);
@@ -1308,7 +1338,29 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       camera.position.copy(room.P(p.x + (out[0] * 0.95 - out[1] * -0.3) * far * 1000, p.y + (out[1] * 0.95 + out[0] * -0.3) * far * 1000)).setY(mid + 0.12);
       controls.update();
     };
-    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, face, holdMouse: () => {}, zoom: () => {}, spotFor: () => null };
+    /** Brings doors into the middle of the view, seen from above the side they open to. */
+    const showDoors = (list: DoorWay[]) => {
+      if (walk || !list.length || !controls.enablePan) return;
+      const all = new THREE.Box3(), way = new THREE.Vector3(), middle = new THREE.Vector3(), was = new THREE.Vector3();
+      for (const d of list) {
+        const [shut, open] = [d.steps[0], d.steps[d.steps.length - 1]].map((s) => new THREE.Box3().setFromPoints(s.flatMap((b) => b.pts.map(([x, y]) => room.P(x, y)))));
+        all.union(shut).union(open);
+        way.add(open.getCenter(middle)).sub(shut.getCenter(was));
+      }
+      all.getCenter(middle);
+      const back = camera.position.clone().sub(controls.target), size = all.getSize(was).length();
+      if (!flatPlan) {
+        // (Ones that open towards each other have no such side.)
+        if (way.length() < 0.3) way.set(0, 0, 1);
+        back.copy(way.setY(0).normalize()).multiplyScalar(0.3).setY(1).setLength(Math.max(4, size * 1.6) * Math.max(1, 0.9 / camera.aspect));
+      }
+      // On a phone, up clear of the panel.
+      if (camera.aspect < 1) middle.addScaledVector(flatPlan ? was.set(0, 0, 1) : was.copy(back).setY(0).normalize(), back.length() * Math.tan((camera.fov * Math.PI) / 360) * 0.5);
+      controls.target.copy(middle);
+      camera.position.copy(middle).add(back);
+      controls.update();
+    };
+    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, face, showDoors, holdMouse: () => {}, zoom: () => {}, spotFor: () => null };
     if (walk) { if (toWindow.current) goToWindow(toWindow.current); else goTo(flat ? WALK_START : focus); }
     toWindow.current = null;
 
@@ -1804,9 +1856,11 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
         camera.near = Math.max(1, camera.position.y - 6); camera.far = camera.position.y + 6;
         camera.updateProjectionMatrix();
       }
-      for (const g of room.furniture.children) g.visible = !(flatPlan && g.userData.high);
+      for (const g of room.furniture.children) g.visible = !(flatPlan && g.userData.high) && !(doorsNow.current.on && (g.userData.pipes || g.userData.z0 > doorsNow.current.over));
+      // On the plan, the marks show over everything, but not those of cupboards up on the wall.
+      for (const o of room.doorMarks.children as THREE.Mesh[]) { o.visible = !(flatPlan && o.userData.z > PLAN_CUT); (o.material as THREE.Material).depthTest = !flatPlan; }
       room.sun.castShadow = !flatPlan || !!sunNow.current;
-      room.wind.visible = !flatPlan && !routineNow.current.plan; // it would hide the plan, and the people
+      room.wind.visible = !flatPlan && !routineNow.current.plan && !doorsNow.current.on; // it would hide the plan, the people and the doors' marks
       actOut(dt, now / 1000);
       if (screen.current) newYearFilm(still ? 9 : now / 1000);
       swingDoors(dt);
@@ -1903,6 +1957,16 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
 
   // The look of the walls; the furniture comes in its colours already.
   useEffect(() => { api.current?.room.paint(themeOf(home.look3d)); stirred.current = performance.now(); }, [home.look3d]);
+
+  // The doors layer: the floor each needs, and the ones that hit something coloured in (just the pair picked from the list, if any).
+  useEffect(() => {
+    const a = api.current;
+    if (!a) return;
+    const tones = tonesOf(clashNow ? [clashNow] : clashes), pair = clashNow && new Set(clashNow.ids);
+    clearGroup(a.room.doorMarks);
+    if (doorsOn) drawMarks(a.room.doorMarks, pair ? ways.filter((d) => pair.has(d.id)) : waysHere, tones, a.room.P);
+    tintDoors(a.room.furniture, doorsOn ? tones : new Map());
+  }, [doorsOn, ways, waysHere, clashes, clashNow, shown, selected, showLabels, showExtras, home.worktop, sceneId, yardOpen]);
 
   // The New Year film, on a pane just in front of the TV's screen.
   const screen = useRef<THREE.Mesh | null>(null);
@@ -2065,7 +2129,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
 
   /** Starts the guide, putting away any tool in use. */
   function startGuide() {
-    setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); setShowInfo(false);
+    setDoorsOn(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); setShowInfo(false);
     setView("overview");
     setGuide(true);
     tuck();
@@ -2078,7 +2142,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   // Starting a tool leaves the guide: both need the taps.
   // On a phone the tools drop down over the card: away once you're walking.
   useEffect(() => { if (walk && guide) tuck(); }, [walk]);
-  const toolOn = measure || sunOn || routineOn || lookOut || layers || arrange;
+  const toolOn = doorsOn || measure || sunOn || routineOn || lookOut || layers || arrange;
   useEffect(() => { if (toolOn && guide) endGuide(); }, [toolOn]);
 
   const closeLibrary = useCallback(() => { setTimeout(() => setLibrary(null)); }, []);
@@ -2092,12 +2156,12 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const sel = shown.find((p) => p.key === selected) ?? null;
   const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
   /** The tool in use, shown in the bar while the tools are tucked away. */
-  const inUse = measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) } : routineOn ? { name: chores ? "🧽 Maintenance" : "🚶 Routine", stop: () => setRoutineOn(false) } : lookOut ? { name: "🪟 Window view", stop: () => setLookOut(false) }
+  const inUse = doorsOn ? { name: "🚪 Doors", stop: () => setDoorsOn(false) } : measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) } : routineOn ? { name: chores ? "🧽 Maintenance" : "🚶 Routine", stop: () => setRoutineOn(false) } : lookOut ? { name: "🪟 Window view", stop: () => setLookOut(false) }
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   /** The slim bar in place of the panel while the sun or the routine is on. */
   /** The colours take the place of whatever tool was open, and the other way round. */
   function openColours(what: "stone" | "heater" | "look") {
-    setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); if (guide) endGuide();
+    setDoorsOn(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); if (guide) endGuide();
     setShowFurniture(true); setShowInfo(false); setTrying(what);
     if (what === "heater") show([HEATER_KEY]);
   }
@@ -2136,9 +2200,10 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           {!isGuest() && hasFurniture && <button className={`tour-plan-btn${trying === "stone" ? " on" : ""}`} onClick={() => { if (trying === "stone") setTrying(null); else { openColours("stone"); if (!KITCHEN.includes(at)) pickRoom("r_kitchen"); } tuck(); }} aria-pressed={trying === "stone"}>🪨 Kitchen top</button>}
           {!isGuest() && furniture.placed.some((p) => p.key === HEATER_KEY && !p.lib) && <button className={`tour-plan-btn${trying === "heater" ? " on" : ""}`} onClick={() => { if (trying === "heater") setTrying(null); else { openColours("heater"); toFace.current = HEATER_KEY; if (!walk) setView("overview"); const room = furniture.placed.find((p) => p.key === HEATER_KEY)!.room; if (at !== room) pickRoom(room); } tuck(); }} aria-pressed={trying === "heater"}>🚿 Water heater</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
-          {!isGuest() && <button className="tour-plan-btn" onClick={() => { setLayers(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
+          {!isGuest() && <button className="tour-plan-btn" onClick={() => { setDoorsOn(false); setLayers(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
           <button className="tour-plan-btn" onClick={() => { setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining"); tuck(); }}>📷 Virtual tour</button>
           <button className={`tour-plan-btn${measure ? " on" : ""}`} onClick={() => { setMeasure(!measure); tuck(); }} aria-pressed={measure}>📏 Measure</button>
+          <button className={`tour-plan-btn${doorsOn ? " on" : ""}`} onClick={() => { setDoorsOn(!doorsOn); tuck(); }} aria-pressed={doorsOn} title="The floor each door needs to open, and which ones hit something">🚪 Doors</button>
           {hasEstate && <button className={`tour-plan-btn${lookOut ? " on" : ""}`} onClick={() => { setLookOut(!lookOut); tuck(); }} aria-pressed={lookOut}>🪟 Window view</button>}
           <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => { setSunOn(!sunOn); tuck(); }} aria-pressed={sunOn}>☀️ Sunlight</button>
           {!isGuest() && <button className={`tour-plan-btn${routineOn && !chores ? " on" : ""}`} onClick={() => { if (chores) { setPlaying(false); setChores(null); setRoutineOn(true); setShowInfo(true); scrub(0); } else setRoutineOn(!routineOn); tuck(); }} aria-pressed={routineOn && !chores}>🚶 Routine</button>}
@@ -2160,11 +2225,14 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       {showInfo && (!walk || toolOn) && (
         <aside className="tour-plan room3d-info" aria-label="About this model">
           <div className="tour-plan-head">
-            <b>{sunOn ? "Sunlight" : routineOn ? (chores ? "How to: maintenance" : "Morning routine") : lookOut ? "Look out of a window" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
+            <b>{doorsOn ? "Doors and drawers" : sunOn ? "Sunlight" : routineOn ? (chores ? "How to: maintenance" : "Morning routine") : lookOut ? "Look out of a window" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
-          {sunOn ? (
+          {doorsOn ? (
+            <DoorsPanel count={waysHere.length} clashes={clashes} now={clashNow} names={names} many={flat || walk} onPick={pickClash}
+              onAll={(open) => { pickClash(null); if (open) openDoors(waysHere, new Set(waysHere.map((d) => d.id))); }} />
+          ) : sunOn ? (
             <SunPanel day={sunDay} min={sunMin} north={north} northSet={home.northDeg !== undefined} windows={windows} onDay={setSunDay} onMin={(m) => { setPlaying(false); setSunMin(m); }} playing={playing} onPlay={togglePlay} />
           ) : routineOn && chores ? (
             <ChorePanel tasks={upkeep.filter(canShow)} due={lateOnes.length} round={chores.round} list={choreList} at={chores.at} chore={chore} min={routineMin} who={choreWho} names={whoNames} playing={playing} fast={fast} done={choreDone} watchFrom={watchFrom}
@@ -2469,6 +2537,33 @@ function LayersPanel({ pieces, off, onOff, sel, onSelect, yardOpen, onYardOpen, 
         );
       })}
       <p className="muted">Tap a name to light it up and see its size. What you hide is remembered on this device only.</p>
+    </div>
+  );
+}
+
+/** The doors layer: everything opened or shut at once, and what hits what. Tapping one opens just those doors. */
+function DoorsPanel({ count, clashes, now, names, many, onPick, onAll }: { count: number; clashes: Clash[]; now: Clash | null; names: (id: string) => string; /** More than one room in view. */ many: boolean; onPick: (c: Clash | null) => void; onAll: (open: boolean) => void }) {
+  if (!count) return <p className="muted">Nothing here opens. Pick another room, or the whole flat.</p>;
+  const hits = clashes.filter((c) => c.kind !== "cross").length;
+  return (
+    <div className="arr doors-panel">
+      <div className="arr-actions">
+        <button onClick={() => onAll(true)}>Open all</button>
+        <button onClick={() => onAll(false)}>Shut all</button>
+      </div>
+      <p className="doors-key"><span><i style={{ background: TONES.clear }} />Clear</span><span><i style={{ background: TONES.hit }} />Hits something</span><span><i style={{ background: TONES.cross }} />Only while both move</span></p>
+      <p>{hits ? <b>{hits} to sort out</b> : <b>Nothing collides</b>} <span className="muted">· {count} doors and drawers</span></p>
+      {clashes.length > 0 && <ul>
+        {clashes.map((c) => (
+          <li key={c.key} style={{ borderColor: TONES[toneOf(c.kind)] }}>
+            <button className={c === now ? "on" : ""} aria-pressed={c === now} onClick={() => onPick(c === now ? null : c)}>
+              <b>{c.title}</b>
+              <span>{many && `${c.rooms.map(names).join(", ")} · `}{c.text}</span>
+            </button>
+          </li>
+        ))}
+      </ul>}
+      <p className="muted">{clashes.length > 0 && "Tap one to open just those doors. "}Hinge sides and sizes are as drawn here, so check them with the ID. Chairs, stools and other loose things count too.</p>
     </div>
   );
 }

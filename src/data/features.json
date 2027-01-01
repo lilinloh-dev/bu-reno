@@ -154,6 +154,21 @@
       "addedOn": "2027-01-01"
     },
     {
+      "id": "room-3d-doors",
+      "name": "3D view: Doors (swings and collisions)",
+      "category": "Frontend — Pages & Navigation",
+      "description": "🚪 Doors in the 3D view's tools marks the floor each door, drawer and pull-out needs to open, in 3D, on the 2D plan and while walking, and opens or shuts them all at once. Ones that hit a wall, furniture or another door turn red, ones that only meet while both are moving turn amber. The list says what hits what and how far it opens; tapping one opens just those doors and turns the view to them. Doors go back to how they were when it's put away. The main door now opens too (a wide and a narrow leaf, as in HDB's virtual tour).",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/doors3d.ts",
+        "src/views/Room3D.tsx",
+        "src/fitout3d.ts"
+      ],
+      "addedOn": "2027-01-01"
+    },
+    {
       "id": "room-3d-accessories",
       "name": "3D view: everyday accessories",
       "description": "Everyday things on and around the furniture: electric toothbrushes, toothpaste, soaps, towels, a wok, pots, knives, a kettle, dishes, cushions, desk and dressing-table things. They move with the furniture they stand on. 🧴 Accessories hides or shows them all.",
@@ -3309,6 +3324,10 @@
     {
       "date": "2027-01-01",
       "summary": "3D view: cream style (奶油风) is the new look, with a 🎨 Look button to switch back to Japandi."
+    },
+    {
+      "date": "2027-01-01",
+      "summary": "3D view: 🚪 Doors shows the floor every door needs, opens them all at once and lists the ones that collide; the main door opens, the shoe cabinets tilt out and the yard pull-out faces the yard."
     },
     {
       "date": "2027-01-01",

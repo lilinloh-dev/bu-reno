@@ -60,12 +60,13 @@ type CabinetLook = {
   rows?: number; color?: string; body?: string;
   /** Glass doors, with lit shelves. */ glass?: boolean;
   /** Drawers instead of doors. */ drawers?: boolean;
+  /** Fronts that tilt out from the top (shoe cabinets). */ tilt?: boolean;
   /** One tall pull-out for each column, with trays. */ pull?: boolean;
   /** No shelves inside (for a sink bowl or bin). */ empty?: boolean;
 };
 /**
  * Hollow cabinets filling a box, with a set-back plinth if they stand on the floor, and `cols` × `rows` handleless
- * fronts on one side. The fronts open when tapped: doors swing (in pairs), drawers and pull-outs slide.
+ * fronts on one side. The fronts open when tapped: doors swing (in pairs) or tilt out, drawers and pull-outs slide.
  */
 export function cabinet(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, face: Face, cols: number, o: CabinetLook = {}): Part[] {
   const { rows = 1, color = OAK, body = OAK_DARK } = o, T = 20, S = 18, GAP = 4, out: Part[] = [];
@@ -102,6 +103,9 @@ export function cabinet(x0: number, x1: number, y0: number, y1: number, z0: numb
         put(a + 24, c - 24, 24, D - T, z, z + 10, "#e4d6bf", m); put(a + 24, c - 24, 24, 36, z + 10, z + up, "#e4d6bf", m);
         put(a + 24, a + 36, 36, D - T, z + 10, z + up, "#e4d6bf", m); put(c - 36, c - 24, 36, D - T, z + 10, z + up, "#e4d6bf", m);
       }
+    } else if (o.tilt) {
+      const lean = face === "down" || face === "left" ? 40 : -40;
+      put(a, c, D - T, D, h0, h1, color, { ...front, door: { id, ...at, swing: lean, tip: h0, ...(along ? {} : { tipY: true as const }) } });
     } else {
       // In pairs, hinged on the outer sides.
       const low = i % 2 === 0, l = low ? a : c;
@@ -236,7 +240,7 @@ const clothesDown = (x0: number, x1: number, y0: number, y1: number, top: number
 
 /** An inside door drawn open at its hinge (hx, hy); tap it and it swings shut. `open` is the way the leaf points. */
 const leaf = (hx: number, hy: number, w: number, open: Face, swing: number): Part[] => {
-  const T = 40, d = { id: "leaf", x: hx, y: hy, swing };
+  const T = 40, d = { id: "leaf", x: hx, y: hy, swing, drawnOpen: true as const };
   const r: [number, number, number, number] = open === "up" ? [hx - T / 2, hx + T / 2, hy - w, hy] : open === "down" ? [hx - T / 2, hx + T / 2, hy, hy + w] : open === "right" ? [hx, hx + w, hy - T / 2, hy + T / 2] : [hx - w, hx, hy - T / 2, hy + T / 2];
   const far = open === "up" ? [hx, hy - w + 60] : open === "down" ? [hx, hy + w - 60] : open === "right" ? [hx + w - 60, hy] : [hx - w + 60, hy];
   return [b(...r, 10, 2080, "#a87c52", { rough: 0.6, door: d }), b(far[0] - 45, far[0] + 45, far[1] - 45, far[1] + 45, 990, 1010, BLACK, { shape: "round", r: 8, door: d })];
@@ -250,8 +254,8 @@ const leaf = (hx: number, hy: number, w: number, open: Face, swing: number): Par
 const bifold = (name: string, x0: number, x1: number, y: number, hinge: "left" | "right"): Part[] => {
   const FRAME = 50, T = 36, GAP = 8, w = (x1 - x0) / 2 - FRAME - 2, wood = "#b4926c";
   const s = hinge === "left" ? 1 : -1, hx = hinge === "left" ? x0 + FRAME : x1 - FRAME, swing = -90 * s;
-  const first = { id: "hung", shared: `bifold:${name}`, x: hx, y, swing };
-  const second = { id: "folded", shared: first.shared, x: hx + s * (T + GAP / 2), y: y + w, swing: -swing, on: { x: hx, y, swing } };
+  const first = { id: "hung", shared: `bifold:${name}`, x: hx, y, swing, drawnOpen: true as const };
+  const second = { id: "folded", shared: first.shared, x: hx + s * (T + GAP / 2), y: y + w, swing: -swing, on: { x: hx, y, swing }, drawnOpen: true as const };
   /** A part from how far it is off the hinge side (a–c) and into the room (d–e). */
   const p = (a: number, c: number, d: number, e: number, z0: number, z1: number, color: string, more: More) => b(Math.min(hx + s * a, hx + s * c), Math.max(hx + s * a, hx + s * c), y + d, y + e, z0, z1, color, more);
   const back = T + GAP, face = back + T, steel = { metal: 0.4, rough: 0.35, door: second };
@@ -319,8 +323,8 @@ function build(): Piece[] {
   plan(L, "Wi-Fi router", { cat: "Smart home", src: "meeting", quiet: true }, [b(5150, 5330, 6620, 6740, 900, 935, WHITE, { shape: "round", r: 12 }), b(5160, 5168, 6735, 6741, 935, 1080, BLACK), b(5312, 5320, 6735, 6741, 935, 1080, BLACK)]);
 
   // ── Entrance and shelter ───────────────────────────────────────────────────
-  plan(E, "Shoe cabinet (living end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out, so the main door clears it" }, cabinet(4175, 4405, 6840, 7510, 0, 2400, "left", 1, { rows: 4, color: CREAM }));
-  plan(E, "Shoe cabinet (door end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out; the wall juts out between the two" }, cabinet(4175, 4405, 7625, 8320, 0, 2400, "left", 1, { rows: 4, color: CREAM }));
+  plan(E, "Shoe cabinet (living end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out, so the main door clears it" }, cabinet(4175, 4405, 6840, 7510, 0, 2400, "left", 1, { rows: 4, tilt: true, color: CREAM }));
+  plan(E, "Shoe cabinet (door end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out; the wall juts out between the two" }, cabinet(4175, 4405, 7625, 8320, 0, 2400, "left", 1, { rows: 4, tilt: true, color: CREAM }));
   // The wall marked on our plan: on from the living room carpentry, so the front door doesn't look straight at the window, with a seat behind it.
   plan(E, "Entrance screen wall", { cat: "Carpentry", src: "plan", note: "940 long, 75 thick, up to the ceiling, in line with the living room carpentry. Leaves 635 to the shoe cabinets: check the fridge and sofa can still get in" }, [
     b(2600, 3502, 6540, 6615, 0, 2600, "#e6dfd3", { rough: 0.9 }), b(3465, 3540, 6540, 6615, 0, 2600, "#e6dfd3", { shape: "cylZ", rough: 0.9 }),
@@ -349,6 +353,12 @@ function build(): Piece[] {
   plan(E, "Pebble landscaping with stepping stones", { cat: "Landscaping", src: "plan", passable: true, note: "About 1.3 × 1.8 m. Pebbles set in clear resin, no more than 14 mm high, because the main door and the shelter door swing over them: measure the gap under both first. The shelter door must still open fully" }, pebbleBed());
   // In front of the seat's left end, just clear of the shelter door when it opens.
   at(E, "Totoro", { cat: "Landscaping", src: "guess", passable: true, note: "Garden figure, 23 × 33 cm, on the pebbles by the seat, just clear of the shelter door. Loose, so shift it to use the pull-out behind" }, 3000, 7045, 0, totoroParts(8));
+  // As in the virtual tour: a wide leaf hinged on the shoe cabinets' side and a narrow one on the shelter's, flush with the inside of the wall.
+  const mainLeaf = { id: "main", x: 4107, y: 8330, swing: 90 }, sideLeaf = { id: "side", name: "Main door's side leaf", x: 2929, y: 8330, swing: -90 }, ply = "#8a5a33";
+  plan(E, "Main door", { cat: "Doors & screens", src: "guess", passable: true, quiet: true, note: "A wide leaf and a narrow side leaf, both opening inwards, as in HDB's virtual tour. The split between them (890 and 285) is by eye: measure it" }, [
+    b(3217, 4107, 8330, 8375, 20, 2100, ply, { rough: 0.6, door: mainLeaf }), b(3262, 3302, 8290, 8330, 960, 1180, BLACK, { rough: 0.4, door: mainLeaf }),
+    b(2929, 3214, 8330, 8375, 20, 2100, ply, { rough: 0.6, door: sideLeaf }),
+  ]);
   const gate = { id: "gate", x: 2905, y: 8735, swing: 90 };
   plan(E, "Charcoal slatted gate", { cat: "Doors & screens", src: "meeting", passable: true, quiet: true }, [
     b(2880, 4156, 8715, 8755, 2070, 2110, "#4a4744", { door: gate }), b(2880, 4156, 8715, 8755, 20, 60, "#4a4744", { door: gate }), ...Array.from({ length: 21 }, (_, i) => b(2880 + i * 61.8, 2920 + i * 61.8, 8720, 8750, 60, 2070, "#4a4744", { door: gate })), b(4070, 4140, 8755, 8790, 950, 1250, BLACK, { door: gate }),
@@ -416,7 +426,7 @@ function build(): Piece[] {
   plan(Y, "Tall utility cabinet", { cat: "Carpentry", src: "plan", note: "Backs onto the microwave cabinet, through the opened wall" }, cabinet(8604, 9190, 7094, 7890, 0, 2126, "down", 1, { rows: 2, color: CREAM }));
   const ySink: [number, number, number, number] = [8760, 9200, 9110, 9440];
   plan(Y, "Yard sink above the robot dock", { cat: "Carpentry", src: "plan", note: "Dock bay 600 wide × 480 high under a deep sink for shoes" }, [
-    b(8604, 8674, 9052, 9508, 0, TOP - TH, OAK), b(9276, 9294, 9052, 9508, 0, TOP - TH, OAK), b(8674, 9276, 9072, 9508, 480, 498, OAK), b(8674, 9276, 9052, 9072, 480, TOP - TH, OAK), ...cabinet(9294, 9450, 9052, 9508, 0, TOP - TH, "down", 1, { pull: true }),
+    b(8604, 8674, 9052, 9508, 0, TOP - TH, OAK), b(9276, 9294, 9052, 9508, 0, TOP - TH, OAK), b(8674, 9276, 9072, 9508, 480, 498, OAK), b(8674, 9276, 9052, 9072, 480, TOP - TH, OAK), ...cabinet(9294, 9450, 9052, 9508, 0, TOP - TH, "up", 1, { pull: true }),
     ...topWith(8604, 9450, 9032, 9508, TOP - TH, TOP, ySink), ...bowl(ySink, TOP - TH, 300, WHITE), tap(8980, 9470, TOP, 0, -190, 300),
   ]);
   // Dreame X60 Master: the tankless one, plumbed in. Listed sizes 415–416 wide, 443–445 deep, 249–250 high.

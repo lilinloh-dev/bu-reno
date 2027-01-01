@@ -37,7 +37,7 @@ function swapFor(p: Piece): Swap | null {
 /** A piece of the model in a look's colours. */
 export function dress(p: Piece, theme: Theme): Piece {
   const swap = theme.id === "cream" ? swapFor(p) : null;
-  // HDB's own folding doors stay as they are.
-  if (!swap || / bath door$/.test(p.label)) return p;
+  // HDB's own main door and folding doors stay as they are.
+  if (!swap || /^Main door$| bath door$/.test(p.label)) return p;
   return { ...p, parts: p.parts.map((b): Part => (swap[b.color] ? { ...b, color: swap[b.color] } : b)) };
 }

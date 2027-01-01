@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2027-01-01
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 41 | 41 | 0 |
+| Frontend — Pages & Navigation | 42 | 42 | 0 |
 | Frontend — UI & Interactions | 67 | 67 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2027-01-01
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **218** | **217** | **1** |
+| **Total** | **219** | **218** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -55,6 +55,8 @@ Version 0.1.0 · Last updated 2027-01-01
   Files: `src/views/MiniMap.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-28
 - **3D view: cream style (奶油风) or Japandi** (`live`, user) — 🎨 Look in the 3D view's tools changes the whole flat between cream style (milky walls and cabinets, pale oak, soft fabrics, champagne metal) and Japandi (white walls, warm oak, black metal). Cream style is the one shown until you pick. The choice is saved for both of you and shows on the shared mood board's 3D view. _Colours only, not shapes. Real products, appliances, Buy list and library furniture, the chosen kitchen top and what HDB fits (floors, window frames, main door, folding bathroom doors) keep their own colours._
   Files: `src/theme3d.ts`, `src/views/ThemeBar.tsx`, `src/views/Room3D.tsx`, `src/furniture3d.ts`, `src/sharedFlat.ts` · Added 2027-01-01
+- **3D view: Doors (swings and collisions)** (`live`, user) — 🚪 Doors in the 3D view's tools marks the floor each door, drawer and pull-out needs to open, in 3D, on the 2D plan and while walking, and opens or shuts them all at once. Ones that hit a wall, furniture or another door turn red, ones that only meet while both are moving turn amber. The list says what hits what and how far it opens; tapping one opens just those doors and turns the view to them. Doors go back to how they were when it's put away. The main door now opens too (a wide and a narrow leaf, as in HDB's virtual tour).
+  Files: `src/doors3d.ts`, `src/views/Room3D.tsx`, `src/fitout3d.ts` · Added 2027-01-01
 - **3D view: everyday accessories** (`live`, user) — Everyday things on and around the furniture: electric toothbrushes, toothpaste, soaps, towels, a wok, pots, knives, a kettle, dishes, cushions, desk and dressing-table things. They move with the furniture they stand on. 🧴 Accessories hides or shows them all. _Shapes and places are typical, not things you own. A library piece put in a dining or coffee table's place keeps what fits on it; other replaced pieces lose theirs._
   Files: `src/accessories.ts`, `src/views/Room3D.tsx` · Added 2026-12-28
 - **3D view: fit-out from the marked-up plan** (`live`, user) — Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs unbroken from the entrance to the window settee: over the shelter door (one hollow leaf that opens together with the steel door), round the corner with a shoe bench facing the living room, along the shelter wall and across the TV wall with the TV flush in it. Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans and a TOTO Washlet S5 (TCF34461GSG) on a close-coupled bowl, a floating sitting ledge in the master shower, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept. _Positions are scaled off the drawing (≈); each piece says whether it's from the plan, the notes or a guess. The Washlet's bowl (TOTO C769CESI) is assumed; its curves are by eye._
@@ -512,6 +514,7 @@ Version 0.1.0 · Last updated 2027-01-01
 
 ## Changelog
 - 2027-01-01 — 3D view: cream style (奶油风) is the new look, with a 🎨 Look button to switch back to Japandi.
+- 2027-01-01 — 3D view: 🚪 Doors shows the floor every door needs, opens them all at once and lists the ones that collide; the main door opens, the shoe cabinets tilt out and the yard pull-out faces the yard.
 - 2027-01-01 — 3D view: the TV shows Happy New Year 2027 with fireworks over the bay, in place of the Christmas film.
 - 2026-12-31 — 3D view: the gas heater's hot water pipes go to the two showers only, not the basins.
 - 2026-12-31 — 3D walk-through: fixed the flashing picture that stayed on one view while the mouse turned.
