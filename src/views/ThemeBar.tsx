@@ -1,7 +1,7 @@
 import { THEMES, themeOf } from "../theme3d";
 
 /** The 3D view's looks, in a bar under it so the rooms stay in sight. Tapping one changes the whole flat. */
-export default function ThemeBar({ now, onPick, onClose }: { now?: string | null; onPick: (id: string) => void; onClose: () => void }) {
+export default function ThemeBar({ now, onPick, onCompare, onClose }: { now?: string | null; onPick: (id: string) => void; onCompare: () => void; onClose: () => void }) {
   const on = themeOf(now);
   return (
     <section className="play-bar stone-bar" aria-label="Look of the flat">
@@ -10,6 +10,7 @@ export default function ThemeBar({ now, onPick, onClose }: { now?: string | null
           <b>{on.name}{on.zh && <> · <span lang="zh" style={{ display: "inline", font: "inherit", opacity: 1 }}>{on.zh}</span></>}</b>
           <span>{on.about}</span>
         </div>
+        <button type="button" className="chip" onClick={onCompare}>Compare side by side</button>
         <button className="icon" onClick={onClose} aria-label="Close looks">✕</button>
       </div>
       <div className="stone-row">

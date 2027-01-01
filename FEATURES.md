@@ -22,7 +22,7 @@ Version 0.1.0 · Last updated 2027-01-01
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
 | Frontend — Pages & Navigation | 43 | 43 | 0 |
-| Frontend — UI & Interactions | 67 | 67 | 0 |
+| Frontend — UI & Interactions | 68 | 68 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
 | Backend — API & Server Logic | 11 | 11 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2027-01-01
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **220** | **219** | **1** |
+| **Total** | **221** | **220** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -113,7 +113,7 @@ Version 0.1.0 · Last updated 2027-01-01
   Files: `src/views/MoodBoard.tsx`, `src/board.ts`, `src/App.tsx`, `server/lib/board.mts`, `server/api.mts`, `src/sharedFlat.ts`, `src/store.ts`, `src/views/Room3D.tsx`, `src/views/LayoutHistory.tsx` · Added 2026-12-15
 - **Pebble landscaping at the entrance** (`live`, user) — Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner. Kept to 14 mm high so the main and shelter doors can pass over. A Totoro garden figure stands on the pebbles by the entrance seat. 👁 Layers » Landscaping hides it.
   Files: `src/landscape3d.ts`, `src/totoro3d.ts`, `src/mesh3d.ts`, `src/fitout3d.ts`
-- **Render this view (3D)** (`live`, user) — Stop anywhere in the 3D view (walking, standing in a room, from outside, or a paused routine) and ✨ Render this view (or P) turns exactly that view into a photorealistic picture. Optional direction and ideas; carry on walking while it renders, then flip between the render and the 3D view. Kept under the room's Renders. Not on the share link, or while 🚪 Doors or the guide is open.
+- **Render this view (3D)** (`live`, user) — Stop anywhere in the 3D view (walking, standing in a room, from outside, or a paused routine) and ✨ Render this view (or P) turns exactly that view into a photorealistic picture. Optional direction and ideas; carry on walking while it renders, then flip between the render and the 3D view. Kept under the room's Renders. Not on the share link, or while 🚪 Doors, 🌗 Compare looks or the guide is open.
   Files: `src/views/ViewRender.tsx`, `src/views/Room3D.tsx`, `src/views/Rooms.tsx`, `server/lib/render.mts` · Services: Google Gemini · Env: `GEMINI_API_KEY`, `GEMINI_IMAGE_MODEL` · Added 2027-01-01
 - **Rooms & ideas tab** (`live`, user) — The flat's floor plan at the centre: tap a room to open its ideas, worries, HDB virtual tour and renders. Rooms not on the plan are chips below it. Add, rename and delete rooms (deletion blocked while it has ideas or worries). A switch at the top flips between this and the mood board.
   Files: `src/views/Rooms.tsx` · Added 2026-11-16
@@ -135,6 +135,8 @@ Version 0.1.0 · Last updated 2027-01-01
   Files: `src/views/Tour.tsx` · Added 2026-12-10
 - **3D furniture models from measurements** (`live`, user) — Builds 21 kinds of furniture (sofas, L-shaped sofas, beds, tables, desks, cabinets, wardrobes, shelves, rugs, lamps…) or a plain box at the exact width, depth and height, in chosen colours, with doors and drawers that open. Preview to turn round, and a 3D CAD file (.dxf, millimetres, 1:1). _The overall size is exact; legs, cushions and doors are typical of the kind, not copied from the product._
   Files: `src/shapes3d.ts`, `src/mesh3d.ts`, `src/views/ModelPreview.tsx`, `src/furniture3d.ts` · Added 2026-12-27
+- **3D view: compare two looks** (`live`, user) — 🌗 Compare looks in the 3D view draws the flat in two looks at once, such as Japandi and cream style, either side of a line you drag (or move with the arrow keys). Both sides turn, zoom and walk together. Pick the look for each side; Use this look saves one as ours. Comparing alone saves nothing, so it also works on the shared mood board's 3D view. _One scene drawn twice a frame, clipped at the line; only colours change between the two. New looks added to src/theme3d.ts show up in the pickers._
+  Files: `src/compare3d.ts`, `src/views/CompareLooks.tsx`, `src/views/Room3D.tsx`, `src/views/ThemeBar.tsx`, `src/theme3d.ts`, `src/furniture3d.ts`, `src/snap3d.ts` · Added 2027-01-01
 - **Add buy-list item to Spending** (`live`, user) — Turns an item into a Spend record and keeps its amount in step with the price on later saves.
   Files: `src/views/Products.tsx` · Added 2026-12-11
 - **Archive ideas** (`live`, user) — Each idea card has Archive beside Remove: an archived idea is hidden from the room's ideas, the plan's idea counts and tooltips, the room chips, the mood board and the render's default picks, but kept. Show N archived lists a room's archived ideas, each with Unarchive. The connector's save_idea takes archived, and get_overview counts archived ideas per room.
@@ -516,6 +518,7 @@ Version 0.1.0 · Last updated 2027-01-01
 
 ## Changelog
 - 2027-01-01 — 3D view: ✨ Render this view makes a photorealistic picture from wherever you stop.
+- 2027-01-01 — 3D view: 🌗 Compare looks shows two looks side by side, such as Japandi and cream style, with a line to drag between them.
 - 2027-01-01 — 3D view: cream style (奶油风) is the new look, with a 🎨 Look button to switch back to Japandi.
 - 2027-01-01 — 3D view: 🚪 Doors shows the floor every door needs, opens them all at once and lists the ones that collide; the main door opens, the shoe cabinets tilt out and the yard pull-out faces the yard.
 - 2027-01-01 — 3D view: the TV shows Happy New Year 2027 with fireworks over the bay, in place of the Christmas film.
