@@ -976,6 +976,14 @@ small.due { color: var(--red); font-weight: 650; }
 .sunp-year th { font-weight: 500; text-align: left; white-space: nowrap; }
 .sunp-year td { text-align: center; min-width: 1.6rem; padding: .2rem; border-radius: 3px; }
 .sunp-year .link { font-size: .72rem; padding: 0; }
+.doors-key { display: flex; flex-wrap: wrap; gap: .2rem .8rem; font-size: .78rem; }
+.doors-key span { display: inline-flex; align-items: center; gap: .3rem; }
+.doors-key i { width: .8rem; height: .8rem; border-radius: 3px; }
+.doors-panel ul { list-style: none; padding: 0; margin: .4rem 0; display: grid; gap: .3rem; }
+.doors-panel li { border-left: 4px solid; border-radius: 4px; }
+.doors-panel li button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0 4px 4px 0; padding: .35rem .55rem; font-size: .84rem; font-weight: 400; white-space: normal; background: rgba(128,128,128,.12); color: inherit; }
+.doors-panel li button.on { background: rgba(242,153,0,.28); }
+.doors-panel li span { display: block; font-size: .78rem; opacity: .8; }
 .layers details { border-top: 1px solid rgba(128,128,128,.2); }
 .layers summary { display: flex; align-items: center; gap: .45rem; padding: .4rem 0; cursor: pointer; font-size: .88rem; }
 .layers summary::after { content: "▸"; margin-left: auto; opacity: .6; }

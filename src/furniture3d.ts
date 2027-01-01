@@ -44,9 +44,11 @@ export type Part = {
   /** On a door: which one, the hinge it turns on (plan x, y like the part's) and how far it opens (degrees, clockwise from above). */
   door?: { id: string; x: number; y: number; swing: number;
     /** A drawer: slides this far (mm, plan x and y) instead of turning. */ slide?: [number, number];
-    /** A drop-down door (oven): turns forward about an edge along plan x at this height, instead of about an upright one. */ tip?: number;
+    /** A drop-down door (oven): turns forward about an edge along plan x at this height, instead of about an upright one. */ tip?: number; /** The same, about an edge along plan y. */ tipY?: true;
     /** A curtain: stretches along plan x or y from the hinge to this many times its bunched width. */ draw?: { axis: "x" | "y"; by: number };
     /** The second panel of a folding door: its hinge (x, y) is carried round by the panel hung at this x, y, turning by this swing. */ on?: { x: number; y: number; swing: number };
+    /** What to call it, when its piece has doors that differ. */ name?: string;
+    /** An inside door, drawn open: it turns to shut. */ drawnOpen?: true;
     /** Doors with the same `shared` name open together, even on different pieces. */ shared?: string };
   /** On a cylZ: its top's width as a share of its bottom's. */ taper?: number;
   /** Turns from side to side about the piece's middle, this many degrees each way (a fan's head). */ osc?: number;
