@@ -2578,7 +2578,7 @@ function PieceCard({ piece, product: p, room, at, host, onClose, onHide, onRepla
   const left = at.x + 16 + wide < W - 12 ? at.x + 16 : Math.max(12, at.x - 16 - wide), low = at.y > H / 2;
   const rows: [string, React.ReactNode][] = [
     ["Brand", p?.brand ?? piece.lib?.brand], ["Type", piece.lib && LIB_TYPES[piece.lib.type].label], ["Instead of", piece.was], ["Model", p?.model], ["Price", p && !(isGuest() && !cost(p)) && <PriceText p={p} />], ["Status", p && PRODUCT_STATUS[p.status]],
-    ["Size in 3D", `${cm(piece.w)} × ${cm(piece.d)} × ${cm(piece.h - (piece.z0 ?? 0))} cm${piece.approx ? " (≈)" : ""}`], ["Colour", heater ? `${heater.name} (${heater.shop})` : p?.colour ?? piece.lib?.colour], ["Top", stone === null ? "Plain white" : stone && <a href={stone.page} target="_blank" rel="noreferrer">{stoneName(stone)} ↗</a>], ["Supplier", p?.supplier], ["Warranty", p?.warranty], ["Room", room],
+    ["Size in 3D", `${cm(piece.w)} × ${cm(piece.d)} × ${cm(piece.h - (piece.z0 ?? 0))} cm${piece.approx ? " (≈)" : ""}`], ["Colour", heater ? `${heater.name} (${heater.shop})` : p?.colour ?? piece.lib?.colour], ["Stone", stone === null ? "Plain white" : stone && <a href={stone.page} target="_blank" rel="noreferrer">{stoneName(stone)} ↗</a>], ["Supplier", p?.supplier], ["Warranty", p?.warranty], ["Room", room],
   ];
   const specs = specLines(p?.specs), source = piece.src && SOURCE[piece.src];
   return (

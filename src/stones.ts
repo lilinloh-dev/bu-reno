@@ -65,7 +65,10 @@ export const STONES: Stone[] = [
   mysa(6982, "Nero Vulcanica", "1000x1000-28", "Dark", "#434343", "Graphite", "Plain charcoal"),
   lapitec("Nero Assoluto", "Velluto", "Nero-Assoluto-Velluto-2701?image=17790", "Dark", "#201f23"),
 ];
-export const stoneOf = (id?: string | null) => STONES.find((s) => s.id === id);
+/** What Home.worktop holds for plain white instead of a stone. */
+export const PLAIN = "plain";
+/** The stone chosen, or the first until one is; none for plain white. */
+export const stoneOf = (id?: string | null) => (id ? STONES.find((s) => s.id === id) : STONES[0]);
 export const stoneName = (s: Stone) => `${s.brand} ${s.name}`;
 
 const made = new Map<string, THREE.CanvasTexture>();

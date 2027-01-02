@@ -421,6 +421,10 @@ function build(): Piece[] {
     b(6700, 10072, 9320, 9500, 1950, 2120, "#d9dadb", { metal: 0.25, rough: 0.45 }), ...[6700, 7550, 8400, 9250, 10040].map((x) => b(x, x + 32, 9310, 9508, 1942, 2128, "#a9acaf", { metal: 0.3, rough: 0.4 })),
     b(10072, 10200, 9320, 9500, 1950, 2120, "#a9acaf"), ...[0, 1, 2, 3].map((i) => b(10200, 10235, 9310, 9505, 1955 + i * 42, 1965 + i * 42, "#8d8f91")),
   ]);
+  // The worktop's stone carried up the wall, to the upper cabinets and the hood. In two pieces, so the veins run along each wall.
+  const splash = { cat: "Kitchen", src: "guess", quiet: true, note: "12 mm sintered stone to match the worktop, from it up to the upper cabinets and hood. Plan the power points before it's cut; ask if it can go over HDB's wall tiles" } as const;
+  plan(K, "Stone wall behind the hob and sink", splash, [b(4647, 8600, 9640, 9652, TOP, 1500, STONE, SLAB), b(6050, 6950, 9640, 9652, 1500, 1680, STONE, SLAB)]);
+  plan(K, "Stone wall at the corner counter", splash, [b(4647, 4659, 8324, 9640, TOP, 1500, STONE, SLAB)]);
   at(K, "Corner fan", { cat: "Aircon & fans", src: "plan", note: "16 inch, in the ceiling corner over the fridge, blowing across the kitchen" }, 4895, 7338, 315, cornerFan());
 
   // The island: 1.5 m, 800 deep, rounded at the free end, with a 250 overhang for the stools.

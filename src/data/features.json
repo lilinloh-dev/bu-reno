@@ -424,7 +424,7 @@
     {
       "id": "room-3d-kitchen-top",
       "name": "3D view: try sintered stone on the kitchen top",
-      "description": "🪨 Kitchen top shows 30 sintered stone colours sold in Singapore (Dekton at Cosentino, Mysa at Aurastone, Lapitec at Hafary), each with its supplier's page. Tapping one puts the real slab picture, at its real size, on the counters, island, pantry and yard tops. The choice is saved for both of you and shows on the shared mood board's 3D view.",
+      "description": "🪨 Kitchen top shows 30 sintered stone colours sold in Singapore (Dekton at Cosentino, Mysa at Aurastone, Lapitec at Hafary), each with its supplier's page. Tapping one puts the real slab picture, at its real size, on the counters, island, pantry and yard tops, and on the kitchen wall behind the counter. Dekton Keena shows until one is picked; plain white is there too. The choice is saved for both of you and shows on the shared mood board's 3D view.",
       "files": [
         "src/stones.ts",
         "src/views/StoneBar.tsx",
@@ -3385,6 +3385,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "3D view: sintered stone on the kitchen wall behind the counter, matching the top; counters start in Dekton Keena until another stone is picked."
+    },
     {
       "date": "2027-01-02",
       "summary": "3D view: the oven is in the tall unit under the microwave, with pot drawers under the hob instead."

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { STONES, STONE_TONES, stoneName, stoneOf, type StoneTone } from "../stones";
+import { PLAIN, STONES, STONE_TONES, stoneName, stoneOf, type StoneTone } from "../stones";
 
-/** Sintered stone colours for the kitchen top, in a bar under the 3D view so the kitchen stays in sight. Tapping one puts it on. */
-export default function StoneBar({ now, onPick, onClose }: { now?: string | null; onPick: (id: string | null) => void; onClose: () => void }) {
+/** Sintered stone colours for the kitchen top and the wall behind it, in a bar under the 3D view so the kitchen stays in sight. Tapping one puts it on. */
+export default function StoneBar({ now, onPick, onClose }: { now?: string | null; onPick: (id: string) => void; onClose: () => void }) {
   const [tone, setTone] = useState<StoneTone | null>(null);
   const on = stoneOf(now), list = STONES.filter((s) => !tone || s.tone === tone);
   const row = useRef<HTMLDivElement>(null);
@@ -22,7 +22,7 @@ export default function StoneBar({ now, onPick, onClose }: { now?: string | null
         <button className="icon" onClick={onClose} aria-label="Close kitchen top colours">✕</button>
       </div>
       <div className="stone-row" ref={row}>
-        {!tone && <button type="button" className={on ? "" : "on"} aria-pressed={!on} onClick={() => onPick(null)}><i style={{ background: "#f2efea" }} /><span>Plain white</span></button>}
+        {!tone && <button type="button" className={on ? "" : "on"} aria-pressed={!on} onClick={() => onPick(PLAIN)}><i style={{ background: "#f2efea" }} /><span>Plain white</span></button>}
         {list.map((s) => (
           <button key={s.id} type="button" className={on?.id === s.id ? "on" : ""} aria-pressed={on?.id === s.id} title={`${stoneName(s)}, ${s.supplier}`} onClick={() => onPick(s.id)}>
             <i style={{ background: s.hex }}>{s.slab && <img src={s.slab.small} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true; }} />}</i>
