@@ -34,7 +34,12 @@ export type Home = {
   routine?: Routine | null;
   /** Questions to ask every ID we meet; none = the starting list in src/idquestions.ts. */
   idQuestions?: IdQuestion[];
+  /** Our needs and wants for the home, to give every ID (Brief tab). */
+  brief?: BriefItem[];
 };
+export type BriefKind = "need" | "want" | "open" | "avoid" | "info";
+/** One line of our brief, under a room or topic. `private`: left out of the copied text unless asked for (e.g. the budget). */
+export type BriefItem = { id: string; group: string; kind: BriefKind; text: string; private?: boolean };
 export type IdQuestion = { id: string; group: string; text: string };
 /** What someone does from a time (minutes after midnight): an activity's id. */
 export type RoutineStep = { at: number; act: string };

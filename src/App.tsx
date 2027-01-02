@@ -6,6 +6,7 @@ import Todos from "./views/Todos";
 import LiveDemo from "./views/LiveDemo";
 import Spend from "./views/Spend";
 import Inbox, { addLink } from "./views/Inbox";
+import Brief from "./views/Brief";
 import Designers from "./views/Designers";
 import { tokenIn } from "./board";
 import { PublicBoard } from "./views/MoodBoard";
@@ -19,6 +20,7 @@ const TABS = [
   { id: "home", label: "Home", icon: "⌂" },
   { id: "rooms", label: "Rooms", icon: "▦" },
   { id: "todos", label: "To-do", icon: "✓" },
+  { id: "brief", label: "Brief", icon: "☰" },
   { id: "designers", label: "IDs", icon: "✎" },
   { id: "spend", label: "Spend", icon: "$" },
   { id: "inbox", label: "Inbox", icon: "↓" },
@@ -111,6 +113,7 @@ function Shell() {
         {tab === "home" && <Home go={go} />}
         {tab === "rooms" && <Rooms />}
         {tab === "todos" && <Todos />}
+        {tab === "brief" && <Brief />}
         {tab === "designers" && <Designers />}
         {tab === "spend" && <Spend />}
         {tab === "inbox" && <Inbox />}

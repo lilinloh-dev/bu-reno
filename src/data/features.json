@@ -489,6 +489,25 @@
       "addedOn": "2026-11-16"
     },
     {
+      "id": "page-brief",
+      "name": "Brief tab: needs and wants",
+      "category": "Frontend — Pages & Navigation",
+      "description": "Its own tab in the menu. Lists what we need, want, haven't decided and don't want, by room or topic, for every interior designer to quote on. Add, reword, retype and remove lines, or show one type at a time. Copy to send puts it on the clipboard as plain text; lines marked 🔒 (e.g. the budget) stay out unless ticked. Saved in the home details and not part of the mood board's share link. Claude reads it in get_overview and can replace it with update_home.",
+      "audience": "user",
+      "status": "live",
+      "layer": "fullstack",
+      "files": [
+        "src/views/Brief.tsx",
+        "src/brief.ts",
+        "src/App.tsx",
+        "src/types.ts",
+        "src/styles.css",
+        "server/lib/tools.mts",
+        "server/mcp.mts"
+      ],
+      "addedOn": "2027-01-02"
+    },
+    {
       "id": "nav-hash-deep-links",
       "name": "Deep links to tabs",
       "category": "Frontend — Pages & Navigation",
@@ -3404,6 +3423,10 @@
     {
       "date": "2027-01-02",
       "summary": "3D view: 🪵 Vinyl floor switches between HDB's Royal Oak and white vinyl."
+    },
+    {
+      "date": "2027-01-02",
+      "summary": "Brief tab: an editable list of needs and wants by room that can be copied to send to an ID."
     },
     {
       "date": "2027-01-02",

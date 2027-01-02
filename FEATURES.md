@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2027-01-02
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 45 | 45 | 0 |
+| Frontend — Pages & Navigation | 46 | 46 | 0 |
 | Frontend — UI & Interactions | 68 | 68 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2027-01-02
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **223** | **222** | **1** |
+| **Total** | **224** | **223** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -95,6 +95,8 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `src/corridor.ts`, `src/corridor3d.ts`, `src/walk3d.ts`, `src/estate3d.ts`, `src/data/estate.json`, `src/views/MiniMap.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2027-01-01
 - **App shell with tab navigation** (`live`, user) — Six tabs (Home, Rooms, To-do, IDs, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px. Furniture & appliances live in the Rooms tab.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
+- **Brief tab: needs and wants** (`live`, user) — Its own tab in the menu. Lists what we need, want, haven't decided and don't want, by room or topic, for every interior designer to quote on. Add, reword, retype and remove lines, or show one type at a time. Copy to send puts it on the clipboard as plain text; lines marked 🔒 (e.g. the budget) stay out unless ticked. Saved in the home details and not part of the mood board's share link. Claude reads it in get_overview and can replace it with update_home.
+  Files: `src/views/Brief.tsx`, `src/brief.ts`, `src/App.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts`, `server/mcp.mts` · Added 2027-01-02
 - **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #todos…) via history.replaceState, so reloads and bookmarks land on the same tab. #buy (the old Buy list tab) opens Rooms → Furniture.
   Files: `src/App.tsx` · Added 2026-11-16
 - **Each ID's own timeline (Gantt)** (`live`, user) — Every ID card has a Timeline button that opens that ID's proposed schedule for our reno as its own Gantt chart, kept apart from our to-do timeline: phases (design & quote, contract, keys & defects, permits, works, handover), drag to move or resize steps, zoom, shift all steps, add/edit/delete steps, or start from typical steps built from today and our key collection date. Cards and the table show each plan's date span. IDs also get a 'Meeting photos & sketches' field (e.g. the floor plan they marked up).
@@ -522,6 +524,7 @@ Version 0.1.0 · Last updated 2027-01-02
 
 ## Changelog
 - 2027-01-02 — 3D view: 🪵 Vinyl floor switches between HDB's Royal Oak and white vinyl.
+- 2027-01-02 — Brief tab: an editable list of needs and wants by room that can be copied to send to an ID.
 - 2027-01-02 — 3D view: sintered stone on the kitchen wall behind the counter, matching the top; counters start in Dekton Keena until another stone is picked.
 - 2027-01-02 — 3D view: the oven is in the tall unit under the microwave, with pot drawers under the hob instead.
 - 2027-01-02 — 3D view: the entrance pebbles run up to the shoe cabinet's curved end.
