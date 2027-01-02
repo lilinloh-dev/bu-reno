@@ -55,7 +55,6 @@ const PLACES = {
   microwave: on(":microwave", [-60, 190, 1132], DOWN, { edge: 60, w: 90, open: true }),
   airFryer: on(":air-fryer", [0, 160, 1532], DOWN, { edge: 60, w: 60 }),
   pantryTop: on(":pantry-and-coffee-counter", [-120, 200, 902], [-1, 0], { edge: 190, side: "top", w: 240 }),
-  pantryShelf: on(":pantry-fluted-glass-cabinets", [-60, 250, 1560], [-1, 0], { edge: 370, w: 180, open: true }),
   pantryLow: on(":pantry-and-coffee-counter", [-200, 300, 420], [-1, 0], { edge: 110, w: 160, open: true }),
   coffee: on(":coffee-machine", [-150, 0, 1050], [-1, 0], { edge: 200, w: 60 }),
   coffeeTray: on(":coffee-machine", [-170, 0, 945], [-1, 0], { edge: 180, w: 50 }),
@@ -175,7 +174,7 @@ const GUIDES: Record<string, Step[]> = {
   fridgeseal: [["fridgeSeal", "cloth", "wipe", "Wipe right inside the folds of the rubber."], ["fridgeSeal", "paper", "pull", "Shut the door on a slip of paper and pull. It should grip."], ["fridgeSeal", "paper", "pull", "Try all four sides. If it slides out easily, ask for a new seal."]],
   oven: [["oven", "tray", "pull", "Oven off and cold. Slide the racks out to soak."], ["oven", "sponge", "scrub", "Wipe the inside with oven cleaner made for its coating. Not on the heating bars."], ["ovenGlass", "cloth", "wipe", "Clean the glass, then the door seal, gently."]],
   descale: [["coffee", "bottle", "pour", "Mix the maker's descaler into the tank, as the packet says."], ["coffee", null, "press", "Start the descale programme with a jug under the spout."], ["coffee", "cup", "hold", "Run two full tanks of clean water through. Do the kettle the same way."]],
-  pantry: [["pantryShelf", "torch", "look", "Check dates, and look in rice and flour for weevils."], ["pantryLow", "bag", "hold", "Bin what's expired. Seal opened food in tight boxes."], ["pantryShelf", "cloth", "wipe", "Wipe the shelves with a barely damp cloth, then dry."]],
+  pantry: [["pantryLow", "torch", "look", "Check dates, and look in rice and flour for weevils."], ["pantryLow", "bag", "hold", "Bin what's expired. Seal opened food in tight boxes."], ["pantryLow", "cloth", "wipe", "Wipe the shelves with a barely damp cloth, then dry."]],
   pests: [["underSink", "torch", "look", "Light up the back corners. Look for droppings and gaps round the pipes."], ["underSink", "sealant", "wipe", "Fill any gap round a pipe with sealant."], ["pantryLow", "paper", "press", "Put a fresh bait at the back, away from food."]],
   filter: [["waterFilter", null, "twist", "Shut the filter's valve, then open the tap to let the pressure out."], ["waterFilter", "bottle", "twist", "Turn the old cartridge out and the new one in, hand-tight. Keep a towel under it."], ["tap", null, "look", "Open the valve and run the tap for as long as the maker says."], ["waterFilter", "torch", "look", "Look again after 10 minutes for drips. Write the date on the cartridge."], ["fridge", "bottle", "twist", "Change the fridge's filter too, if it has one."]],
   fridgeback: [["fridgeFoot", null, "pull", "Unplug it. Ease the fridge out with a second person, on a board, so it doesn't mark the floor."], ["fridgeFoot", "vacuum", "sweep", "Vacuum the vents, the back and the floor behind."], ["fridgeFoot", null, "press", "Push it back, leaving the gap for air. Plug it in."]],
@@ -278,7 +277,7 @@ const GUIDES: Record<string, Step[]> = {
 /** For our own tasks: one place to look at for each spot lit up on the plan. */
 const SPOT_PLACE: Partial<Record<SpotKey, Place>> = {
   vinylFloor: "livingFloor", tileFloor: "kitchenFloor", worktops: "worktop", bathGrout: "bathFloor", floorGrout: "kitchenFloor", worktopSeals: "sinkEdge", underSinks: "underSink", hob: "hob", taps: "tap", floorTraps: "masterTrap",
-  toilets: "bowl", exhaustFans: "exhaust", hood: "hood", bathWindows: "bathWindow", steel: "sink", aircon: "aircon", washer: "washerDoor", dishwasher: "dishwasher", fridge: "fridge", oven: "oven", microwave: "microwave", pantry: "pantryShelf",
+  toilets: "bowl", exhaustFans: "exhaust", hood: "hood", bathWindows: "bathWindow", steel: "sink", aircon: "aircon", washer: "washerDoor", dishwasher: "dishwasher", fridge: "fridge", oven: "oven", microwave: "microwave", pantry: "pantryLow",
   coffee: "coffee", waterFilter: "waterFilter", sinkBowls: "sink", showerGlass: "showerGlass", showerHeads: "showerHead", heaters: "heater", mirrors: "mirror", yardSink: "yardSink", laundryRack: "rack", robot: "robot", sofa: "sofa", rug: "rug",
   tv: "tv", dining: "table", carpentry: "shelves", bed: "bed", wardrobe: "wardrobe", desks: "desk", gym: "bench", curtains: "curtain", roomFans: "fan", lights: "pendant", compressors: "ledge", doors: "doorHinge", mainDoor: "mainDoor",
   shoes: "shoeCab", shelter: "shelterRack", shelterDoor: "shelterDoor", network: "router", windows: "window",

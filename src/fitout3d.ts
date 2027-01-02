@@ -455,7 +455,10 @@ function build(): Piece[] {
   ]);
   plan(K, "Air fryer", { cat: "Appliances", src: "meeting", quiet: true, note: "On the shelf over the microwave, about 1.35 m off the floor; pull it forward when it's on, for air" }, [b(8130, 8460, 7480, 7850, 1350, 1662, "#333336", { shape: "round", r: 50, rough: 0.4 }), b(8240, 8350, 7845, 7900, 1452, 1482, STEEL)]);
   plan(L, "Pantry and coffee counter", { cat: "Carpentry", src: "plan", note: "600 deep along the bathroom wall" }, [...cabinet(8000, 8600, 5185, 7050, 0, TOP - TH, "left", 4), b(7980, 8600, 5183, 7052, TOP - TH, TOP, STONE, SLAB), b(8592, 8600, 5185, 7050, TOP, 1450, "#d9d2c4", { rough: 0.2 })]);
-  plan(L, "Pantry fluted-glass cabinets", { cat: "Carpentry", src: "plan", note: "350 deep, lit inside" }, cabinet(8250, 8600, 5185, 7050, 1450, 2400, "left", 4, { glass: true }));
+  // An opal globe on an oak plate, mid-counter, its glow fading out over the wall.
+  plan(L, "Pantry wall light", { cat: "Ceiling & lights", src: "guess", quiet: true, note: "Warm white, about 1.8 m up, in the middle of the counter. Needs a lighting point in the wall and its own switch" }, [
+    b(8588, 8600, 6062, 6172, 1700, 1900, OAK, { rough: 0.6 }), b(8530, 8590, 6110, 6124, 1793, 1807, OAK, { shape: "cylX" }), b(8425, 8565, 6047, 6187, 1730, 1870, WARM, { shape: "round", r: 69, glow: 1 }),
+    ...Array.from({ length: 18 }, (_, i) => { const r = 110 + i * 25; return b(8597 - i * 0.4, 8597.3 - i * 0.4, 6117 - r, 6117 + r, 1800 - r, 1800 + r, WARM, { shape: "cylX", glow: 1, opacity: 0.035 }); })]);
   plan(L, "Coffee machine", { cat: "Appliances", src: "meeting", quiet: true, note: "Water in only; a drain is harder here" }, [b(8180, 8540, 6480, 6780, TOP, 1290, "#c9cacb", { shape: "round", r: 16, metal: 0.3, rough: 0.35 }), b(8130, 8200, 6500, 6760, TOP, 950, BLACK), b(8130, 8190, 6595, 6665, 1120, 1160, BLACK, { shape: "cylX" })]);
   plan(L, "Rice cooker", { cat: "Appliances", src: "meeting", quiet: true }, [b(8210, 8500, 5480, 5740, TOP, 1120, WHITE, { shape: "round", r: 60, rough: 0.35 }), b(8208, 8212, 5570, 5650, 980, 1030, "#8fd0e0", { glow: 0.8 })]);
 
