@@ -1,57 +1,76 @@
 import { useState } from "react";
 import { BRIEF_KINDS, briefGroups, briefText } from "../brief";
 import { reportError, saveHome, uid, useApp } from "../store";
-import type { BriefItem, BriefKind } from "../types";
+import type { BriefItem, BriefKind, Product } from "../types";
 import { confirmDelete, EditableText } from "../ui";
+import { inRoom, PRODUCT_STATUS } from "./Products";
 
 const KINDS = Object.keys(BRIEF_KINDS) as BriefKind[];
 
 /** Our needs and wants for the home, by room: read it at a meeting, or copy it to send to an ID. */
 export default function Brief() {
-  const { home, rooms } = useApp();
+  const { home, rooms, products } = useApp();
   const list = home.brief || [];
   const groups = briefGroups(list);
   const sections = [...new Set([...groups, ...[...rooms].sort((a, b) => a.order - b.order).map((r) => r.name)])];
   const put = (brief: BriefItem[]) => saveHome({ brief });
   const change = (id: string, patch: Partial<BriefItem>) => put(list.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  /** What we're buying for a section: the Buy list items in the room of the same name. */
+  const toBuy = (g: string): Product[] => {
+    const room = rooms.find((x) => x.name === g);
+    if (!room) return [];
+    const id = g === "Whole home" ? "home" : room.id;
+    return products.filter((p) => p.status !== "dropped" && (inRoom(p, id) || inRoom(p, room.id))).sort((a, b) => (a.necessity === "need" ? 0 : 1) - (b.necessity === "need" ? 0 : 1) || a.name.localeCompare(b.name));
+  };
+  /** The one area shown; "" = all of them. */
+  const [picked, setArea] = useState("");
+  const area = groups.includes(picked) ? picked : "";
   const [show, setShow] = useState<BriefKind | "all">("all");
   const [text, setText] = useState("");
   const [kind, setKind] = useState<BriefKind>("need");
   const [group, setGroup] = useState("");
   const [newGroup, setNewGroup] = useState("");
   const [copied, setCopied] = useState(false);
-  const hasPrivate = list.some((x) => x.private);
+  const inArea = list.filter((x) => !area || x.group === area);
+  const hasPrivate = inArea.some((x) => x.private);
   const [withPrivate, setWithPrivate] = useState(false);
   const add = () => {
     const t = text.trim();
     if (!t) return;
-    const g = (group === "+" ? newGroup.trim() : group) || sections[0] || "General";
+    const g = (group === "+" ? newGroup.trim() : group) || area || sections[0] || "General";
     put([...list, { id: uid(), group: g, kind, text: t }]);
     setText("");
     if (group === "+") { setGroup(g); setNewGroup(""); }
   };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(briefText(list, withPrivate));
+      await navigator.clipboard.writeText(briefText(inArea, withPrivate));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       reportError("Couldn't copy here. Try again, or open the app in your browser.");
     }
   };
-  const seen = list.filter((x) => show === "all" || x.kind === show);
+  const seen = inArea.filter((x) => show === "all" || x.kind === show);
   return (
     <section>
       <h1>Our brief</h1>
       <p className="lede">What we need, want and haven't decided, for every ID to quote on. Tap a line to change it.</p>
+      <div className="chips" role="group" aria-label="Area">
+        {["", ...groups].map((g) => (
+          <button key={g} type="button" className={`chip${area === g ? " on" : ""}`} aria-pressed={area === g} onClick={() => { setArea(g); setGroup(g); }}>
+            {g || "All areas"}<span>{g ? list.filter((x) => x.group === g).length : list.length}</span>
+          </button>
+        ))}
+      </div>
       <div className="bar brief-bar">
         <select className="compact" value={show} onChange={(e) => setShow(e.target.value as typeof show)} aria-label="Show">
-          <option value="all">Show all ({list.length})</option>
-          {KINDS.map((k) => <option key={k} value={k}>{BRIEF_KINDS[k]} ({list.filter((x) => x.kind === k).length})</option>)}
+          <option value="all">Show all ({inArea.length})</option>
+          {KINDS.map((k) => <option key={k} value={k}>{BRIEF_KINDS[k]} ({inArea.filter((x) => x.kind === k).length})</option>)}
         </select>
         <span className="grow" />
         {hasPrivate && <label className="check"><input type="checkbox" checked={withPrivate} onChange={(e) => setWithPrivate(e.target.checked)} />Include 🔒 lines</label>}
-        <button type="button" disabled={!list.length} onClick={copy}>{copied ? "Copied ✓" : "Copy to send"}</button>
+        <button type="button" disabled={!inArea.length} onClick={copy}>{copied ? "Copied ✓" : area ? `Copy ${area}` : "Copy to send"}</button>
       </div>
       <div className="idq brief">
         {briefGroups(seen).map((g) => (
@@ -71,6 +90,15 @@ export default function Brief() {
                 </li>
               ))}
             </ul>
+            {show === "all" && toBuy(g).length > 0 && (
+              <div className="brief-buy">
+                <h4>🛒 Appliances & furniture</h4>
+                <ul>{toBuy(g).map((p) => (
+                  <li key={p.id}><span><b>{p.name}</b>{(p.brand || p.model) && <small className="muted"> {[p.brand, p.model].filter(Boolean).join(" ")}</small>}</span>
+                    <span className="muted small">{p.necessity === "nice" ? "Nice to have" : "Need"} · {PRODUCT_STATUS[p.status]}</span></li>
+                ))}</ul>
+              </div>
+            )}
           </section>
         ))}
         {!seen.length && <p className="muted">{list.length ? "Nothing of this type yet." : "Nothing in the brief yet. Add the first line below, or ask Claude to fill it in."}</p>}
@@ -80,7 +108,7 @@ export default function Brief() {
         <select className="compact" value={kind} onChange={(e) => setKind(e.target.value as BriefKind)} aria-label="Type">
           {KINDS.map((k) => <option key={k} value={k}>{BRIEF_KINDS[k]}</option>)}
         </select>
-        <select className="compact" value={group || sections[0] || ""} onChange={(e) => setGroup(e.target.value)} aria-label="Section">
+        <select className="compact" value={group || area || sections[0] || ""} onChange={(e) => setGroup(e.target.value)} aria-label="Section">
           {sections.map((g) => <option key={g}>{g}</option>)}
           <option value="+">New section…</option>
         </select>

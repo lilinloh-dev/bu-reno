@@ -492,7 +492,7 @@
       "id": "page-brief",
       "name": "Brief tab: needs and wants",
       "category": "Frontend — Pages & Navigation",
-      "description": "Its own tab in the menu. Lists what we need, want, haven't decided and don't want, by room or topic, for every interior designer to quote on. Add, reword, retype and remove lines, or show one type at a time. Copy to send puts it on the clipboard as plain text; lines marked 🔒 (e.g. the budget) stay out unless ticked. Saved in the home details and not part of the mood board's share link. Claude reads it in get_overview and can replace it with update_home.",
+      "description": "Its own tab in the menu. Lists what we need, want, haven't decided and don't want, by room or topic, for every interior designer to quote on. Add, reword, retype and remove lines, or show one type at a time. Area chips (Kitchen, Living / Dining, Master bathroom…) show one area on its own, and each area also lists its Buy list appliances and furniture. Copy to send puts it, or just the chosen area, on the clipboard as plain text; lines marked 🔒 (e.g. the budget) stay out unless ticked. Saved in the home details and not part of the mood board's share link. Claude reads it in get_overview and can replace it with update_home.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -503,7 +503,8 @@
         "src/types.ts",
         "src/styles.css",
         "server/lib/tools.mts",
-        "server/mcp.mts"
+        "server/mcp.mts",
+        "src/views/Products.tsx"
       ],
       "addedOn": "2027-01-02"
     },
@@ -3420,6 +3421,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "Brief tab: pick an area to see only its needs and wants, with its Buy list items underneath."
+    },
     {
       "date": "2027-01-02",
       "summary": "3D view: our monogram in raised plaster under the dry pantry's wall light, over a low stone upstand."
