@@ -1,11 +1,36 @@
 import { useState } from "react";
-import { BRIEF_KINDS, briefGroups, briefText } from "../brief";
+import { BRIEF_KINDS, briefGroups, briefSummary, briefText } from "../brief";
 import { reportError, saveHome, uid, useApp } from "../store";
-import type { BriefItem, BriefKind, Product } from "../types";
+import type { BriefFact, BriefItem, BriefKind, Product } from "../types";
 import { confirmDelete, EditableText } from "../ui";
 import { inRoom, PRODUCT_STATUS } from "./Products";
 
 const KINDS = Object.keys(BRIEF_KINDS) as BriefKind[];
+
+/** The key facts for an ID, at the top: tap a name or value to change it, add and remove rows. */
+function Summary() {
+  const { home } = useApp();
+  const facts = briefSummary(home);
+  const put = (briefSummary: BriefFact[]) => saveHome({ briefSummary });
+  const change = (id: string, patch: Partial<BriefFact>) => put(facts.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  return (
+    <div className="brief-facts">
+      <h2>Summary</h2>
+      <ul>
+        {facts.map((f) => (
+          <li key={f.id}>
+            <EditableText className="brief-fact-name" value={f.k} label="Name" onSave={(k) => change(f.id, { k })} />
+            <input key={f.v} defaultValue={f.v} placeholder="Tap to fill in" aria-label={f.k} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              onBlur={(e) => { const v = e.target.value.trim(); if (v !== f.v) change(f.id, { v }); }} />
+            <button type="button" className="icon ck-del" aria-pressed={!!f.private} aria-label={`Leave out when copying: ${f.k}`} title={f.private ? "Left out when copying. Tap to include it" : "Tap to leave this out when copying"} onClick={() => change(f.id, { private: !f.private })}>{f.private ? "🔒" : "🔓"}</button>
+            <button type="button" className="icon ck-del" aria-label={`Remove: ${f.k}`} title="Remove" onClick={() => { if (confirmDelete(`"${f.k}"`)) put(facts.filter((y) => y.id !== f.id)); }}>×</button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => put([...facts, { id: uid(), k: "New detail", v: "" }])}>+ Add a detail</button>
+    </div>
+  );
+}
 
 /** Our needs and wants for the home, by room: read it at a meeting, or copy it to send to an ID. */
 export default function Brief() {
@@ -32,7 +57,8 @@ export default function Brief() {
   const [newGroup, setNewGroup] = useState("");
   const [copied, setCopied] = useState(false);
   const inArea = list.filter((x) => !area || x.group === area);
-  const hasPrivate = inArea.some((x) => x.private);
+  const facts = area ? [] : briefSummary(home);
+  const hasPrivate = inArea.some((x) => x.private) || facts.some((f) => f.private && f.v);
   const [withPrivate, setWithPrivate] = useState(false);
   const add = () => {
     const t = text.trim();
@@ -44,7 +70,7 @@ export default function Brief() {
   };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(briefText(inArea, withPrivate));
+      await navigator.clipboard.writeText(briefText(inArea, withPrivate, facts));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -56,6 +82,7 @@ export default function Brief() {
     <section>
       <h1>Our brief</h1>
       <p className="lede">What we need, want and haven't decided, for every ID to quote on. Tap a line to change it.</p>
+      <Summary />
       <div className="chips" role="group" aria-label="Area">
         {["", ...groups].map((g) => (
           <button key={g} type="button" className={`chip${area === g ? " on" : ""}`} aria-pressed={area === g} onClick={() => { setArea(g); setGroup(g); }}>

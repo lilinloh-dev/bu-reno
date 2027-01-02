@@ -1074,6 +1074,13 @@ small.due { color: var(--red); font-weight: 650; }
 .idq li > div { display: flex; align-items: flex-start; gap: .4rem; }
 .idq .editable, .idq .editable-input { flex: 1; min-width: 0; }
 .brief { max-width: 860px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .2rem 1rem 1rem; }
+.brief-facts { max-width: 860px; margin-bottom: 1rem; padding: .8rem 1rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.brief-facts h2 { margin: 0 0 .3rem; font-size: 1.05rem; }
+.brief-facts ul { margin: 0 0 .7rem; padding: 0; list-style: none; }
+.brief-facts li { display: flex; align-items: center; gap: .4rem; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+.brief-facts .brief-fact-name { flex: 0 0 120px; width: 120px; min-width: 0; font-weight: 600; }
+.brief-facts li > input:not(.brief-fact-name) { flex: 1; min-width: 0; }
+@media (max-width: 760px) { .brief-facts li { flex-wrap: wrap; row-gap: .15rem; } .brief-facts .brief-fact-name { flex: 1 0 100%; width: 100%; } }
 .brief > section { padding-bottom: .6rem; }
 .brief-buy { margin: .6rem 0 .4rem; padding: .6rem .8rem; border-radius: 10px; background: var(--accent-soft); }
 .brief-buy h4 { margin: 0 0 .2rem; font-size: .85rem; }

@@ -36,8 +36,12 @@ export type Home = {
   idQuestions?: IdQuestion[];
   /** Our needs and wants for the home, to give every ID (Brief tab). */
   brief?: BriefItem[];
+  /** The key facts at the top of the brief (budget, theme, kids…); none = the starting list in src/brief.ts. */
+  briefSummary?: BriefFact[];
 };
 export type BriefKind = "need" | "want" | "open" | "avoid" | "info";
+/** One key fact at the top of our brief. `private`: left out of the copied text unless asked for. */
+export type BriefFact = { id: string; k: string; v: string; private?: boolean };
 /** One line of our brief, under a room or topic. `private`: left out of the copied text unless asked for (e.g. the budget). */
 export type BriefItem = { id: string; group: string; kind: BriefKind; text: string; private?: boolean };
 export type IdQuestion = { id: string; group: string; text: string };
