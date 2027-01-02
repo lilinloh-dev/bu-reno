@@ -1,6 +1,7 @@
 import { pebbleBed, shoeCurve } from "./landscape3d";
 import { totoroParts } from "./totoro3d";
 import { PIPES } from "./pipes3d";
+import { MONOGRAM } from "./monogram";
 import { HEATER_LABEL, HEATER_PAGE, heaterColour, heaterParts } from "./heater3d";
 import type { Part, Piece } from "./furniture3d";
 import { washletS5Parts } from "./toilet3d";
@@ -454,7 +455,12 @@ function build(): Piece[] {
     ...hollow(8040, 8440, 7480, 7868, 1000, 1292, 14, "#c9cacb"), b(8440, 8555, 7480, 7870, 1000, 1292, "#2b2b2e", { rough: 0.3 }), b(8150, 8330, 7600, 7780, 1016, 1022, "#e8eef0", { shape: "cylZ" }), b(8042, 8436, 7870, 7884, 1004, 1288, "#101113", { rough: 0.1, door: micro }), b(8450, 8545, 7870, 7874, 1222, 1267, "#8fd0e0", { glow: 0.8 }),
   ]);
   plan(K, "Air fryer", { cat: "Appliances", src: "meeting", quiet: true, note: "On the shelf over the microwave, about 1.35 m off the floor; pull it forward when it's on, for air" }, [b(8130, 8460, 7480, 7850, 1350, 1662, "#333336", { shape: "round", r: 50, rough: 0.4 }), b(8240, 8350, 7845, 7900, 1452, 1482, STEEL)]);
-  plan(L, "Pantry and coffee counter", { cat: "Carpentry", src: "plan", note: "600 deep along the bathroom wall" }, [...cabinet(8000, 8600, 5185, 7050, 0, TOP - TH, "left", 4), b(7980, 8600, 5183, 7052, TOP - TH, TOP, STONE, SLAB), b(8592, 8600, 5185, 7050, TOP, 1450, "#d9d2c4", { rough: 0.2 })]);
+  plan(L, "Pantry and coffee counter", { cat: "Carpentry", src: "plan", note: "600 deep along the bathroom wall" }, [...cabinet(8000, 8600, 5185, 7050, 0, TOP - TH, "left", 4), b(7980, 8600, 5183, 7052, TOP - TH, TOP, STONE, SLAB), b(8588, 8600, 5185, 7050, TOP, 1000, STONE, SLAB)]);
+  // Our monogram raised in plaster, a shade deeper than the wall so it still reads in flat light.
+  at(L, "Pantry plaster monogram", { cat: "Carpentry", src: "guess", quiet: true, note: "Our logo in raised plaster, 720 wide × 530 high and about 18 mm proud, painted a shade deeper than the wall. Its thinnest lines are about 8 mm: ask the plasterer if they can be that fine" }, 8600, 6117, 0, MONOGRAM.map(({ outline, holes }) => {
+    const up = ([a, z]: [number, number]): [number, number] => [a, z + 1405], o = outline.map(up), y = o.map((q) => q[0]), z = o.map((q) => q[1]);
+    return b(-18, 0, Math.min(...y), Math.max(...y), Math.min(...z), Math.max(...z), "#bdb2a2", { shape: "prismX", outline: o, holes: holes?.map((h) => h.map(up)), rough: 0.95 });
+  }));
   // An opal globe on an oak plate, mid-counter, its glow fading out over the wall.
   plan(L, "Pantry wall light", { cat: "Ceiling & lights", src: "guess", quiet: true, note: "Warm white, about 1.8 m up, in the middle of the counter. Needs a lighting point in the wall and its own switch" }, [
     b(8588, 8600, 6062, 6172, 1700, 1900, OAK, { rough: 0.6 }), b(8530, 8590, 6110, 6124, 1793, 1807, OAK, { shape: "cylX" }), b(8425, 8565, 6047, 6187, 1730, 1870, WARM, { shape: "round", r: 69, glow: 1 }),

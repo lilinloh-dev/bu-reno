@@ -523,6 +523,7 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-02 — 3D view: our monogram in raised plaster under the dry pantry's wall light, over a low stone upstand.
 - 2027-01-02 — 3D view: a wall light over the dry pantry counter in place of its top cabinets.
 - 2027-01-02 — 3D view: 🪵 Vinyl floor switches between HDB's Royal Oak and white vinyl.
 - 2027-01-02 — Brief tab: an editable list of needs and wants by room that can be copied to send to an ID.

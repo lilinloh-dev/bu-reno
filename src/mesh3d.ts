@@ -60,7 +60,7 @@ export function partGeometry(b: Part): THREE.BufferGeometry {
     const X = b.shape === "prismX", mid = X ? (b.y0 + b.y1) / 2 : (b.x0 + b.x1) / 2, midZ = (b.z0 + b.z1) / 2;
     const pts = (o: [number, number][]) => o.map(([a, z]) => new THREE.Vector2(((X ? -1 : 1) * (a - mid)) / 1000, (z - midZ) / 1000));
     const shape = new THREE.Shape(pts(b.outline!)), depth = X ? w : d;
-    if (b.hole) shape.holes.push(new THREE.Path(pts(b.hole)));
+    for (const h of [...(b.hole ? [b.hole] : []), ...(b.holes ?? [])]) shape.holes.push(new THREE.Path(pts(h)));
     const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
     return X ? g.rotateY(Math.PI / 2) : g;
   }

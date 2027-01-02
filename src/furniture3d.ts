@@ -32,7 +32,7 @@ export type Part = {
    *  lathe = [radius, y] points turned round the part's middle along plan y. All in the piece's own mm. */
   /** bowed = an upright sheet with corners rounded by r, from y0 out to a front that follows `outline`, [y, z] points from the bottom up. */
   /** pebbles = low rounded stones of mixed sizes standing at `outline`, [x, y] points. */
-  outline?: [number, number][]; hole?: [number, number][];
+  outline?: [number, number][]; hole?: [number, number][]; /** More than one (prismX and prismY). */ holes?: [number, number][][];
   /** tube = a pipe of radius r through these [x, y, z] points. */
   path?: [number, number, number][];
   /** Mirror glass, facing +y (1) or -y (-1): it reflects up close (src/mirror3d.ts). */
