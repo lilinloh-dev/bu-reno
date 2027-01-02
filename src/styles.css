@@ -1073,6 +1073,14 @@ small.due { color: var(--red); font-weight: 650; }
 .idq li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .idq li > div { display: flex; align-items: flex-start; gap: .4rem; }
 .idq .editable, .idq .editable-input { flex: 1; min-width: 0; }
+.brief { max-width: 860px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .2rem 1rem 1rem; }
+.brief-add { max-width: 860px; }
+.brief ul { margin: 0; padding: 0; list-style: none; }
+.brief .brief-kind { flex: none; width: 118px; min-height: 30px; padding: .1rem .4rem; font-size: .8rem; font-weight: 600; }
+.brief .need { background: var(--green-soft); color: var(--green); }
+.brief .want { background: var(--blue-soft); color: #2f4f86; }
+.brief .open { background: var(--amber-soft); color: var(--amber); }
+.brief .avoid { background: var(--red-soft); color: var(--red); }
 .idq-add { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
 .idq-add input { flex: 1 1 200px; }
 .idq-add select { width: auto; max-width: 200px; }
