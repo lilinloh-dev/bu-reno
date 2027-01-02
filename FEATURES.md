@@ -523,6 +523,7 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-02 — 3D view: the tall unit beside the fridge now holds the oven, microwave and air fryer; the old one is gone and the dry pantry's counter runs round into the island. The Doors check no longer counts a bar handle as part of a door's thickness.
 - 2027-01-02 — 3D view: tall unit at the kitchen entrance with the fridge after it; master bedroom U of carpentry wardrobes and a vanity beside the bed, with a false ceiling; both showers get a half wall with a niche, glass on top and a lower floor; electric toilets with a waterproof power point.
 - 2027-01-02 — Brief tab: each room is its own card with a coloured header, icon and count.
 - 2027-01-02 — Brief summary: compact 2x2 tiles, with the details in a note that opens on tap.

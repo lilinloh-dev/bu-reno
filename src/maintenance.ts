@@ -50,18 +50,18 @@ export const SPOTS = {
   ] },
   tileFloor: { label: "Tiled floors", big: true, shapes: [...Object.entries(FLOORS).map(([room, area]) => ({ room, area })), { room: Y, area: YARD }] },
   worktops: { label: "Worktops & cabinets", big: true, shapes: [
-    { room: K, area: [[4647, 8324], [5267, 8324], [5267, 9032], [8600, 9032], [8600, 9652], [4647, 9652]] }, { room: K, area: rect(6490, 7090, 7990, 7890) }, { room: K, area: rect(7994, 7090, 8600, 7890) },
+    { room: K, area: [[4647, 8730], [5267, 8730], [5267, 9032], [8600, 9032], [8600, 9652], [4647, 9652]] }, { room: K, area: rect(6490, 7090, 7990, 7890) }, { room: K, area: rect(7990, 7052, 8600, 7890) },
   ] },
   bathGrout: { label: "Bathroom grout lines", shapes: [
     { room: MB, tiles: FLOORS[MB], size: [600, 300] }, { room: MB, line: ring(FLOORS[MB]) }, { room: MB, line: MASTER_KERB },
     { room: CB, tiles: FLOORS[CB], size: [600, 300] }, { room: CB, line: ring(FLOORS[CB]) }, { room: CB, line: COMMON_KERB },
   ] },
   floorGrout: { label: "Kitchen & yard grout lines", shapes: [
-    { room: K, tiles: [[4647, 7090], [8600, 7090], [8600, 9032], [5267, 9032], [5267, 8324], [4647, 8324]], size: [600, 600] }, { room: K, line: [[4647, 7090], [4647, 8324], [5267, 8324], [5267, 9032], [8600, 9032]] },
+    { room: K, tiles: [[4647, 7090], [8600, 7090], [8600, 9032], [5267, 9032], [5267, 8730], [4647, 8730]], size: [600, 600] }, { room: K, line: [[4647, 7090], [4647, 8730], [5267, 8730], [5267, 9032], [8600, 9032]] },
     { room: Y, tiles: YARD, size: [300, 600] }, { room: Y, line: ring(YARD) },
   ] },
   worktopSeals: { label: "Worktop edges & sink seals", shapes: [
-    { room: K, line: [[4647, 8324], [4647, 9652], [8600, 9652]] }, { room: K, line: ring(rect(7820, 9130, 8520, 9530)) },
+    { room: K, line: [[4647, 8730], [4647, 9652], [8600, 9652]] }, { room: K, line: ring(rect(7820, 9130, 8520, 9530)) },
     { room: Y, line: [[8604, 9508], [10072, 9508], [10072, 8888]] }, { room: Y, line: ring(rect(8760, 9110, 9200, 9440)) },
   ] },
   underSinks: { label: "Under the sinks", shapes: [
@@ -85,9 +85,9 @@ export const SPOTS = {
   ] },
   washer: { label: "Washer-dryer", shapes: [{ room: Y, area: rect(9450, 8888, 10072, 9508) }] },
   dishwasher: { label: "Dishwasher", shapes: [{ room: K, area: rect(7152, 9025, 7748, 9640) }] },
-  fridge: { label: "Fridge", shapes: [{ room: K, area: rect(4702, 7353, 5418, 8265) }] },
-  oven: { label: "Oven", shapes: [{ room: K, area: rect(7999, 7320, 8595, 7915) }] },
-  microwave: { label: "Microwave & air fryer", shapes: [{ room: K, area: rect(8040, 7480, 8555, 7890) }] },
+  fridge: { label: "Fridge", shapes: [{ room: K, area: rect(4702, 7759, 5418, 8671) }] },
+  oven: { label: "Oven", shapes: [{ room: K, area: rect(4727, 7099, 5322, 7695) }] },
+  microwave: { label: "Microwave & air fryer", shapes: [{ room: K, area: rect(4887, 7139, 5307, 7654) }] },
   pantry: { label: "Pantry & coffee counter", shapes: [{ room: L, area: rect(7980, 5183, 8600, 7052) }] },
   coffee: { label: "Coffee machine", shapes: [{ room: L, area: rect(8130, 6480, 8540, 6780) }] },
   waterFilter: { label: "Water filter", shapes: [{ room: K, area: rect(8230, 9400, 8480, 9640) }] },

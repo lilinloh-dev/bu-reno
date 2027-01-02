@@ -97,7 +97,9 @@ const around = (list: Box[]): Box => ({
 /** A door as few boxes: the leaf itself (with its bins or trays), and what sticks out of it (a handle). */
 function boxesOf(parts: Part[]): Box[] {
   const all = around(parts), long = Math.max(all.x1 - all.x0, all.y1 - all.y0);
-  const main = around(parts.filter((b) => Math.max(b.x1 - b.x0, b.y1 - b.y0) >= long * 0.5));
+  // A bar handle is long too, but only 15 or so thick both ways: counted in, it would make the whole leaf as thick as it stands proud.
+  const bar = (b: Box) => [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0].sort((p, q) => p - q)[1] < 30;
+  const main = around(parts.filter((b) => !bar(b) && Math.max(b.x1 - b.x0, b.y1 - b.y0) >= long * 0.5));
   const out = parts.filter((b) => b.x0 < main.x0 - 1 || b.x1 > main.x1 + 1 || b.y0 < main.y0 - 1 || b.y1 > main.y1 + 1 || b.z0 < main.z0 - 1 || b.z1 > main.z1 + 1);
   return [main, ...out];
 }

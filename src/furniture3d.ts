@@ -120,7 +120,7 @@ export function parseSize(text: string | undefined, p?: Pick<Product, "kind" | "
 const MODELLED: { match: RegExp; dims: Dims; parts: (dims: Dims) => Part[]; start: Place3D }[] = [
   // Against the kitchen's left wall, after the tall unit at the entrance: 5 cm behind it, 6 cm either side. Its front
   // stands 12 cm proud of the tall unit, which clears the right-hand door's hinge.
-  { match: /RS90F65D3F/i, dims: RS90F, parts: rs90fParts, start: { room: "r_kitchen", x: 5060, y: 7809, rot: 270 } },
+  { match: /RS90F65D3F/i, dims: RS90F, parts: rs90fParts, start: { room: "r_kitchen", x: 5060, y: 8215, rot: 270 } },
   // The service yard's bottom right corner, as on our marked-up plan: under the worktop, 5 cm behind it for the hoses.
   { match: /WD12BB944/i, dims: WD12BB, parts: wd12bbParts, start: { room: "r_service_yard", x: 9762, y: 9110, rot: 180 } },
 ];

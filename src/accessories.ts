@@ -91,7 +91,7 @@ const ON: [RegExp, Spot[], /** Stands on its top, so it can stay when a library 
   [/drawers-beside-the-hob/, [[knives(), -335, 205, 900, 2], [crock(), -190, 225, 900, 2], [board(), 40, 262, 900, 2], [oils(), 285, 235, 900, 2]]],
   [/worktop-over-the-dishwasher/, [[dishes(), 0, 90, 900, 2]]],
   [/kitchen-sink-and-cabinet/, [[pump("#b9c9a8", 170), -285, 250, 900, 2], [sponge(), -165, 252, 900, 2], [pump(WHITE, 130), 270, 250, 900, 2]]],
-  [/corner-base-cabinets/, [[kettle(), -110, -500, 900, 3], [toaster(), -150, -170, 900, 3], [blender(), -160, 130, 900, 3]]],
+  [/corner-base-cabinets/, [[kettle(), -110, -330, 900, 3], [toaster(), -150, -40, 900, 3], [blender(), -160, 230, 900, 3]]],
   [/kitchen-island/, [[fruit(), 260, 60, 900], [teaTowel(), -120, 130, 900], [mug(SAGE), -330, -120, 900], [mug(CREAM), -210, -150, 900, 1]]],
   [/pantry-and-coffee-counter/, [[canister(CREAM, 170), 190, -160, 900], [canister(SAGE, 140), 190, -40, 900], [canister(CLAY, 115), 190, 80, 900], [jug(), 60, -290, 900], [mug(CREAM), -60, 250, 900], [mug(CLAY), 60, 290, 900, 1]]],
   [/dining-table/, [[vase(), 0, 0, 750], [tissues(), 0, -480, 750, 1], [setting(), -270, -245, 750, 1], [setting(), 270, -245, 750, 3]], true],
