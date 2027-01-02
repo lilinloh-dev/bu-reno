@@ -10,13 +10,17 @@ import type { Part } from "./furniture3d";
  */
 export const PEBBLE_TOP = 14;
 type P2 = [number, number];
-const LEFT = 2870, RIGHT = 4175, LIVING = 6540, DOOR = 8318, ROUND = 380;
+const LEFT = 2870, RIGHT = 4175, LIVING = 6540, DOOR = 8318;
+/** The corner of the wall behind the shoe cabinet, where the cabinet starts to curve, and where the bed's corner starts to round. */
+const WALL = 4405, CORNER_Y = 6840, SHOE_END = 7010, ROUND_X = 3795;
 const quarter = (at: (a: number) => P2): P2[] => Array.from({ length: 13 }, (_, i) => at((i / 12) * (Math.PI / 2)));
 
-/** The rounded corner by the shoe cabinets, and the end and back of the screen wall. */
-const CORNER = quarter((a) => [RIGHT - ROUND + ROUND * Math.cos(a), LIVING + ROUND - ROUND * Math.sin(a)]), WALL_END = 3540, WALL_BACK = 6615;
-/** Under the seat, down the shelter side, along the door, up the shoe cabinets, round the corner and round the wall's end. */
-const BED: P2[] = [[LEFT, WALL_BACK], [LEFT, DOOR], [RIGHT, DOOR], ...CORNER, [WALL_END, LIVING], [WALL_END, WALL_BACK]];
+/** The shoe cabinet's end, as [x, y] points: from its front back in a curve to the corner of the wall, where it's still 20 deep. */
+export const shoeCurve = (front: number): P2[] => Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * (Math.PI / 2); return [front + (WALL - 20 - front) * Math.sin(a), CORNER_Y + (SHOE_END - CORNER_Y) * Math.cos(a)]; });
+/** The bed's rounded corner, sweeping from the wall's corner to the living room edge (`by` in from its rim), and the end and back of the screen wall. */
+const corner = (by = 0) => quarter((a) => [ROUND_X + (WALL - ROUND_X - by) * Math.cos(a), CORNER_Y - (CORNER_Y - LIVING - by) * Math.sin(a)]), WALL_END = 3540, WALL_BACK = 6615;
+/** Under the seat, down the shelter side, along the door, up the shoe cabinets and round their curved end, round the corner and round the wall's end. */
+const BED: P2[] = [[LEFT, WALL_BACK], [LEFT, DOOR], [RIGHT, DOOR], ...shoeCurve(RIGHT), ...corner(), [WALL_END, LIVING], [WALL_END, WALL_BACK]];
 /** Slabs: middle, size and turn (degrees), a comfortable short step apart. */
 const SLABS = [[3540, 8085, 620, 290, -5], [3650, 7690, 610, 280, 6], [3740, 7290, 600, 290, -6], [3850, 6885, 540, 290, 3]] as const;
 /** Cut slate: straight-ish sides, each corner and the middle of each long side a little out of true. */
@@ -48,14 +52,14 @@ export function pebbleBed(): Part[] {
     if (!inside(p, BED) || near(p, BED) < 20 || SLAB_SHAPES.some((s) => inside(p, s) || near(p, s) < 17)) continue;
     piles[Math.floor(chance(n + 0.71) ** 1.5 * 4)].push(p);
   }
-  const light = { glow: 1, rough: 0.5 }, WARM = "#ffd79a", edge = CORNER;
+  const light = { glow: 1, rough: 0.5 }, WARM = "#ffd79a", curve = shoeCurve(RIGHT);
   return [
     flat(BED, 0, 3, "#bfb5a5", { rough: 1 }),
     ...piles.map((outline, i): Part => ({ ...extents(outline), z0: 2, z1: PEBBLE_TOP, color: TONES[i], shape: "pebbles", outline, rough: 0.75 })),
     ...SLAB_SHAPES.map((s, i) => flat(s, 0, PEBBLE_TOP - 1, ["#7d7a76", "#85827d", "#777470", "#817d78"][i], { rough: 0.95 })),
-    // The light strip: along the cabinets on both sides, round the corner and along the living room edge.
-    { x0: LEFT, x1: LEFT + 9, y0: WALL_BACK, y1: DOOR, z0: 3, z1: 10, color: WARM, ...light }, { x0: RIGHT - 9, x1: RIGHT, y0: LIVING + ROUND, y1: DOOR, z0: 3, z1: 10, color: WARM, ...light },
-    flat([...edge, ...edge.map(([x, y]): P2 => { const cx = RIGHT - ROUND, cy = LIVING + ROUND, k = (ROUND - 9) / ROUND; return [cx + (x - cx) * k, cy + (y - cy) * k]; }).reverse()], 0, 10, WARM, light),
-    { x0: WALL_END, x1: RIGHT - ROUND, y0: LIVING, y1: LIVING + 9, z0: 0, z1: 10, color: WARM, ...light },
+    // The light strip: along the cabinets on both sides and the curved end, round the corner and along the living room edge.
+    { x0: LEFT, x1: LEFT + 9, y0: WALL_BACK, y1: DOOR, z0: 3, z1: 10, color: WARM, ...light }, { x0: RIGHT - 9, x1: RIGHT, y0: SHOE_END, y1: DOOR, z0: 3, z1: 10, color: WARM, ...light },
+    flat([...curve, ...[...curve].reverse().map(([x, y]): P2 => [x - 6, y - 7])], 3, 10, WARM, light), flat([...corner(), ...corner(9).reverse()], 0, 10, WARM, light),
+    { x0: WALL_END, x1: ROUND_X, y0: LIVING, y1: LIVING + 9, z0: 0, z1: 10, color: WARM, ...light },
   ];
 }

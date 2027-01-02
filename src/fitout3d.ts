@@ -1,4 +1,4 @@
-import { pebbleBed } from "./landscape3d";
+import { pebbleBed, shoeCurve } from "./landscape3d";
 import { totoroParts } from "./totoro3d";
 import { PIPES } from "./pipes3d";
 import { HEATER_LABEL, HEATER_PAGE, heaterColour, heaterParts } from "./heater3d";
@@ -347,10 +347,10 @@ function build(): Piece[] {
 
   // ── Entrance and shelter ───────────────────────────────────────────────────
   // As marked on a 3D view: its living room end sweeps back in a curve to the corner of the wall.
-  const sweep = (front: number, back: number): [number, number][] => [[back, 7010], ...Array.from({ length: 17 }, (_, i): [number, number] => { const a = (i / 16) * (Math.PI / 2); return [front + (4385 - front) * Math.sin(a), 6840 + 170 * Math.cos(a)]; }), [back, 6840]];
+  const sweep = (front: number): [number, number][] => [[4405, 7010], ...shoeCurve(front), [4405, 6840]];
   plan(E, "Shoe cabinet (living end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out, so the main door clears it; 500 of fronts, then a closed end curving back to the wall" }, [
     ...cabinet(4175, 4405, 7010, 7510, 0, 2400, "left", 1, { rows: 4, tilt: true, color: CREAM }),
-    b(4175, 4405, 6840, 7010, 90, 2400, CREAM, { shape: "prismZ", outline: sweep(4175, 4405), rough: 0.6 }), b(4225, 4405, 6840, 7010, 0, 90, BLACK, { shape: "prismZ", outline: sweep(4225, 4405) }),
+    b(4175, 4405, 6840, 7010, 90, 2400, CREAM, { shape: "prismZ", outline: sweep(4175), rough: 0.6 }), b(4225, 4405, 6840, 7010, 0, 90, BLACK, { shape: "prismZ", outline: sweep(4225) }),
   ]);
   plan(E, "Shoe cabinet (door end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out; the wall juts out between the two" }, cabinet(4175, 4405, 7625, 8320, 0, 2400, "left", 1, { rows: 4, tilt: true, color: CREAM }));
   // The reeded glass window in the screen wall: across, sill and head.
@@ -382,7 +382,7 @@ function build(): Piece[] {
     b(2436, 2556, 7340, 7950, z, z + 12, OAK, { door: hs }), b(2436, 2448, 7340, 7950, z + 12, z + 80, OAK, { door: hs }), ...[7365, 7520, 7675, 7825].map((y, i) => b(2456, 2548, y, y + 100, z + 12, z + 130 + ((i * 41 + z) % 90), ["#d8cdbb", "#8b8f86", "#a65f3f", "#f0ece3"][(i + z) % 4], { door: hs })),
   ]));
   plan(S, "Shelter storage racks", { cat: "Carpentry", src: "guess", note: "Free-standing: nothing drilled into shelter walls" }, [100, 700, 1300, 1900].flatMap((z) => [b(300, 1900, 7100, 7550, z, z + 25, STEEL), ...(z < 1900 ? [360, 860, 1360].map((x, i) => b(x, x + 420, 7140, 7520, z + 25, z + 330 + i * 30, ["#c9a77c", "#e6e6e3", "#8f9aa0"][(i + z / 100) % 3])) : [])]).concat([[300, 7100], [1865, 7100], [300, 7515], [1865, 7515]].map(([x, y]) => b(x, x + 35, y, y + 35, 0, 1925, "#7d8083"))));
-  plan(E, "Pebble landscaping with stepping stones", { cat: "Landscaping", src: "plan", passable: true, note: "About 1.3 × 1.8 m. Pebbles set in clear resin, no more than 14 mm high, because the main door and the shelter door swing over them: measure the gap under both first. The shelter door must still open fully" }, pebbleBed());
+  plan(E, "Pebble landscaping with stepping stones", { cat: "Landscaping", src: "plan", passable: true, note: "About 1.3 × 1.8 m, widening round the shoe cabinet's curved end. Pebbles set in clear resin, no more than 14 mm high, because the main door and the shelter door swing over them: measure the gap under both first. The shelter door must still open fully" }, pebbleBed());
   // In front of the seat's left end, just clear of the shelter door when it opens.
   at(E, "Totoro", { cat: "Landscaping", src: "guess", passable: true, note: "Garden figure, 23 × 33 cm, on the pebbles by the seat, just clear of the shelter door. Loose, so shift it to use the pull-out behind" }, 3000, 7045, 0, totoroParts(8));
   // As in the virtual tour: a wide leaf hinged on the shoe cabinets' side and a narrow one on the shelter's, flush with the inside of the wall.

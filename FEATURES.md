@@ -113,7 +113,7 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `src/views/Designers.tsx` · Added 2026-12-04
 - **Mood board share link for IDs** (`live`, user) — A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map, address and window view (shown by default); an idea can be kept off it from its edit form. A name of your choice can go in the link (/board/our-reno-<random part>); changing it doesn't break links already sent.
   Files: `src/views/MoodBoard.tsx`, `src/board.ts`, `src/App.tsx`, `server/lib/board.mts`, `server/api.mts`, `src/sharedFlat.ts`, `src/store.ts`, `src/views/Room3D.tsx`, `src/views/LayoutHistory.tsx` · Added 2026-12-15
-- **Pebble landscaping at the entrance** (`live`, user) — Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner. Kept to 14 mm high so the main and shelter doors can pass over. A Totoro garden figure stands on the pebbles by the entrance seat. 👁 Layers » Landscaping hides it.
+- **Pebble landscaping at the entrance** (`live`, user) — Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner and running up to the shoe cabinet's curved end. Kept to 14 mm high so the main and shelter doors can pass over. A Totoro garden figure stands on the pebbles by the entrance seat. 👁 Layers » Landscaping hides it.
   Files: `src/landscape3d.ts`, `src/totoro3d.ts`, `src/mesh3d.ts`, `src/fitout3d.ts`
 - **Render this view (3D)** (`live`, user) — Stop anywhere in the 3D view (walking, standing in a room, from outside, or a paused routine) and ✨ Render this view (or P) turns exactly that view into a photorealistic picture. Optional direction and ideas; carry on walking while it renders, then flip between the render and the 3D view. Kept under the room's Renders. Not on the share link, or while 🚪 Doors, 🌗 Compare looks or the guide is open.
   Files: `src/views/ViewRender.tsx`, `src/views/Room3D.tsx`, `src/views/Rooms.tsx`, `server/lib/render.mts` · Services: Google Gemini · Env: `GEMINI_API_KEY`, `GEMINI_IMAGE_MODEL` · Added 2027-01-01
@@ -519,6 +519,7 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-02 — 3D view: the entrance pebbles run up to the shoe cabinet's curved end.
 - 2027-01-02 — 3D view: cove ceiling with a hidden light strip and downlights in the living room; the window settee is 450 mm high.
 - 2027-01-02 — 3D view: the whole TV side is one flat 100 mm false wall with the TV flush in it, instead of 300 mm deep carpentry.
 - 2027-01-02 — 3D view: reeded glass window in the entrance screen wall; the shoe cabinet's living room end is curved and the display cabinet beside it is gone.

@@ -623,7 +623,7 @@
       "id": "room-3d-pebbles",
       "name": "Pebble landscaping at the entrance",
       "category": "Frontend — Pages & Navigation",
-      "description": "Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner. Kept to 14 mm high so the main and shelter doors can pass over. A Totoro garden figure stands on the pebbles by the entrance seat. 👁 Layers » Landscaping hides it.",
+      "description": "Inside the main door in the 3D view: pale pebbles, four staggered slate stepping stones to the living room and a warm light strip along the edges, filling the entrance area on our marked-up plan with its rounded corner and running up to the shoe cabinet's curved end. Kept to 14 mm high so the main and shelter doors can pass over. A Totoro garden figure stands on the pebbles by the entrance seat. 👁 Layers » Landscaping hides it.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -3385,6 +3385,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "3D view: the entrance pebbles run up to the shoe cabinet's curved end."
+    },
     {
       "date": "2027-01-02",
       "summary": "3D view: cove ceiling with a hidden light strip and downlights in the living room; the window settee is 450 mm high."
