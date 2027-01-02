@@ -293,15 +293,15 @@ function build(): Piece[] {
     ...cabinet(255, 5650, 1870, 2470, 0, 420, "down", 8, { drawers: true }), b(260, 5645, 1950, 2465, 420, 480, FABRIC, { shape: "round", r: 22, rough: 0.95 }),
     ...[700, 1500, 3000, 4200].map((x, i) => b(x, x + 420, 1955, 2075, 480, 840, i % 2 ? "#b9ab93" : LINEN, { shape: "round", r: 50, rough: 1, tilt: 10 })),
   ]);
-  // A false wall behind the TV, then carpentry on along the shelter wall and round to the main door.
-  plan(L, "TV false wall", { cat: "Carpentry", src: "plan", note: "100 thick, 2.6 m long, up to the ceiling, limewashed, with the TV recessed flush and its cables hidden inside. Only about 45 deep behind the TV's opening, so check the TV and bracket fit; needs backing to hold the TV's weight" }, [
-    b(255, 309, 2470, 5070, 0, 2600, "#bdb2a2", { rough: 1 }), ...([[2470, 3035, 0, 2600], [4505, 5070, 0, 2600], [3035, 4505, 0, 630], [3035, 4505, 1480, 2600]] as const).map(([y0, y1, z0, z1]) => b(309, 355, y0, y1, z0, z1, "#bdb2a2", { rough: 1 })),
+  // One flat false wall along the whole TV side, window to corner (over the settee by the window), then carpentry along the shelter wall and round to the main door.
+  plan(L, "TV false wall", { cat: "Carpentry", src: "plan", note: "100 thick, the whole wall from the window to the corner (4.97 m), up to the ceiling, limewashed, with the TV recessed flush and its cables hidden inside. Only about 45 deep behind the TV's opening, so check the TV and bracket fit; needs backing to hold the TV's weight" }, [
+    b(255, 309, 2470, 6840, 0, 2600, "#bdb2a2", { rough: 1 }), b(255, 355, 1870, 2470, 480, 2600, "#bdb2a2", { rough: 1 }),
+    ...([[2470, 3035, 0, 2600], [4505, 6840, 0, 2600], [3035, 4505, 0, 630], [3035, 4505, 1480, 2600]] as const).map(([y0, y1, z0, z1]) => b(309, 355, y0, y1, z0, z1, "#bdb2a2", { rough: 1 })),
   ]);
-  plan(L, "Full-height cabinets beside the TV", { cat: "Carpentry", src: "plan", note: "300 deep, up to the corner" }, cabinet(255, 555, 5070, 6536, 0, 2400, "right", 4, { color: CREAM }));
   plan(L, "65\" TV", { cat: "Appliances", src: "plan", note: "1449 × 830 mm, flush in the false wall; about 2.2 m from your eyes on the sofa" }, [
     b(314, 352, 3045, 4495, 640, 1470, BLACK, { rough: 0.3 }), b(352, 355, 3057, 4483, 655, 1460, "#1f2b33", { rough: 0.15, glow: 0.3 }),
   ]);
-  plan(L, "Full-height storage by the shelter wall", { cat: "Carpentry", src: "plan", note: "300 deep" }, [b(255, 575, 6540, 6840, 0, 2400, CREAM, { rough: 0.6 }), ...cabinet(575, 1950, 6540, 6840, 0, 2400, "up", 3, { color: CREAM })]);
+  plan(L, "Full-height storage by the shelter wall", { cat: "Carpentry", src: "plan", note: "300 deep" }, cabinet(355, 1950, 6540, 6840, 0, 2400, "up", 4, { color: CREAM }));
   plan(L, "Shoe bench niche", { cat: "Carpentry", src: "meeting", note: "On the shelter wall, facing the living room: 650 wide, 300 deep, with a drawer below and cupboards above" }, [
     ...cabinet(1950, 2600, 6540, 6840, 0, 420, "up", 1, { drawers: true }), b(1955, 2596, 6540, 6840, 420, 460, FABRIC, { rough: 0.95 }),
     b(1950, 2600, 6830, 6840, 460, 1500, OAK), ...cabinet(1950, 2600, 6540, 6840, 1500, 2400, "up", 2, { color: CREAM }),
@@ -325,7 +325,7 @@ function build(): Piece[] {
   at(L, "Dining pendant", { cat: "Ceiling & lights", src: "guess", quiet: true }, 4400, 3550, 0, [b(-6, 6, -6, 6, 1800, 2600, BLACK, { shape: "cylZ" }), b(-230, 230, -230, 230, 1560, 1800, LINEN, { shape: "round", r: 110, glow: 0.5 })]);
   plan(L, "Living downlights", { cat: "Ceiling & lights", src: "guess", quiet: true }, [900, 2100, 3300].flatMap((x) => [2900, 5600].map((y) => b(x - 45, x + 45, y - 45, y + 45, 2592, 2600, WARM, { shape: "cylZ", glow: 1 }))));
   plan(C, "Corridor downlights", { cat: "Ceiling & lights", src: "guess", quiet: true }, [7200, 8600, 9900].map((x) => b(x - 45, x + 45, 4515, 4605, 2592, 2600, WARM, { shape: "cylZ", glow: 1 })));
-  at(L, "CCTV facing the main door", { cat: "Smart home", src: "meeting", quiet: true }, 330, 1945, 315, [b(-35, 35, -45, 45, 2290, 2360, WHITE, { shape: "round", r: 20 }), b(-16, 16, 40, 50, 2309, 2341, BLACK, { shape: "cylY" }), b(-10, 10, -45, -20, 2360, 2400, WHITE)]);
+  at(L, "CCTV facing the main door", { cat: "Smart home", src: "meeting", quiet: true }, 415, 2080, 315, [b(-35, 35, -45, 45, 2290, 2360, WHITE, { shape: "round", r: 20 }), b(-16, 16, 40, 50, 2309, 2341, BLACK, { shape: "cylY" }), b(-10, 10, -45, -20, 2360, 2400, WHITE)]);
   plan(L, "Wi-Fi router", { cat: "Smart home", src: "meeting", quiet: true, note: "On a small shelf on the bare wall; where it goes is a guess" }, [b(5120, 5360, 6710, 6840, 1482, 1500, OAK), b(5150, 5330, 6715, 6835, 1500, 1535, WHITE, { shape: "round", r: 12 }), b(5160, 5168, 6829, 6835, 1535, 1680, BLACK), b(5312, 5320, 6829, 6835, 1535, 1680, BLACK)]);
 
   // ── Entrance and shelter ───────────────────────────────────────────────────

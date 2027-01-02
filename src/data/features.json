@@ -187,7 +187,7 @@
       "id": "room-3d-fitout",
       "name": "3D view: fit-out from the marked-up plan",
       "category": "Frontend — Pages & Navigation",
-      "description": "Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs from the entrance round to the living room: over the shelter door (one hollow leaf that opens together with the steel door), round the corner with a shoe bench facing the living room, along the shelter wall and up to the TV, which sits flush in a 100 mm false wall. Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans and a TOTO Washlet S5 (TCF34461GSG) on a close-coupled bowl, a floating sitting ledge in the master shower, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept.",
+      "description": "Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs from the entrance round to the living room: over the shelter door (one hollow leaf that opens together with the steel door), round the corner with a shoe bench facing the living room, and along the shelter wall. The TV sits flush in a 100 mm false wall that runs the whole length of its side, window to corner. Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans and a TOTO Washlet S5 (TCF34461GSG) on a close-coupled bowl, a floating sitting ledge in the master shower, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -3387,7 +3387,7 @@
   "changelog": [
     {
       "date": "2027-01-02",
-      "summary": "3D view: the TV sits in a 100 mm thick false wall instead of 300 mm deep carpentry."
+      "summary": "3D view: the whole TV side is one flat 100 mm false wall with the TV flush in it, instead of 300 mm deep carpentry."
     },
     {
       "date": "2027-01-02",
