@@ -124,7 +124,7 @@ const MODELLED: { match: RegExp; dims: Dims; parts: (dims: Dims) => Part[]; star
 ];
 export const modelled = (p: Product) => MODELLED.find((k) => k.match.test(`${p.name} ${p.model ?? ""}`));
 
-/** Buy list items our marked-up plan gives a spot to. The sofa faces the TV, its eyes about 2 m from it. */
+/** Buy list items our marked-up plan gives a spot to. The sofa faces the TV, its eyes about 2.2 m from it. */
 const PLANNED: { match: RegExp; start: Place3D }[] = [{ match: /HENDEL/i, start: { room: "r_living_dining", x: 2350, y: 3770, rot: 90 } }];
 const plannedSpot = (p: Product) => PLANNED.find((k) => k.match.test(`${p.name} ${p.model ?? ""}`))?.start ?? modelled(p)?.start;
 /** A saved spot, unless it's from before the marked-up plan and that gives the piece one of its own. */

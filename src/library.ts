@@ -43,7 +43,7 @@ export function libParts(i: LibItem): Part[] {
  *  piece with its back along -y turns (degrees clockwise) to stand the same way. */
 const OURS: [RegExp, LibType | null, number][] = [
   [/:r_master_bedroom:bed$/, "bed", 90], [/:dining-table/, "table", 90], [/:jute-rug$/, "rug", 90], [/:dressing-table/, "desk", 180], [/:study-shelves/, "shelf", 270],
-  [/:tv-wall-low-drawers$/, "tvconsole", 270], [/:pole-system-wardrobe-outer-wall$/, "wardrobe", 90], [/:pole-system-wardrobe-bath-wall$/, "wardrobe", 180],
+  [/:pole-system-wardrobe-outer-wall$/, "wardrobe", 90], [/:pole-system-wardrobe-bath-wall$/, "wardrobe", 180],
   [/:dressing-stool$/, "ottoman", 0], [/:weight-bench$/, null, 0],
 ];
 export const turnOf = (key: string) => OURS.find(([re]) => re.test(key))?.[2] ?? 0;

@@ -101,10 +101,10 @@ export const SPOTS = {
   robot: { label: "Robot vacuum & dock", shapes: [{ room: Y, area: rect(8767, 8605, 9183, 9500) }] },
   sofa: { label: "Sofa", shapes: [{ room: L, area: rect(1900, 2670, 2800, 4870) }] },
   rug: { label: "Rug", shapes: [{ room: L, area: rect(650, 2520, 2350, 5020) }] },
-  tv: { label: "TV", shapes: [{ room: L, area: rect(480, 3045, 580, 4495) }] },
+  tv: { label: "TV", shapes: [{ room: L, area: rect(300, 3045, 400, 4495) }] },
   dining: { label: "Dining table", shapes: [{ room: L, area: rect(3950, 2550, 4850, 4550) }] },
   carpentry: { label: "Built-in cabinets", shapes: [
-    { room: L, area: rect(255, 1870, 5650, 2470) }, { room: L, area: rect(255, 2470, 560, 6536) }, { room: L, area: rect(255, 6540, 2870, 6840) }, { room: B3, area: rect(8711, 500, 9011, 2800) },
+    { room: L, area: rect(255, 1870, 5650, 2470) }, { room: L, area: rect(255, 5070, 560, 6536) }, { room: L, area: rect(255, 6540, 2870, 6840) }, { room: B3, area: rect(8711, 500, 9011, 2800) },
   ] },
   bed: { label: "Bed & mattress", shapes: [{ room: M, area: rect(12455, 996, 14565, 2996) }] },
   wardrobe: { label: "Wardrobe", shapes: [{ room: M, area: [[14020, 3060], [14560, 3060], [14560, 5125], [13120, 5125], [13120, 4580], [14020, 4580]] }] },

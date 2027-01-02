@@ -59,8 +59,6 @@ const setting = (): Part[] => [soft(-215, 215, -150, 150, 0, 5, 2, "#c2a57a", { 
 const books = (): Part[] => [p(-105, 105, -140, 140, 0, 24, SAGE), p(-98, 98, -130, 130, 24, 46, CREAM), p(-88, 88, -118, 118, 46, 64, CLAY)];
 const remote = (): Part[] => [soft(-22, 22, -82, 82, 0, 18, 8, BLACK, { rough: 0.4 }), rod(0, 40, 20, 18, 20, "#6b6663")];
 const candle = (): Part[] => [rod(0, 0, 82, 0, 90, AMBER, { opacity: 0.75, rough: 0.08 }), rod(0, 0, 70, 5, 62, "#f5ead2"), rod(0, 0, 3, 62, 76, BLACK)];
-const speaker = (): Part[] => [rod(0, 0, 118, 0, 160, "#8d8880", { rough: 1 }), rod(0, 0, 112, 160, 166, BLACK, { rough: 0.3 })];
-const console5 = (): Part[] => [soft(-55, 55, -115, 115, 0, 45, 6, WHITE, { rough: 0.4 }), p(-50, 50, -110, 110, 45, 62, BLACK, { rough: 0.2 }), soft(-30, 40, 160, 270, 0, 42, 18, WHITE, { rough: 0.4 })];
 const cushion = (color: string): Part[] => [soft(-215, 215, -65, 65, 0, 420, 62, color, { tilt: 14, rough: 1 })];
 const throwOver = (w: number, d: number, color: string): Part[] => [soft(-w / 2, w / 2, -d / 2, d / 2, 0, 26, 12, color, { rough: 1 }), soft(-w / 2 + 12, w / 2 - 12, -d / 2 + 60, d / 2 - 50, 24, 46, 11, color, { rough: 1 })];
 const pillow = (color: string): Part[] => [soft(-215, 215, -345, 345, 0, 150, 70, color, { rough: 1 })];
@@ -98,7 +96,6 @@ const ON: [RegExp, Spot[], /** Stands on its top, so it can stay when a library 
   [/pantry-and-coffee-counter/, [[canister(CREAM, 170), 190, -160, 900], [canister(SAGE, 140), 190, -40, 900], [canister(CLAY, 115), 190, 80, 900], [jug(), 60, -290, 900], [mug(CREAM), -60, 250, 900], [mug(CLAY), 60, 290, 900, 1]]],
   [/dining-table/, [[vase(), 0, 0, 750], [tissues(), 0, -480, 750, 1], [setting(), -270, -245, 750, 1], [setting(), 270, -245, 750, 3]], true],
   [/coffee-table/, [[books(), -110, -90, 375], [remote(), 120, -120, 375, 1], [candle(), 110, 120, 375]], true],
-  [/tv-wall-low-drawers/, [[speaker(), 0, -1150, 480], [plant(), 0, 1140, 480], [console5(), 0, 850, 480]]],
   [/window-settee/, [[cushion("#c08a66"), -2150, 60, 480], [cushion(SAGE), -1690, 60, 480], [cushion(CREAM), 1500, 60, 480], [cushion("#c08a66"), 1960, 60, 480], [throwOver(420, 480, LINEN), 700, 10, 480]]],
   [/shoe-bench-niche/, [[bag(), -135, 0, 460], [keys(), 195, 0, 460], [slippers("#8d8880"), -115, -300, 0, 2], [slippers("#d9a7a0"), 175, -300, 0, 2]]],
   [/slatted-gate/, [[mat(800, 480, "#6b6257", 16), 0, -330, 0]]],
