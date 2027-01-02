@@ -203,7 +203,7 @@
       "id": "room-3d-fitout",
       "name": "3D view: fit-out from the marked-up plan",
       "category": "Frontend — Pages & Navigation",
-      "description": "Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs from the entrance round to the living room: over the shelter door (one hollow leaf that opens together with the steel door), round the corner with a shoe bench facing the living room, and along the shelter wall. The TV sits flush in a 100 mm false wall that runs the whole length of its side, window to corner. The living and dining ceiling is a cove: a lowered border with downlights and a hidden warm light strip, its board shown only from inside (Walk through, Stand in it). Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, pole wardrobe, both bathrooms with window exhaust fans and a TOTO Washlet S5 (TCF34461GSG) on a close-coupled bowl, a floating sitting ledge in the master shower, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept.",
+      "description": "Around 130 pieces from the marked-up floor plan and the ID meeting, each at real size. Carpentry runs from the entrance round to the living room: over the shelter door (one hollow leaf that opens together with the steel door), round the corner with a shoe bench facing the living room, and along the shelter wall. The TV sits flush in a 100 mm false wall that runs the whole length of its side, window to corner. The living and dining ceiling is a cove: a lowered border with downlights and a hidden warm light strip, its board shown only from inside (Walk through, Stand in it). Also dining for 8, island with stools, kitchen run with a corner fan and exhaust trunking from the hood to the yard window, robot vacuum dock (Dreame X60 Master, no water tank) under the yard sink, a U of carpentry wardrobes and a vanity with a flip-up mirror beside the master bed under a false ceiling, both bathrooms with window exhaust fans, an electric tankless toilet with a waterproof power point and a shower with a lower floor behind a half wall (niche inside, glass on top), a floating sitting ledge in the master shower, bedroom 2 as a mahjong and gym room, bedroom 3 as a study with two adjustable desks on the right wall, aircon, lights and doors. No ceiling fans. Shelter door storage faces inside. Pieces the plan places go to its spots; anything moved since is kept.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -214,7 +214,7 @@
         "src/toilet3d.ts"
       ],
       "addedOn": "2026-12-24",
-      "notes": "Positions are scaled off the drawing (≈); each piece says whether it's from the plan, the notes or a guess. The Washlet's bowl (TOTO C769CESI) is assumed; its curves are by eye."
+      "notes": "Positions are scaled off the drawing (≈); each piece says whether it's from the plan, the notes or a guess. The electric toilet is a stand-in, not a shop's model."
     },
     {
       "id": "room-3d-wind",
@@ -3421,6 +3421,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "3D view: tall unit at the kitchen entrance with the fridge after it; master bedroom U of carpentry wardrobes and a vanity beside the bed, with a false ceiling; both showers get a half wall with a niche, glass on top and a lower floor; electric toilets with a waterproof power point."
+    },
     {
       "date": "2027-01-02",
       "summary": "Brief tab: each room is its own card with a coloured header, icon and count."

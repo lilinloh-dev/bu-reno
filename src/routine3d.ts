@@ -36,13 +36,13 @@ const shower = (id: string, label: string, bath: string): Activity => ({ id, ico
 const basin = (id: string, label: string, bath: string): Activity => ({ id, icon: "🪥", label, pose: "brush", single: true, at: [`:${bath}-vanity-with-integrated-sink`], spot: inFront(280) });
 
 export const ACTIVITIES: Activity[] = [
-  { id: "sleep", icon: "😴", label: "Asleep", pose: "lie", seat: 625, at: [":bed"], find: /\bbed\b(?! side| bench)/i, spot: (p, w) => ({ stand: [-150, side(w) * (p.d / 2 + 260)], hips: [-20, side(w) * 440], face: [-1, 0] }) },
-  { id: "wake", icon: "🥱", label: "Wake up", pose: "sit", seat: 560, at: [":bed"], find: /\bbed\b(?! side| bench)/i, spot: (p, w) => ({ stand: [-150, side(w) * (p.d / 2 + 260)], hips: [-150, side(w) * (p.d / 2 - 90)], face: [0, side(w)] }) },
+  { id: "sleep", icon: "😴", label: "Asleep", pose: "lie", seat: 625, at: [":bed"], find: /\bbed\b(?! side| bench)/i, spot: (p, w) => ({ stand: [-700, side(w) * (p.d / 2 + 260)], hips: [-20, side(w) * 440], face: [-1, 0] }) },
+  { id: "wake", icon: "🥱", label: "Wake up", pose: "sit", seat: 560, at: [":bed"], find: /\bbed\b(?! side| bench)/i, spot: (p, w) => ({ stand: [-700, side(w) * (p.d / 2 + 260)], hips: [-700, side(w) * (p.d / 2 - 90)], face: [0, side(w)] }) },
   { id: "curtains", icon: "🌤", label: "Open the bedroom curtains", pose: "reach", at: [":blackout-curtain"], own: "until", spot: inFront(240) },
   toilet("toilet-master", "Toilet, master bath", "master"), toilet("toilet-common", "Toilet, common bath", "common"),
   basin("brush-master", "Brush teeth, master bath", "master"), basin("brush-common", "Brush teeth, common bath", "common"),
   shower("shower-master", "Shower, master bath", "master"), shower("shower-common", "Shower, common bath", "common"),
-  { id: "dress", icon: "👕", label: "Get dressed", pose: "dress", dressed: true, at: [":pole-system-wardrobe-outer-wall"], spot: (p, w) => ({ stand: [-p.w / 2 - 420, side(w) * 350], face: [1, 0] }) },
+  { id: "dress", icon: "👕", label: "Get dressed", pose: "dress", dressed: true, at: [":master-wardrobe-outer-wall"], spot: (p, w) => ({ stand: [-p.w / 2 - 420, 150 + side(w) * 220], face: [1, 0] }) },
   { id: "dressing-table", icon: "💄", label: "Get ready at the dressing table", pose: "brush", seat: 450, single: true, at: [":dressing-stool"], spot: () => ({ stand: [0, -430], hips: [0, 0], face: [0, 1] }) },
   { id: "coffee", icon: "☕", label: "Make coffee", pose: "reach", single: true, at: [":coffee-machine"], spot: (p) => ({ stand: [-p.w / 2 - 500, 0], face: [1, 0] }) },
   { id: "cook", icon: "🍳", label: "Cook at the hob", pose: "reach", single: true, at: [":hob"], spot: atCounter },

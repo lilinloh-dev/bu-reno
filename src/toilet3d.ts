@@ -1,16 +1,8 @@
 import type { Part } from "./furniture3d";
 
-/**
- * TOTO Washlet S5, TCF34461GSG (382 × 533 × 139 mm, the shops' listed size), on a close-coupled bowl.
- *
- * The Washlet is only the seat, so the bowl under it is one it's sold with in Singapore: TOTO C769CESI, 396 × 700 × 748 mm.
- * The overall sizes are the shops'; the rim's height and the curves are by eye, not from TOTO's drawings.
- */
-export const WASHLET_S5 = { w: 382, d: 533, h: 139 };
-export const TOILET = { w: 396, d: 700, h: 748 };
-
-const WHITE = "#f5f4f1", SEAT = "#fbfaf8", SHADE = "#dfe0de", STEEL = "#b9bcc0";
-const BACK = -TOILET.d / 2, FRONT = TOILET.d / 2, RIM = 385;
+const TOILET = { d: 700 };
+const WHITE = "#f5f4f1", SEAT = "#fbfaf8";
+const BACK = -TOILET.d / 2, FRONT = TOILET.d / 2;
 
 type P2 = [number, number];
 /** A D from above: straight back and sides, then a rounded front that starts `nose` short of its tip. */
@@ -25,30 +17,21 @@ const flat = (outline: P2[], z0: number, z1: number, color: string, more: Partia
   return { x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y), z0, z1, color, rough: 0.2, shape: "prismZ", outline, ...more };
 };
 
-/** Its parts, tank against the wall along -y and seat facing +y. The lid lifts when tapped. */
-export function washletS5Parts(): Part[] {
-  const out: Part[] = [];
-  // Bowl: a skirted foot widening to the rim, hollow from 200 up.
-  const LAYERS = 28, step = RIM / LAYERS;
+/** An electric one-piece bowl with no tank (400 × 700, about 510 high): a stand-in, not a shop's model. Back to the wall along -y; the lid lifts when tapped. */
+export function smartToiletParts(): Part[] {
+  const out: Part[] = [], HALF = 200, R = 400, LAYERS = 28, step = R / LAYERS, hinge = -95;
+  // A straight skirted body, hollow from 200 up.
   for (let i = 0; i < LAYERS; i++) {
-    const t = (i + 0.5) / LAYERS, out1 = t ** 1.8, z = i * step, k = Math.max(0, (z - 200) / (RIM - 200));
-    const inside = Math.sqrt(k);
-    out.push(flat(dee(122 + 63 * out1, BACK + 10, 215 + 125 * out1, 150 + 40 * out1), z, z + step, WHITE,
-      z > 200 ? { hole: oval(55 + 80 * inside, 65 + 100 * inside, 95 + 35 * inside) } : {}));
+    const t = (i + 0.5) / LAYERS, wide = Math.sqrt(t), z = i * step, k = Math.sqrt(Math.max(0, (z - 200) / (R - 200)));
+    out.push(flat(dee(150 + 46 * wide, BACK, 255 + 90 * wide, 190), z, z + step, WHITE, z > 200 ? { hole: oval(55 + 80 * k, 65 + 100 * k, 95 + 35 * k) } : {}));
   }
   out.push(flat(oval(70, 85, 100), 212, 216, "#cfe0e6", { rough: 0.05 }));
-  // Tank, its lid and the flush button.
-  out.push({ x0: -188, x1: 188, y0: BACK, y1: -190, z0: RIM - 25, z1: 716, color: WHITE, shape: "round", r: 24, rough: 0.2 });
-  out.push({ x0: -198, x1: 198, y0: BACK, y1: -184, z0: 714, z1: 745, color: WHITE, shape: "round", r: 12, rough: 0.2 });
-  out.push({ x0: -24, x1: 24, y0: -291, y1: -243, z0: 744, z1: TOILET.h, color: STEEL, shape: "cylZ", rough: 0.3, metal: 0.4 });
-
-  // Washlet: the housing at the back with the heater and nozzle, the seat, and the lid sloping down to the front.
-  const W = WASHLET_S5.w / 2, back = FRONT - WASHLET_S5.d, hinge = -45, top = RIM + WASHLET_S5.h;
-  const side: P2[] = [[back, RIM], [hinge, RIM], [hinge, RIM + 82], [hinge - 45, RIM + 118], [hinge - 85, top], [back + 14, top], [back, top - 14]];
-  out.push({ x0: -W, x1: W, y0: back, y1: hinge, z0: RIM, z1: top, color: SEAT, shape: "prismX", outline: side, rough: 0.25 });
-  out.push({ x0: W - 1, x1: W + 0.5, y0: hinge - 75, y1: hinge - 25, z0: RIM + 28, z1: RIM + 40, color: SHADE });
-  out.push(flat(dee(W - 3, hinge, FRONT - 4, 190), RIM + 6, RIM + 34, SEAT, { hole: oval(118, 150, 125), rough: 0.25 }));
-  const lid = { id: "lid", x: 0, y: hinge, tip: RIM + 62, swing: -97 };
-  out.push(flat(dee(W, hinge + 2, FRONT, 192), RIM + 44, RIM + 66, SEAT, { tilt: -2.5, rough: 0.25, door: lid }));
+  // The housing with the heater, pump and nozzle, its display, and the side buttons.
+  const top = 512, side: P2[] = [[BACK, R], [hinge, R], [hinge, R + 62], [hinge - 40, top - 8], [hinge - 60, top], [BACK + 14, top], [BACK, top - 14]];
+  out.push({ x0: -HALF, x1: HALF, y0: BACK, y1: hinge, z0: R, z1: top, color: SEAT, shape: "prismX", outline: side, rough: 0.2 });
+  out.push({ x0: -45, x1: 45, y0: -250, y1: -222, z0: top, z1: top + 1, color: "#8fd0e0", glow: 0.8 });
+  out.push({ x0: HALF, x1: HALF + 2, y0: -230, y1: -130, z0: R + 30, z1: R + 62, color: "#2b2b2e", rough: 0.2 });
+  out.push(flat(dee(HALF - 6, hinge, FRONT - 6, 200), R + 4, R + 28, SEAT, { hole: oval(118, 150, 120), rough: 0.25 }));
+  out.push(flat(dee(HALF - 2, hinge + 2, FRONT, 202), R + 34, R + 56, SEAT, { rough: 0.25, door: { id: "lid", x: 0, y: hinge, tip: R + 56, swing: -97 } }));
   return out;
 }

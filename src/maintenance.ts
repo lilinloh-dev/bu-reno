@@ -32,7 +32,7 @@ const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0]
 const ring = (p: Pt[]): Pt[] => [...p, p[0]];
 const FLOORS = { [K]: rect(4647, 7090, 8600, 9652), [MB]: rect(10991, 5235, 13240, 6979), [CB]: rect(8862, 5235, 10900, 6979), [E]: rect(2600, 6840, 4405, 8322) };
 const YARD: Pt[] = [[8699, 7090], [9194, 7090], [9194, 7347], [10072, 7347], [10072, 9508], [9194, 9508], [9194, 9652], [8699, 9652]];
-const COMMON_KERB: Pt[] = [[10150, 6979], [10150, 6085], [10900, 6085]], MASTER_KERB: Pt[] = [[12400, 5235], [12400, 6979]];
+const COMMON_KERB: Pt[] = [[10185, 6979], [10185, 6060], [10900, 6060]], MASTER_KERB: Pt[] = [[12485, 5235], [12485, 6979]];
 const DOORS: { room: string; line: Pt[] }[] = [
   { room: B2, line: [[7496, 3936], [8513, 3936]] }, { room: B3, line: [[8804, 3936], [9811, 3936]] }, { room: M, line: [[10260, 4046], [10260, 5048]] },
   { room: CB, line: [[8912, 5185], [9907, 5185]] }, { room: MB, line: [[11490, 5185], [12402, 5185]] },
@@ -85,14 +85,14 @@ export const SPOTS = {
   ] },
   washer: { label: "Washer-dryer", shapes: [{ room: Y, area: rect(9450, 8888, 10072, 9508) }] },
   dishwasher: { label: "Dishwasher", shapes: [{ room: K, area: rect(7152, 9025, 7748, 9640) }] },
-  fridge: { label: "Fridge", shapes: [{ room: K, area: rect(4702, 7194, 5418, 8106) }] },
+  fridge: { label: "Fridge", shapes: [{ room: K, area: rect(4702, 7353, 5418, 8265) }] },
   oven: { label: "Oven", shapes: [{ room: K, area: rect(7999, 7320, 8595, 7915) }] },
   microwave: { label: "Microwave & air fryer", shapes: [{ room: K, area: rect(8040, 7480, 8555, 7890) }] },
   pantry: { label: "Pantry & coffee counter", shapes: [{ room: L, area: rect(7980, 5183, 8600, 7052) }] },
   coffee: { label: "Coffee machine", shapes: [{ room: L, area: rect(8130, 6480, 8540, 6780) }] },
   waterFilter: { label: "Water filter", shapes: [{ room: K, area: rect(8230, 9400, 8480, 9640) }] },
   sinkBowls: { label: "Sinks & basins", shapes: [{ room: K, area: rect(7820, 9130, 8520, 9530) }, { room: Y, area: rect(8760, 9110, 9200, 9440) }, { room: MB, area: rect(11041, 5370, 11331, 5950) }, { room: CB, area: rect(9010, 6579, 9590, 6869) }] },
-  showerGlass: { label: "Shower screens", shapes: [{ room: MB, line: MASTER_KERB }, { room: CB, line: COMMON_KERB }] },
+  showerGlass: { label: "Shower screens", shapes: [{ room: MB, line: [[12435, 5880], [12435, 6979]] }, { room: CB, line: [[10135, 6300], [10135, 6979]] }] },
   showerHeads: { label: "Shower heads", shapes: [{ room: MB, dot: [12930, 6420] }, { room: CB, dot: [10590, 6600] }] },
   heaters: { label: "Water heaters", shapes: [{ room: MB, area: rect(13120, 5835, 13247, 6065) }, { room: CB, area: rect(10780, 6135, 10907, 6365) }] },
   mirrors: { label: "Mirrors", shapes: [{ room: MB, line: [[11015, 5318], [11015, 6002]] }, { room: CB, line: [[8958, 6955], [9642, 6955]] }, { room: M, line: [[12510, 5110], [13010, 5110]] }, { room: B2, line: [[5900, 3870], [7400, 3870]] }] },
@@ -107,7 +107,7 @@ export const SPOTS = {
     { room: L, area: rect(255, 1870, 5650, 2470) }, { room: L, area: rect(355, 6540, 2870, 6840) }, { room: B3, area: rect(8711, 500, 9011, 2800) },
   ] },
   bed: { label: "Bed & mattress", shapes: [{ room: M, area: rect(12455, 996, 14565, 2996) }] },
-  wardrobe: { label: "Wardrobe", shapes: [{ room: M, area: [[14020, 3060], [14560, 3060], [14560, 5125], [13120, 5125], [13120, 4580], [14020, 4580]] }] },
+  wardrobe: { label: "Wardrobe", shapes: [{ room: M, area: [[14020, 3510], [14560, 3510], [14560, 5130], [12450, 5130], [12450, 4590], [14020, 4590]] }] },
   desks: { label: "Desks & chairs", shapes: [{ room: B3, area: rect(10320, 500, 11565, 3720) }] },
   gym: { label: "Gym corner", shapes: [{ room: B2, area: rect(5760, 2080, 7450, 3870) }, { room: B2, area: rect(5760, 950, 6120, 2000) }] },
   curtains: { label: "Curtains", shapes: [{ room: L, line: [[420, 1930], [4420, 1930]] }, { room: B2, line: [[6270, 400], [8105, 400]] }, { room: B3, line: [[9550, 400], [11310, 400]] }, { room: M, line: [[12620, 400], [14430, 400]] }] },
@@ -198,7 +198,7 @@ export const STARTERS: MaintenanceTask[] = [
   task("trapseal", "maintenance", "Bathrooms", "weekly", "Water down little-used traps", "A cup of water keeps the seal that blocks smells and roaches.", ["floorTraps"]),
   task("showerhead", "maintenance", "Bathrooms", "quarterly", "Descale shower heads", "Rub the nozzles. Soak off limescale and rinse; go gentle on black finishes.", ["showerHeads"]),
   task("bathseal", "maintenance", "Bathrooms", "quarterly", "Silicone round basins & screens", "Look for gaps or black mould. Cut out and redo if it won't clean.", ["showerGlass", "underSinks"]),
-  task("cistern", "maintenance", "Bathrooms", "halfyearly", "Test toilets for a silent leak", "Food colouring in the cistern: colour in the bowl after 15 minutes means a leak.", ["toilets"]),
+  task("cistern", "maintenance", "Bathrooms", "halfyearly", "Test toilets for a silent leak", "Dry the bowl above the water line: wet streaks 15 minutes later mean a leak.", ["toilets"]),
   task("heater", "maintenance", "Bathrooms", "yearly", "Check the water heaters", "Look for rust, drips, scorch marks or odd noises. Call an electrician if you find any.", ["heaters"]),
   task("screenhinge", "maintenance", "Bathrooms", "halfyearly", "Shower screen hardware", "Check hinges, brackets and glass edges for looseness or chips.", ["showerGlass"]),
   task("heateroff", "prevention", "Bathrooms", "always", "Switch heaters off after use", "Saves power and wear.", ["heaters"]),

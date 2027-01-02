@@ -33,7 +33,10 @@ export type RoomShape = {
   /** Rough furniture from the room's ideas, for scale. */
   furniture?: Block[];
   notes?: string[];
+  /** The part of its floor that's SHOWER_DROP lower. */ drop?: { x0: number; y0: number; x1: number; y1: number };
 };
+/** How much lower the shower floors are, mm. */
+export const SHOWER_DROP = 50;
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const LINEN = "#efe8da";
@@ -114,8 +117,8 @@ export const ROOMS3D: Record<string, RoomShape> = {
   r_service_yard: { outline: FLAT.holes[6], floor: "yard", size: { x0: 8699, y0: 7090, x1: 10072, y1: 9652 }, eye: { x: 8800, y: 8300, look: 90 } },
   r_bedroom_2: { outline: FLAT.holes[0], floor: "vinyl", eye: { x: 8100, y: 3600, look: 320 } },
   r_bedroom_3: { outline: FLAT.holes[1], floor: "vinyl", eye: { x: 9300, y: 3600, look: 35 } },
-  r_common_bathroom: { outline: FLAT.holes[4], floor: "bath", eye: { x: 9400, y: 5420, look: 160 } },
-  r_master_bathroom: { outline: FLAT.holes[3], floor: "bath", eye: { x: 11950, y: 5420, look: 200 } },
+  r_common_bathroom: { outline: FLAT.holes[4], floor: "bath", drop: { x0: 10185, y0: 6060, x1: 10900, y1: 6979 }, eye: { x: 9400, y: 5420, look: 160 } },
+  r_master_bathroom: { outline: FLAT.holes[3], floor: "bath", drop: { x0: 12485, y0: 5235, x1: 13240, y1: 6979 }, eye: { x: 11950, y: 5420, look: 200 } },
   r_master_bedroom: {
     outline: FLAT.holes[2],
     floor: "vinyl",

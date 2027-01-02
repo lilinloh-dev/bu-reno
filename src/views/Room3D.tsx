@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { m } from "../plan";
-import { FLAT, NOTES, openingsFor, ROOMS3D, roomSize, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
+import { FLAT, NOTES, openingsFor, ROOMS3D, roomSize, SHOWER_DROP, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
 import { isGuest, save, saveHome, uid, useApp } from "../store";
 import { clampPlace, footprint, furnitureOf, gaps, isConfirmed, itemOf, listName, type Dims, type Part, type Piece } from "../furniture3d";
 import { downloadDxf3d, label, partGeometry } from "../mesh3d";
@@ -308,7 +308,22 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   const floors = floorMaterials(vinyl);
   const setFloor = (f: Floor) => { if (f === vinyl) return; vinyl = f; floors.vinyl.map?.dispose(); floors.vinyl.map = plankTexture(f); floors.vinyl.roughness = f.rough; };
   for (const [id, r] of flat ? Object.entries(ROOMS3D) : [[focus, room!] as const]) {
-    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(r.outline)), floors[r.floor]);
+    const shape = shapeOf(r.outline);
+    if (r.drop) {
+      // The shower's floor, lower than the rest, and the steps down to it.
+      const { x0, y0, x1, y1 } = r.drop, box: Pt[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], deep = SHOWER_DROP / 1000;
+      shape.holes.push(new THREE.Path(shapeOf(box).getPoints()));
+      const low = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(box)), floors[r.floor]);
+      low.rotation.x = -Math.PI / 2; low.position.y = -deep; low.receiveShadow = true;
+      scene.add(low);
+      const step = new THREE.MeshStandardMaterial({ color: "#aaa69d", roughness: 0.6, side: THREE.DoubleSide });
+      box.forEach((a, i) => {
+        const c = box[(i + 1) % 4], side = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(c[0] - a[0], c[1] - a[1]) / 1000, deep), step), mid = P((a[0] + c[0]) / 2, (a[1] + c[1]) / 2);
+        side.position.set(mid.x, -deep / 2, mid.z); side.rotation.y = a[0] === c[0] ? Math.PI / 2 : 0;
+        scene.add(side);
+      });
+    }
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), floors[r.floor]);
     mesh.rotation.x = -Math.PI / 2;
     mesh.receiveShadow = true;
     scene.add(mesh);

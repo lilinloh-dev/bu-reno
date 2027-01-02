@@ -118,9 +118,9 @@ export function parseSize(text: string | undefined, p?: Pick<Product, "kind" | "
  * or taken out, even while still being considered, so you can see how they'd look.
  */
 const MODELLED: { match: RegExp; dims: Dims; parts: (dims: Dims) => Part[]; start: Place3D }[] = [
-  // Against the kitchen's left wall by the dining opening, where the tour photos show a power point: 5 cm behind
-  // it, and 10 cm to the end wall for the right-hand door's hinge.
-  { match: /RS90F65D3F/i, dims: RS90F, parts: rs90fParts, start: { room: "r_kitchen", x: 5060, y: 7650, rot: 270 } },
+  // Against the kitchen's left wall, after the tall unit at the entrance: 5 cm behind it, 6 cm either side. Its front
+  // stands 12 cm proud of the tall unit, which clears the right-hand door's hinge.
+  { match: /RS90F65D3F/i, dims: RS90F, parts: rs90fParts, start: { room: "r_kitchen", x: 5060, y: 7809, rot: 270 } },
   // The service yard's bottom right corner, as on our marked-up plan: under the worktop, 5 cm behind it for the hoses.
   { match: /WD12BB944/i, dims: WD12BB, parts: wd12bbParts, start: { room: "r_service_yard", x: 9762, y: 9110, rot: 180 } },
 ];
@@ -298,7 +298,7 @@ function libPiece(key: string, i: LibItem, place: Place3D): Piece {
 /** Pieces of the plan that stand for an item on the Buy list: the piece's label, and the item's name, brand and model. */
 const ON_LIST: [RegExp, RegExp][] = [
   [/^Shark TurboBlade/, /TF200|turboblade/i], [/" TV$/, /^TV\b/i], [/^Built-in oven$/, /^oven\b/i], [/^Aircon: /, /^air-?con/i], [/water heater$/, /^water heater/i], [/^Wi-Fi router$/, /^wi-?fi router/i],
-  [/^CCTV/, /^CCTV/i], [/^Dreame/, /dreame|robot/i], [/slatted gate$/, /\bgate\b/i], [/bath door$/, /^toilet door/i], [/^(Master smart|Common) toilet$/, /washlet|TCF34461/i], [/^(Master|Common) vanity/, /^basin\b/i], [/king bed/i, /^bed\b(?! size)/i],
+  [/^CCTV/, /^CCTV/i], [/^Dreame/, /dreame|robot/i], [/slatted gate$/, /\bgate\b/i], [/bath door$/, /^toilet door/i], [/^(Master smart|Common) toilet$/, /smart toilet(?! seat)|toilet bowl/i], [/^(Master|Common) vanity/, /^basin\b/i], [/king bed/i, /^bed\b(?! size)/i],
 ];
 const plain = (t: string) => t.replace(/[:(].*$/, "").replace(/\s*\d+$/, "").trim().toLowerCase();
 /** What to call a piece on the Buy list for it to be found: its label without its place, size or number. */

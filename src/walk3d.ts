@@ -77,7 +77,7 @@ const SQUEEZE = 80; // how close you'd brush past a toilet or a glass edge to ge
 /** Whether someone can stand at a point without touching a wall, furniture or a glass screen. */
 export function standable(furniture: Piece[], yardOpen: boolean) {
   const ways = yardOpen ? DOORWAYS.open : DOORWAYS.hdb;
-  const solid = furniture.filter((p) => p.h >= FLAT_ENOUGH && !p.passable && (p.z0 ?? 0) <= HEAD).map((p) => { const f = footprint(p); return [p.x - f.w / 2, p.y - f.d / 2, p.x + f.w / 2, p.y + f.d / 2, /toilet/i.test(p.key) ? SQUEEZE : BODY_FURNITURE]; });
+  const solid = furniture.filter((p) => p.h >= FLAT_ENOUGH && !p.passable && (p.z0 ?? 0) <= HEAD).map((p) => { const f = footprint(p); return [p.x - f.w / 2, p.y - f.d / 2, p.x + f.w / 2, p.y + f.d / 2, /toilet|half-wall/.test(p.key) ? SQUEEZE : BODY_FURNITURE]; });
   // What you pass through when walking by hand (shower screens, but not doors, which open) is still gone round here.
   for (const p of furniture) if (p.passable) for (const b of p.parts) {
     if (b.door || b.z1 < 500 || b.z0 > HEAD) continue;

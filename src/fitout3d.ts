@@ -4,7 +4,8 @@ import { PIPES } from "./pipes3d";
 import { MONOGRAM } from "./monogram";
 import { HEATER_LABEL, HEATER_PAGE, heaterColour, heaterParts } from "./heater3d";
 import type { Part, Piece } from "./furniture3d";
-import { washletS5Parts } from "./toilet3d";
+import { SHOWER_DROP } from "./model3d";
+import { smartToiletParts } from "./toilet3d";
 
 /**
  * The fit-out in the 3D view: what's drawn on our marked-up HDB plan (24 Dec 2026), piece by piece, so each can be
@@ -241,7 +242,22 @@ const shower = (): Part[] => [
 /** An instant water heater. */
 const heater = (): Part[] => [b(-115, 115, -45, 45, 1250, 1620, WHITE, { shape: "round", r: 20, rough: 0.3 }), b(-22, 22, 42, 52, 1310, 1354, STEEL, { shape: "cylY" })];
 const dispensers = (n: number): Part[] => Array.from({ length: n }, (_, i) => { const x = (i - (n - 1) / 2) * 90; return b(x - 36, x + 36, -45, 45, 1080, 1280, i % 2 ? "#3a393a" : BLACK, { shape: "round", r: 14, rough: 0.5 }); });
-const trap = (): Part[] => [b(-75, 75, -75, 75, 0, 6, STEEL, { metal: 0.4, rough: 0.4 }), ...[-40, -13, 14, 41].map((x) => b(x - 5, x + 5, -60, 60, 6, 8, BLACK))];
+const trap = (z = 0): Part[] => [b(-75, 75, -75, 75, z, z + 6, STEEL, { metal: 0.4, rough: 0.4 }), ...[-40, -13, 14, 41].map((x) => b(x - 5, x + 5, -60, 60, z + 6, z + 8, BLACK))];
+/** A 1.2 m tiled wall, 100 thick, along the left of a shower from x, with a niche n (plan y) in its shower side and fixed glass on top. */
+const halfWall = (x: number, y0: number, y1: number, n: [number, number]): Part[] => {
+  const TILE = "#d3d0c9", CAP = "#f0ece4", m: More = { rough: 0.5 }, N0 = 780, N1 = 1080, back = x + 25, side = x + 100;
+  return [
+    b(x, side, y0, y1, -SHOWER_DROP, N0, TILE, m), b(x, side, y0, y1, N1, 1180, TILE, m), b(x, side, y0, n[0], N0, N1, TILE, m), b(x, side, n[1], y1, N0, N1, TILE, m), b(x, back, n[0], n[1], N0, N1, "#bdb8ae", m),
+    b(back, side + 2, n[0], n[1], N0, N0 + 12, CAP, m), b(x - 4, side + 4, y0 - 4, y1, 1180, 1200, CAP, m),
+    b(x + 45, x + 55, y0, y1, 1200, 2060, GLASS, { opacity: 0.35, rough: 0.05 }), b(x + 40, x + 60, y0 - 4, y0 + 10, 1200, 2075, BLACK), b(x + 40, x + 60, y0, y1, 2060, 2075, BLACK), b(x + 40, x + 60, y0, y1, 1200, 1212, BLACK),
+  ];
+};
+const halfNote = "1.2 m tiled wall with a niche on the shower side (about 300 high, 75 deep) and fixed glass on top, up to 2.06 m. The niche is in this new wall, so HDB's walls aren't hacked";
+/** A switched 13 A point under a clear flip-up cover, its back to the wall at y = 0. */
+const wetSocket = (): Part[] => [
+  b(-80, 80, 0, 14, 545, 655, "#d7d8d8", { shape: "round", r: 6, rough: 0.4 }), b(-62, 62, 14, 20, 560, 640, WHITE), b(-8, 8, 20, 22, 618, 630, BLACK), ...[-14, 6].map((x) => b(x, x + 8, 20, 22, 592, 598, BLACK)), b(34, 50, 20, 25, 590, 612, "#eceae6"), b(38, 46, 20, 22, 620, 626, "#c0392b", { glow: 0.6 }),
+  b(-74, 74, 14, 62, 551, 649, "#dfe9ee", { shape: "round", r: 8, opacity: 0.35, rough: 0.1 }), b(-80, 80, 0, 30, 655, 667, "#8d8f91"),
+];
 const windowFan = (): Part[] => [b(-150, 150, -40, 40, 1940, 2240, WHITE, { shape: "round", r: 12 }), b(-125, 125, 38, 46, 1965, 2215, "#6f7274", { shape: "cylY" }), ...[0, 1, 2].map((k) => b(-120, 120, 46, 50, 2015 + k * 70, 2025 + k * 70, WHITE))];
 /** A row of clothes on hangers under a rail along x. */
 const clothes = (x0: number, x1: number, y0: number, y1: number, top: number, drop: number): Part[] => {
@@ -398,7 +414,7 @@ function build(): Piece[] {
   ]);
 
   // ── Kitchen ────────────────────────────────────────────────────────────────
-  plan(K, "Side pull-out by the fridge", { cat: "Kitchen", src: "meeting", note: "200 wide; helps the fridge door open" }, cabinet(4647, 5297, 8120, 8320, 0, 2100, "right", 1, { pull: true, color: CREAM }));
+  plan(K, "Tall unit at the kitchen entrance", { cat: "Kitchen", src: "meeting", note: "200 wide pull-out, the first thing as you come in, with the fridge after it. About 60 is left each side of the fridge: check its doors and drawers still open fully next to the counter" }, cabinet(4647, 5297, 7094, 7294, 0, 2000, "right", 1, { pull: true, color: CREAM }));
   plan(K, "Corner base cabinets", { cat: "Kitchen", src: "plan" }, [...cabinet(4647, 5247, 8324, 9032, 0, TOP - TH, "right", 1, { rows: 3, drawers: true }), b(4647, 5227, 9032, 9652, 90, TOP - TH, OAK_DARK), b(4647, 5267, 8324, 9652, TOP - TH, TOP, STONE, SLAB)]);
   plan(K, "Drawers beside the hob", { cat: "Kitchen", src: "plan" }, [...cabinet(5270, 6100, 9052, 9652, 0, TOP - TH, "up", 1, { rows: 3, drawers: true }), b(5267, 6100, 9032, 9652, TOP - TH, TOP, STONE, SLAB)]);
   plan(K, "Hob", { cat: "Appliances", src: "plan", note: "780 wide, over the pot drawers" }, [
@@ -426,7 +442,7 @@ function build(): Piece[] {
   const splash = { cat: "Kitchen", src: "guess", quiet: true, note: "12 mm sintered stone to match the worktop, from it up to the upper cabinets and hood. Plan the power points before it's cut; ask if it can go over HDB's wall tiles" } as const;
   plan(K, "Stone wall behind the hob and sink", splash, [b(4647, 8600, 9640, 9652, TOP, 1500, STONE, SLAB), b(6050, 6950, 9640, 9652, 1500, 1680, STONE, SLAB)]);
   plan(K, "Stone wall at the corner counter", splash, [b(4647, 4659, 8324, 9640, TOP, 1500, STONE, SLAB)]);
-  at(K, "Corner fan", { cat: "Aircon & fans", src: "plan", note: "16 inch, in the ceiling corner over the fridge, blowing across the kitchen" }, 4895, 7338, 315, cornerFan());
+  at(K, "Corner fan", { cat: "Aircon & fans", src: "plan", note: "16 inch, in the ceiling corner over the tall unit, blowing across the kitchen" }, 4895, 7338, 315, cornerFan());
 
   // The island: 1.5 m, 800 deep, rounded at the free end, with a 250 overhang for the stools.
   const isl = (x0: number, r: number, y0: number, y1: number): [number, number][] => [
@@ -492,46 +508,57 @@ function build(): Piece[] {
   ]);
 
   // ── Master bedroom ─────────────────────────────────────────────────────────
-  plan(M, "Pole-system wardrobe (outer wall)", { cat: "Carpentry", src: "plan", note: "560 deep, open frame on poles" }, [
-    ...[3060, 3750, 4500, 5095].map((y) => b(14040, 14070, y, y + 30, 0, 2600, BLACK)), ...[2050, 1050].map((z) => b(14290, 14315, 3070, 4550, z, z + 25, BLACK, { shape: "cylY" })), b(14020, 14560, 3060, 5125, 2150, 2175, OAK), b(14020, 14560, 3060, 5125, 250, 275, OAK),
-    ...clothesDown(14080, 14520, 3100, 3730, 2040, 850), ...clothesDown(14080, 14520, 3790, 4480, 1040, 650), ...clothesDown(14080, 14520, 3790, 4480, 2040, 750), b(14040, 14560, 4530, 5125, 700, 725, OAK), b(14040, 14560, 4530, 5125, 1400, 1425, OAK),
+  // A U beside the bed, open towards the foot: the vanity along the bed, wardrobes on the outer wall and along the bathroom wall.
+  const rail = (x0: number, x1: number, y0: number, y1: number, z: number, down: boolean) => b(x0, x1, y0, y1, z, z + 25, BLACK, { shape: down ? "cylY" : "cylX" });
+  plan(M, "Master wardrobe (outer wall)", { cat: "Carpentry", src: "guess", note: "540 deep, full height to the false ceiling, two carpentry swing doors; hanging inside. 1.09 m clear between it, the vanity and the other wardrobe" }, [
+    ...cabinet(14020, 14560, 3510, 4585, 0, 2400, "left", 2, { empty: true }), b(14040, 14560, 3510, 4585, 2400, 2500, CREAM), b(14050, 14550, 3530, 4565, 2100, 2118, OAK_DARK),
+    rail(14290, 14315, 3530, 4565, 2040, true), ...clothesDown(14090, 14510, 3550, 4030, 2040, 1100), ...clothesDown(14090, 14510, 4070, 4550, 2040, 850),
   ]);
-  plan(M, "Pole-system wardrobe (bath wall)", { cat: "Carpentry", src: "plan", note: "560 deep, turning the corner" }, [
-    ...[13130, 13960].map((x) => b(x, x + 30, 4600, 4630, 0, 2600, BLACK)), b(13120, 14010, 4580, 5130, 2150, 2175, OAK), ...cabinet(13120, 14010, 4590, 5130, 0, 760, "up", 2, { rows: 3, drawers: true }), b(13130, 14000, 4850, 4875, 2050, 2075, BLACK, { shape: "cylX" }), ...clothes(13180, 13950, 4640, 5090, 2060, 1100),
+  plan(M, "Master wardrobe (bath wall)", { cat: "Carpentry", src: "guess", note: "540 deep, full height, four carpentry swing doors, turning the corner; the corner is reached from the last door" }, [
+    ...cabinet(12450, 14010, 4590, 5130, 0, 2400, "up", 4, { empty: true }), b(14010, 14560, 4590, 5130, 0, 2400, OAK), b(12450, 14560, 4610, 5130, 2400, 2500, CREAM), b(12470, 13990, 4620, 5110, 2100, 2118, OAK_DARK),
+    rail(12470, 13220, 4850, 4875, 2040, false), ...clothes(12490, 13190, 4650, 5090, 2040, 1100), ...[500, 900, 1300, 1700].map((z) => b(13240, 13990, 4620, 5110, z, z + 18, OAK_DARK)),
   ]);
-  plan(M, "Wardrobe curtain", { cat: "Curtains & rugs", src: "meeting", quiet: true, note: "A curtain instead of wardrobe doors" }, [b(13970, 14000, 3060, 4560, 2560, 2585, WHITE), ...drape("y", 3060, 4560, 0.28, 13985, 20, 2560, LINEN, "wardrobe")]);
-  plan(M, "Dressing table (0.7 m)", { cat: "Furniture", src: "plan", note: "Beside the bathroom door, 450 deep" }, [
-    b(12410, 13110, 4685, 5135, 720, 750, OAK, { rough: 0.5 }), b(12420, 13100, 4695, 5130, 600, 720, CREAM), b(12420, 12450, 4695, 4725, 0, 600, OAK), b(13070, 13100, 4695, 4725, 0, 600, OAK), b(12420, 12450, 5100, 5130, 0, 600, OAK), b(13070, 13100, 5100, 5130, 0, 600, OAK),
+  plan(M, "Vanity and bedside table", { cat: "Carpentry", src: "guess", note: "One 1.46 m top beside the bed: bedside table with drawers at the headboard end, dressing table at the other. Its mirror is under the flip-up lid (tap it), so it never faces the bed when shut. It blocks the top half of this side of the bed, so you get out nearer the foot" }, [
+    b(13100, 14560, 3050, 3500, 720, 750, OAK, { rough: 0.5 }), b(13100, 13120, 3050, 3490, 0, 720, OAK), b(13120, 13940, 3050, 3062, 250, 720, OAK_DARK), ...cabinet(13940, 14560, 3050, 3490, 0, 720, "left", 1, { rows: 3, drawers: true }),
+    b(13220, 13840, 3075, 3460, 752, 766, CREAM, { door: { id: "mirror", x: 0, y: 3075, tip: 752, swing: -95 } }), b(13240, 13820, 3095, 3440, 750, 752, "#c9d6da", { metal: 0.6, rough: 0.05, door: { id: "mirror", x: 0, y: 3075, tip: 752, swing: -95 } }),
   ]);
-  plan(M, "Dressing mirror", { cat: "Furniture", src: "guess", quiet: true, note: "Faces up the room: check it doesn't reflect the bed" }, [b(12510, 13010, 5105, 5120, 950, 1550, WARM, { shape: "round", r: 7, glow: 0.8 }), b(12520, 13000, 5095, 5106, 960, 1540, "#c9d6da", { shape: "round", mirror: -1, r: 5, metal: 0.6, rough: 0.05 })]);
-  at(M, "Dressing stool", { cat: "Furniture", src: "plan", quiet: true }, 12760, 4480, 0, [b(-170, 170, -170, 170, 380, 450, FABRIC, { shape: "cylZ", rough: 0.95 }), b(-130, 130, -130, 130, 0, 380, OAK, { shape: "cylZ" })]);
+  at(M, "Dressing stool", { cat: "Furniture", src: "plan", quiet: true }, 13530, 3600, 180, [b(-170, 170, -170, 170, 380, 450, FABRIC, { shape: "cylZ", rough: 0.95 }), b(-130, 130, -130, 130, 0, 380, OAK, { shape: "cylZ" })]);
+  plan(M, "Bedroom false ceiling", { cat: "Ceiling & lights", src: "guess", quiet: true, passable: true, overhead: true, note: "Flat plasterboard, 100 lower than the slab (2.5 m under it), with a gap by the window that hides the curtain track. Check the height with your ID: the aircon needs its air gap under it" }, [
+    b(10319, 14565, 520, 5135, 2500, 2598, BOARD, { ...board, shape: "prismZ", outline: [[11667, 520], [14565, 520], [14565, 5135], [10319, 5135], [10319, 3985], [11667, 3985]] }),
+  ]);
+  plan(M, "Bedroom downlights", { cat: "Ceiling & lights", src: "guess", quiet: true, note: "Warm white, recessed in the false ceiling; none over the pillows. Put them on a dimmer" }, ([[12100, 1000], [12100, 2500], [13300, 850], [13300, 4050], [12100, 4050], [10950, 4560]] as const).flatMap(([x, y]) => [
+    b(x - 48, x + 48, y - 48, y + 48, 2496, 2500, WHITE, { shape: "cylZ" }), b(x - 36, x + 36, y - 36, y + 36, 2494, 2500, WARM, { shape: "cylZ", glow: 1 }),
+  ]));
   plan(M, "Blackout curtain", { cat: "Curtains & rugs", src: "plan", quiet: true, note: "Takes 50 of the 650 between the window and the bed" }, curtain(12620, 14430, 396, 20, 2450, "#a89f92"));
-  acAt(M, "Aircon: master bedroom", 11784, 3100, 270, aircon("12k", "System 2", "meeting", "; where the tour photos show it (≈)"));
+  acAt(M, "Aircon: master bedroom", 11784, 3100, 270, aircon("12k", "System 2", "meeting", "; where the tour photos show it (≈), lowered to leave about 90 under the false ceiling", 2110));
 
   // ── Bathrooms ──────────────────────────────────────────────────────────────
   at(MB, "Master vanity with integrated sink", { cat: "Bathroom", src: "plan", note: "800 × 450" }, 11216, 5660, 270, vanity(800, 450));
   at(MB, "Master bath mirror", { cat: "Bathroom", src: "meeting", quiet: true }, 11012, 5660, 270, mirror(330));
-  at(MB, "Master smart toilet", { cat: "Bathroom", src: "plan", note: "TOTO Washlet S5 (TCF34461GSG), a 382 × 533 mm seat, drawn on a TOTO C769CESI bowl. Needs a power point beside it. About 460 from its middle to the wall, 460 to the vanity" }, 11341, 6520, 270, washletS5Parts());
-  plan(MB, "Master shower screen and kerb", { cat: "Doors & screens", src: "plan", passable: true, note: "Fixed 1.1 m glass; the shower is about 840 wide" }, [b(12395, 12405, 5880, 6979, 60, 2060, GLASS, { opacity: 0.35, rough: 0.05 }), b(12390, 12410, 5870, 5885, 60, 2060, BLACK), b(12390, 12410, 5880, 6979, 2060, 2075, BLACK), b(12365, 12435, 5240, 6979, 0, 60, "#c4c3bf")]);
+  const bowlNote = "One-piece tankless smart toilet, 400 × 700 mm, a stand-in until you pick a model: heated seat, wash, dryer and auto flush. Check its pipe gap (set-out) and the water pressure it needs", powerNote = "Switched 13 A point under a flip-up waterproof cover, beside the bowl and about 600 up. A licensed electrician must confirm the spot and its RCD protection";
+  at(MB, "Master smart toilet", { cat: "Bathroom", src: "plan", note: `${bowlNote}. About 460 from its middle to the wall, 460 to the vanity` }, 11341, 6520, 270, smartToiletParts());
+  at(MB, "Master toilet power point", { cat: "Bathroom", src: "guess", quiet: true, note: powerNote }, 10991, 6240, 270, wetSocket());
+  plan(MB, "Master shower half wall and glass", { cat: "Doors & screens", src: "guess", note: `${halfNote}; the shower is about 755 wide inside` }, halfWall(12385, 5880, 6979, [6080, 6580]));
   at(MB, "Master rain shower", { cat: "Bathroom", src: "meeting" }, 13180, 6420, 90, shower());
   // Open underneath: HDB's floor trap is in this corner (it's in the tour photos).
-  plan(MB, "Shower sitting ledge", { cat: "Bathroom", src: "guess", note: "830 wide, 350 deep, seat 450 high, at the far end where the hand shower reaches. Open below so the floor trap still drains and can be cleaned; slope the top slightly to the front" }, [
-    b(12410, 13240, 6629, 6979, 400, 450, "#cfcac0", { shape: "round", r: 10, rough: 0.5 }), b(12435, 12475, 6650, 6979, 0, 400, "#cfcac0", { rough: 0.5 }), b(13215, 13240, 6660, 6979, 360, 400, BLACK),
+  plan(MB, "Shower sitting ledge", { cat: "Bathroom", src: "guess", note: "755 wide, 350 deep, seat 450 above the bathroom floor (500 above the shower's), at the far end where the hand shower reaches. Open below so the floor trap still drains and can be cleaned; slope the top slightly to the front" }, [
+    b(12485, 13240, 6629, 6979, 400, 450, "#cfcac0", { shape: "round", r: 10, rough: 0.5 }), b(12510, 12550, 6650, 6979, -SHOWER_DROP, 400, "#cfcac0", { rough: 0.5 }), b(13215, 13240, 6660, 6979, 360, 400, BLACK),
   ]);
   at(MB, "Master water heater", { cat: "Appliances", src: "meeting", quiet: true }, 13195, 5950, 90, heater());
   at(MB, "Master soap dispensers", { cat: "Bathroom", src: "meeting", quiet: true }, 13195, 6750, 90, dispensers(4));
   at(MB, "Exhaust fan: master bathroom window", { cat: "Aircon & fans", src: "plan", note: "300 × 300, in the top of the window" }, 11760, 6975, 180, windowFan());
-  at(MB, "Master shower floor trap", { cat: "Bathroom", src: "guess", quiet: true, passable: true }, 12980, 6800, 0, trap());
+  at(MB, "Master shower floor trap", { cat: "Bathroom", src: "guess", quiet: true, passable: true }, 12980, 6800, 0, trap(-SHOWER_DROP));
 
   at(CB, "Common vanity with integrated sink", { cat: "Bathroom", src: "plan", note: "800 × 450" }, 9300, 6754, 180, vanity(800, 450));
   at(CB, "Common bath mirror", { cat: "Bathroom", src: "meeting", quiet: true }, 9300, 6958, 180, mirror(330));
-  at(CB, "Common toilet", { cat: "Bathroom", src: "plan", note: "TOTO Washlet S5 (TCF34461GSG), a 382 × 533 mm seat, drawn on a TOTO C769CESI bowl. Needs a power point beside it. Kept at HDB's position" }, 10550, 5650, 90, washletS5Parts());
-  plan(CB, "Common shower screen and kerb", { cat: "Doors & screens", src: "plan", passable: true, note: "The shower is about 740 wide, with its floor trap inside the glass" }, [b(10145, 10155, 6060, 6979, 60, 2060, GLASS, { opacity: 0.35, rough: 0.05 }), b(10140, 10160, 6050, 6065, 60, 2060, BLACK), b(10140, 10160, 6060, 6979, 2060, 2075, BLACK), b(10115, 10185, 6060, 6979, 0, 60, "#c4c3bf"), b(10185, 10900, 6060, 6130, 0, 60, "#c4c3bf")]);
+  at(CB, "Common toilet", { cat: "Bathroom", src: "plan", note: `${bowlNote}. Kept at HDB's position` }, 10550, 5650, 90, smartToiletParts());
+  at(CB, "Common toilet power point", { cat: "Bathroom", src: "guess", quiet: true, note: `${powerNote}. On the side away from the shower` }, 10900, 5370, 90, wetSocket());
+  plan(CB, "Common shower half wall and glass", { cat: "Doors & screens", src: "guess", note: `${halfNote}; the shower is about 715 wide inside. Shorter than the old glass, for a 450 way in past the toilet` }, halfWall(10085, 6300, 6979, [6400, 6800]));
   at(CB, "Exhaust fan: common bathroom window", { cat: "Aircon & fans", src: "plan", note: "300 × 300, in the high window over the shower" }, 10500, 6975, 180, windowFan());
   at(CB, "Common rain shower", { cat: "Bathroom", src: "meeting" }, 10840, 6600, 90, shower());
   at(CB, "Common water heater", { cat: "Appliances", src: "meeting", quiet: true }, 10855, 6250, 90, heater());
   at(CB, "Common soap dispensers", { cat: "Bathroom", src: "meeting", quiet: true }, 10855, 6850, 90, dispensers(2));
-  at(CB, "Shower floor trap", { cat: "Bathroom", src: "plan", quiet: true, passable: true }, 10630, 6750, 0, trap());
+  at(CB, "Shower floor trap", { cat: "Bathroom", src: "plan", quiet: true, passable: true }, 10630, 6750, 0, trap(-SHOWER_DROP));
   at(CB, "Floor trap by the sink", { cat: "Bathroom", src: "plan", quiet: true, passable: true }, 9840, 6730, 0, trap());
 
   // ── Bedroom 2: mahjong by the window, gym by the left wall, a clear way in ──
