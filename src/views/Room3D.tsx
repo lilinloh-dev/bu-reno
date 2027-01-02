@@ -49,6 +49,8 @@ import { eyesIn, eyesOf, makeFigure } from "../person3d";
 import { COLOURS, doorsAt, floorPlan, personAt, planRoutine, playOn, routineOf, type Person, type Plan } from "../routine3d";
 import PlayBar from "./PlayBar";
 import RoutinePanel from "./RoutinePanel";
+import RomPanel from "./RomPanel";
+import { readRom, romDay, ROM_SPOTS, type RomSpot } from "../rom3d";
 import ChorePanel, { ChoreNow, type Round } from "./ChorePanel";
 import { canShow, planChore, roundOf, type Chore } from "../howto";
 import { allTasks, isLate } from "../maintenance";
@@ -798,7 +800,8 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       g.add(model);
       if (!used) body = null!;
     }
-    for (const { part: b, geo: merged, edges } of body ? mergeBoxes(p.parts) : []) {
+    if (p.small) for (const m of smallThings(p.parts)) { if (p.key === opts.selected) { const mat = m.material as THREE.MeshStandardMaterial; mat.emissive.set("#ff8a3d"); mat.emissiveIntensity = 0.18; } g.add(m); }
+    for (const { part: b, geo: merged, edges } of body && !p.small ? mergeBoxes(p.parts) : []) {
       const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.85, metalness: b.metal ?? 0 });
       if (b.shape === "lathe") mat.side = THREE.DoubleSide;
       if (b.skin) {
@@ -1022,6 +1025,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const toWindow = useRef<SunWindow | null>(null);
   /** Or to start from the lift. */
   const toLift = useRef(false);
+  /** Or from a spot for looking at the ROM. */
+  const toRom = useRef<RomSpot | null>(null);
   const [arrange, setArrange] = useState(!!piece);
   /** The doors layer: the floor each door needs, what hits what, and the clash picked out of its list. */
   const [doorsOn, setDoorsOn] = useState(false);
@@ -1052,11 +1057,18 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   /** Whether the ruler catches on corners and edges. */
   const [snap, setSnap] = useState(() => localStorage.getItem("reno.3dSnap") !== "off");
   useEffect(() => { localStorage.setItem("reno.3dSnap", snap ? "on" : "off"); }, [snap]);
-  const inView = useMemo(() => furniture.placed.filter((p) => flat || walk || p.room === focus), [furniture, flat, walk, focus]);
+  /** Our ROM at home: a layer over the flat, with as much of our own layout as it leaves on show. The routine is for every other day. */
+  const [rom, setRom] = useState(readRom);
+  useEffect(() => { localStorage.setItem("reno.3dRom", JSON.stringify(rom)); }, [rom]);
+  const [romOpen, setRomOpen] = useState(false);
+  const romOn = rom.on && !routineOn && !isGuest();
+  const day = useMemo(() => (romOn ? romDay(rom, furniture.placed, off, home.layout3d ?? {}) : null), [romOn, rom, furniture, off, home.layout3d]);
+  const standing = day?.pieces ?? furniture.placed;
+  const inView = useMemo(() => standing.filter((p) => flat || walk || p.room === focus), [standing, flat, walk, focus]);
   const shown = useMemo(() => inView.filter((p) => !off.has(p.key)), [inView, off]);
   const routine = useMemo(() => routineOf(home.routine ?? undefined, whoWeAre(app)), [home.routine, app.worries, app.products, app.ideas]);
   // In the whole flat, whatever the view shows: they walk through all of it.
-  const about = useMemo(() => furniture.placed.filter((p) => !off.has(p.key)), [furniture, off]);
+  const about = useMemo(() => standing.filter((p) => !off.has(p.key)), [standing, off]);
   const ways = useMemo(() => (doorsOn ? doorsOf(about) : []), [doorsOn, about]);
   const allClashes = useMemo(() => (doorsOn ? clashesOf(ways, about, yardOpen) : []), [doorsOn, ways, about, yardOpen]);
   const waysHere = useMemo(() => ways.filter((d) => flat || walk || d.room === focus), [ways, flat, walk, focus]);
@@ -1122,13 +1134,13 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
    * Walking with a mouse: the view follows it (the browser holds the pointer, a dot marks the middle, clicks land there).
    * Not while something on the page needs the pointer. `wantsMouse`: whether to take it again after that.
    */
-  const roaming = walk && !measure && !arrange && !routineOn && !guide && !trying && !picked && !touring && !updating && !adding && !library && !shotOpen;
+  const roaming = walk && !romOpen && !measure && !arrange && !routineOn && !guide && !trying && !picked && !touring && !updating && !adding && !library && !shotOpen;
   const [mouseHeld, setMouseHeld] = useState(false);
   const wantsMouse = useRef(false), dot = useRef<HTMLDivElement>(null);
   const live = useRef({ roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library || shotOpen, guide });
   live.current = { roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library || shotOpen, guide };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
-  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; face: (p: Piece) => void; showDoors: (list: DoorWay[]) => void; holdMouse: (on: boolean) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null; snap: () => Shot } | null>(null);
+  const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; goToRom: (s: RomSpot) => void; face: (p: Piece) => void; showDoors: (list: DoorWay[]) => void; holdMouse: (on: boolean) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null; snap: () => Shot } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -1182,6 +1194,9 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     if (c) api.current?.showDoors(ways.filter((d) => c.ids.includes(d.id)));
     else if (clashNow && !walk) api.current?.setView(viewNow); // back out to all of it
   }
+  // The ROM's panel takes the place of whatever tool was open, and the other way round.
+  useEffect(() => { if (romOpen) { setDoorsOn(false); setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setTrying(null); setShowFurniture(true); setShowInfo(true); } }, [romOpen]);
+  useEffect(() => { if (doorsOn || measure || layers || sunOn || routineOn || lookOut || arrange || trying) setRomOpen(false); }, [doorsOn, measure, layers, sunOn, routineOn, lookOut, arrange, trying]);
   useEffect(() => { if (lookOut) { setArrange(false); setMeasure(false); setLayers(false); setSunOn(false); setRoutineOn(false); setShowInfo(true); } }, [lookOut]);
   // (Closed a moment later, so the Esc that closes the tour doesn't close this view too.) The page stays still under both.
   useEffect(() => { if (!touring && !updating && !adding && !library && !shotOpen) document.body.style.overflow = "hidden"; }, [touring, updating, adding, library, shotOpen]);
@@ -1254,6 +1269,12 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       const { eye } = ROOMS3D[id];
       Object.assign(me, { x: eye.x, y: eye.y, yaw: (eye.look * Math.PI) / 180, pitch: 0 });
       enter(id);
+    };
+    const goToRom = (s: RomSpot) => {
+      const at = ROM_SPOTS[s];
+      frontDoor(false); stepOut(false);
+      Object.assign(me, { x: at.x, y: at.y, yaw: (at.look * Math.PI) / 180, pitch: -0.05 });
+      enter(at.room);
     };
     /** Up to a window, looking straight out, with its curtains open. */
     const goToWindow = ({ o, out, room: id }: SunWindow) => {
@@ -1422,9 +1443,9 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       camera.position.copy(middle).add(back);
       controls.update();
     };
-    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, face, showDoors, holdMouse: () => {}, zoom: () => {}, spotFor: () => null, snap: () => snap() };
-    if (walk) { if (toWindow.current) goToWindow(toWindow.current); else goTo(toLift.current ? LIFT : flat ? WALK_START : focus); }
-    toWindow.current = null; toLift.current = false;
+    api.current = { setView, room, cancelRuler: () => false, goTo, goToWindow, goToRom, face, showDoors, holdMouse: () => {}, zoom: () => {}, spotFor: () => null, snap: () => snap() };
+    if (walk) { if (toWindow.current) goToWindow(toWindow.current); else if (toRom.current) goToRom(toRom.current); else goTo(toLift.current ? LIFT : flat ? WALK_START : focus); }
+    toWindow.current = null; toLift.current = false; toRom.current = null;
 
     // Walking with a mouse: the browser hides the pointer and tells us only how far it moved. Esc lets it go; a click takes it again.
     const holding = () => document.pointerLockElement === renderer.domElement;
@@ -2193,7 +2214,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     setAdding(false); setView("overview"); setFocus(room); setArrange(true); setSelected(key);
   }
   function downloadDxf() {
-    const url = URL.createObjectURL(new Blob([planDxf(furniture.placed, off, yardOpen, names)], { type: "application/dxf" }));
+    const url = URL.createObjectURL(new Blob([planDxf(day ? [...day.pieces, ...day.away] : furniture.placed, day ? new Set([...off, ...day.away.map((p) => p.key)]) : off, yardOpen, names)], { type: "application/dxf" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: "reno-plan.dxf" });
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
@@ -2230,6 +2251,12 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     setView("overview");
   }
 
+  function standForRom(s: RomSpot) {
+    setRomOpen(false); tuck();
+    if (walk) return api.current?.goToRom(s);
+    toRom.current = s;
+    pickView("walk");
+  }
   function standAt(w: SunWindow) {
     setShowEstate(true);
     if (walk) { setFollow(null); return api.current?.goToWindow(w); }
@@ -2273,7 +2300,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   // Starting a tool leaves the guide: both need the taps.
   // On a phone the tools drop down over the card: away once you're walking.
   useEffect(() => { if (walk && guide) tuck(); }, [walk]);
-  const toolOn = doorsOn || measure || sunOn || routineOn || lookOut || layers || arrange;
+  const toolOn = romOpen || doorsOn || measure || sunOn || routineOn || lookOut || layers || arrange;
   useEffect(() => { if (toolOn && guide) endGuide(); }, [toolOn]);
 
   const closeLibrary = useCallback(() => { setTimeout(() => setLibrary(null)); }, []);
@@ -2288,7 +2315,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const sel = shown.find((p) => p.key === selected) ?? null;
   const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
   /** The tool in use, shown in the bar while the tools are tucked away. */
-  const inUse = doorsOn ? { name: "🚪 Doors", stop: () => setDoorsOn(false) } : measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) } : routineOn ? { name: chores ? "🧽 Maintenance" : "🚶 Routine", stop: () => setRoutineOn(false) } : lookOut ? { name: "🪟 Window view", stop: () => setLookOut(false) }
+  const inUse = romOpen ? { name: "💍 ROM day", stop: () => setRomOpen(false) } : doorsOn ? { name: "🚪 Doors", stop: () => setDoorsOn(false) } : measure ? { name: "📏 Measure", stop: () => setMeasure(false) } : sunOn ? { name: "☀️ Sunlight", stop: () => setSunOn(false) } : routineOn ? { name: chores ? "🧽 Maintenance" : "🚶 Routine", stop: () => setRoutineOn(false) } : lookOut ? { name: "🪟 Window view", stop: () => setLookOut(false) }
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   /** The slim bar in place of the panel while the sun or the routine is on. */
   /** The colours take the place of whatever tool was open, and the other way round. */
@@ -2348,6 +2375,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           <button className={`tour-plan-btn${sunOn ? " on" : ""}`} onClick={() => { setSunOn(!sunOn); tuck(); }} aria-pressed={sunOn}>☀️ Sunlight</button>
           {!isGuest() && <button className={`tour-plan-btn${routineOn && !chores ? " on" : ""}`} onClick={() => { if (chores) { setPlaying(false); setChores(null); setRoutineOn(true); setShowInfo(true); scrub(0); } else setRoutineOn(!routineOn); tuck(); }} aria-pressed={routineOn && !chores}>🚶 Routine</button>}
           {!isGuest() && <button className={`tour-plan-btn${routineOn && chores ? " on" : ""}`} onClick={() => { startChores(); tuck(); }} aria-pressed={routineOn && !!chores}>🧽 Maintenance</button>}
+          {!isGuest() && <button className={`tour-plan-btn${romOn ? " on" : ""}`} onClick={() => { if (!romOpen && !rom.on) setRom({ ...rom, on: true }); setRomOpen(!romOpen); tuck(); }} aria-pressed={romOn} title="Our solemnisation at home, as a layer of its own">💍 ROM day</button>}
           <button className={`tour-plan-btn${layers ? " on" : ""}`} onClick={() => { setLayers(!layers); tuck(); }} aria-pressed={layers}>👁 Layers</button>
           {!flat && !walk && !isGuest() && <button className={`tour-plan-btn${arrange ? " on" : ""}`} onClick={() => { setArrange(!arrange); tuck(); }} aria-pressed={arrange}>✋ Arrange</button>}
           {hasFurniture && <button className={`tour-plan-btn${showFurniture ? " on" : ""}`} onClick={() => setShowFurniture(!showFurniture)} aria-pressed={showFurniture}>🛏 Furniture</button>}
@@ -2365,11 +2393,14 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       {showInfo && (!walk || toolOn) && (
         <aside className="tour-plan room3d-info" aria-label="About this model">
           <div className="tour-plan-head">
-            <b>{doorsOn ? "Doors and drawers" : sunOn ? "Sunlight" : routineOn ? (chores ? "How to: maintenance" : "Morning routine") : lookOut ? "Look out of a window" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
+            <b>{romOpen ? "ROM day" : doorsOn ? "Doors and drawers" : sunOn ? "Sunlight" : routineOn ? (chores ? "How to: maintenance" : "Morning routine") : lookOut ? "Look out of a window" : layers ? "Show and hide" : measure ? "Measure" : arrange ? "Arrange furniture" : flat ? "Rooms" : "How this is built"}</b>
             <span className="grow" />
             <button className="icon" onClick={() => setShowInfo(false)} aria-label="Hide">✕</button>
           </div>
-          {doorsOn ? (
+          {romOpen ? (
+            <RomPanel setup={rom} onSetup={setRom} day={day} off={off} onOff={setOff} onStand={standForRom} canArrange={!walk} onDxf={downloadDxf}
+              onWhole={() => { setView("overview"); setFocus("r_living_dining"); }} onArrange={() => { setRomOpen(false); setView("overview"); setFocus("r_living_dining"); setArrange(true); }} />
+          ) : doorsOn ? (
             <DoorsPanel count={waysHere.length} clashes={clashes} now={clashNow} names={names} many={flat || walk} onPick={pickClash}
               onAll={(open) => { pickClash(null); if (open) openDoors(waysHere, new Set(waysHere.map((d) => d.id))); }} />
           ) : sunOn ? (
@@ -2390,7 +2421,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
             <MeasurePanel snap={snap} onSnap={setSnap} rulers={rulers} pending={pending} onRemove={(i) => setRulers(rulers.filter((_, k) => k !== i))} onClear={() => setRulers([])} />
           ) : arrange && !flat ? (
             <ArrangePanel
-              room={focus} names={names} pieces={shown} removed={furniture.removed.filter((p) => p.room === focus)} confirmed={furniture.confirmed}
+              room={focus} names={names} pieces={shown} removed={[...furniture.removed, ...(day?.removed ?? [])].filter((p) => p.room === focus)} confirmed={furniture.confirmed}
               sel={selAt} onSelect={setSelected} onTurn={turn} onPlace={place} onReset={(p) => setPlace(p.key, null)}
               onRemove={(p) => { if (p.key.startsWith("l:")) change({ [p.key]: null }, `${p.label} taken out`); else place(p, { hidden: true }); }}
               onReplace={(p) => setLibrary({ replacing: p })}
@@ -2609,7 +2640,7 @@ function PieceCard({ piece, product: p, room, at, host, onClose, onHide, onRepla
       {specs.length > 0 && <ul>{specs.map((l) => <li key={l}>{l}</li>)}</ul>}
       {(piece.note && piece.note !== p?.size || source) && <p className="muted">{[piece.note !== p?.size && piece.note, source && `Placed: ${source}`].filter(Boolean).join(" · ")}</p>}
       {piece.lib && <p className="muted">Its maker's own 3D model, at its true size. Listed on {piece.lib.shop}; it may not ship to Singapore or may be discontinued.</p>}
-      {!p && !piece.lib && !piece.shop && !isGuest() && <p className="muted">No brand or price yet. Add “{listName(piece)}” to the Buy list and they'll show here.</p>}
+      {!p && !piece.lib && !piece.shop && !piece.rom && !isGuest() && <p className="muted">No brand or price yet. Add “{listName(piece)}” to the Buy list and they'll show here.</p>}
       <div className="arr-actions">
         {onReplace && <button className="primary" onClick={onReplace}>⇄ Replace</button>}
         {stone !== undefined && onStone && <button className="primary" onClick={onStone}>🪨 Change stone</button>}
@@ -2787,7 +2818,7 @@ function ArrangePanel(props: {
             <button onClick={() => props.onRemove(sel)}>{sel.product ? "Take out" : "Remove"}</button>
             <button onClick={() => props.onSelect(null)}>Done</button>
           </div>
-          {!sel.product && swaps.length > 0 && (
+          {!sel.product && !sel.rom && swaps.length > 0 && (
             <label className="arr-swap">Swap for a confirmed item:{" "}
               <select value="" onChange={(e) => { const c = swaps.find((s) => s.product.id === e.target.value); if (c) props.onPutHere(c.product, c.dims!, sel); }}>
                 <option value="">Choose…</option>

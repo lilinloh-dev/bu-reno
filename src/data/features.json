@@ -420,6 +420,25 @@
       "addedOn": "2026-12-24"
     },
     {
+      "id": "room-3d-rom-day",
+      "name": "3D view: ROM day",
+      "category": "Frontend — Pages & Navigation",
+      "description": "💍 ROM day shows our solemnisation at home as a layer of its own: backdrop, moon gate, signing table, aisle, guest chairs, flowers, candles, welcome table and cake. Our current layout can be hidden, cut to the built-ins or left on show. Pick 11, 16 or 21 seats and one of three flower colours, switch each kind of decoration, and see it from the door, down the aisle or from the front. Pieces move in Arrange (saved for both, under rom: keys); the CAD file has every ROM piece on its own layer, with what's hidden switched off.",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "files": [
+        "src/rom3d.ts",
+        "src/views/RomPanel.tsx",
+        "src/views/Room3D.tsx",
+        "src/mesh3d.ts",
+        "src/dxf.ts",
+        "src/sharedFlat.ts"
+      ],
+      "notes": "Sizes are typical ones, not a vendor's. Switches are kept on the device (reno.3dRom). Left out of the mood board's share link, and off while the routine plays.",
+      "addedOn": "2027-01-02"
+    },
+    {
       "id": "room-3d-sunlight",
       "name": "3D view: Sunlight",
       "description": "☀️ Sunlight shows where the sun comes from on any day and time in Singapore, with beams and light patches through the windows it shines into (drawn curtains stop them), the sun's path and compass, a Play the day button (the panel shrinks to a slim bar while it plays), each window's hours of direct sun, and hours a day by month. Uses the north set on the floor plan.",
@@ -3423,6 +3442,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "3D view: 💍 ROM day, a layer showing our solemnisation at home with decorations, with our current layout hidden, cut to the built-ins or left on show."
+    },
     {
       "date": "2027-01-02",
       "summary": "Mood board: shows our brief and Buy list room by room, always up to date. A switch on the share link shows them to IDs too."

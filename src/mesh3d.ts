@@ -72,6 +72,13 @@ export function partGeometry(b: Part): THREE.BufferGeometry {
     const c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2];
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(b.path!.map(([x, y, z]) => new THREE.Vector3((x - c[0]) / 1000, (z - c[2]) / 1000, (y - c[1]) / 1000))), Math.min(120, 12 * b.path!.length), (b.r ?? 10) / 1000, (b.r ?? 10) < 8 ? 8 : 12);
   }
+  if (b.shape === "bloom") {
+    // Petals: every other corner of a ball drawn in a little.
+    const g = new THREE.IcosahedronGeometry(0.5, 1), pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) { const k = Math.round(Math.abs(pos.getX(i) * 7.3 + pos.getY(i) * 13.1 + pos.getZ(i) * 5.7) * 10) % 2 ? 0.8 : 1; pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k, pos.getZ(i) * k); }
+    g.computeVertexNormals();
+    return g.scale(w, h, d);
+  }
   if (b.shape === "ball") return new THREE.SphereGeometry(0.5, 28, 20).scale(w, h, d);
   if (b.shape === "pebbles") {
     // One low dome per point, its size, turn and height varied by its number.

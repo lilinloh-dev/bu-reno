@@ -6,7 +6,7 @@ import type { Part, Piece } from "./furniture3d";
  * be switched on and off there too. Items hidden in the 3D view come in with their layer off.
  */
 
-const COLORS: Record<string, number> = { Carpentry: 32, Kitchen: 30, Appliances: 5, Furniture: 150, "Curtains & rugs": 9, Bathroom: 4, Pipes: 1, Landscaping: 83, "Aircon & fans": 140, "Ceiling & lights": 2, "Doors & screens": 3, "Smart home": 6 };
+const COLORS: Record<string, number> = { Carpentry: 32, Kitchen: 30, Appliances: 5, Furniture: 150, "Curtains & rugs": 9, Bathroom: 4, Pipes: 1, Landscaping: 83, "Aircon & fans": 140, "Ceiling & lights": 2, "Doors & screens": 3, "Smart home": 6, "ROM day": 220 };
 // R12 layer names: capitals, digits, - and _, at most 31.
 const plain = (s: string) => s.normalize("NFKD").replace(/×/g, "x").replace(/≈/g, "~").replace(/·/g, "-").replace(/[^\x20-\x7e]/g, "");
 
@@ -72,7 +72,7 @@ export function planDxf(pieces: Piece[], hidden: Set<string>, yardOpen: boolean,
       } else poly(id, (q.shape === "prismZ" ? q.outline! : box(q.x0, q.y0, q.x1, q.y1)).map(put));
     };
     // Models made of very many small parts (the fridge, the washer) are drawn as their outline.
-    if (p.product && p.parts.length > 60) poly(id, box(-p.w / 2, -p.d / 2, p.w / 2, p.d / 2).map(put));
+    if ((p.product || p.rom) && p.parts.length > 60) poly(id, box(-p.w / 2, -p.d / 2, p.w / 2, p.d / 2).map(put));
     else p.parts.forEach(draw);
     if (!p.quiet) text(id, [p.x, p.y], 70, p.label);
   }

@@ -8,6 +8,7 @@ import { libCad, libItem, libName, libParts, turnOf, type LibItem } from "./libr
 import { HEATER_KEY, heaterColour, heaterPage, heaterParts } from "./heater3d";
 import { dress, themeOf } from "./theme3d";
 import type { Pair } from "./compare3d";
+import type { RomGroup } from "./rom3d";
 import type { Home, Place3D, Product } from "./types";
 
 /**
@@ -26,11 +27,12 @@ export type Part = {
   /** box (default); round = a box with soft edges of radius r; cylX / cylY = a cylinder lying along plan x / y;
    *  panel = a flat sheet at y0, facing +y; panelX = one at x0, facing -x; headboard = an upright slab across plan y
    *  with rounded top corners and a dip in the middle, edges softened by r; piping = the cord round that slab's edges. */
-  shape?: "box" | "round" | "cylX" | "cylY" | "panel" | "panelX" | "headboard" | "piping" | "prismX" | "prismY" | "prismZ" | "cylZ" | "lathe" | "tube" | "bowed" | "pebbles" | "ball"; r?: number;
+  shape?: "box" | "round" | "cylX" | "cylY" | "panel" | "panelX" | "headboard" | "piping" | "prismX" | "prismY" | "prismZ" | "cylZ" | "lathe" | "tube" | "bowed" | "pebbles" | "ball" | "bloom"; r?: number;
   /** prismY = a flat shape of [x, z] points from y0 to y1 (prismX: [y, z], from x0 to x1), less its `hole`;
    *  prismZ = the same lying flat, [x, y] points from z0 to z1, less its `hole`; cylZ = an upright cylinder (oval if w and d differ);
    *  lathe = [radius, y] points turned round the part's middle along plan y. All in the piece's own mm. */
   /** bowed = an upright sheet with corners rounded by r, from y0 out to a front that follows `outline`, [y, z] points from the bottom up. */
+  /** bloom = a small flower head (or a leaf, a light), cheap enough for hundreds. */
   /** pebbles = low rounded stones of mixed sizes standing at `outline`, [x, y] points. */
   outline?: [number, number][]; hole?: [number, number][]; /** More than one (prismX and prismY). */ holes?: [number, number][][];
   /** tube = a pipe of radius r through these [x, y, z] points. */
@@ -72,6 +74,10 @@ export type Piece = {
   z0?: number;
   /** The page of the exact product it's drawn from, when that isn't on the Buy list. */
   shop?: string;
+  /** Part of the ROM setup (src/rom3d.ts), and which part. */
+  rom?: RomGroup;
+  /** Many tiny parts that never move: drawn as one mesh for each finish. */
+  small?: boolean;
   /** Too small to need a label in the view. */
   quiet?: boolean;
   /** Doesn't stop you when walking (doors, shower screens). */
@@ -321,7 +327,9 @@ export const footprint = (p: Pick<Piece, "w" | "d" | "rot">) => (p.rot % 180 ? {
 
 /** Keeps a piece's centre inside its room (snapped to 10 mm). */
 export function clampPlace(room: string, x: number, y: number, size: { w: number; d: number }) {
-  const s = roomBox(room), snap = (v: number) => Math.round(v / 10) * 10;
+  // The dining end runs past the living area's own box, as far as the pantry and the island.
+  const dining = room === "r_living_dining" && y - size.d / 2 >= 5135 && x + size.w / 2 > 5650;
+  const s = dining ? { x0: 5470, y0: 5135, x1: 8600, y1: 7090 } : roomBox(room), snap = (v: number) => Math.round(v / 10) * 10;
   const fit = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
   return { x: snap(fit(x, s.x0 + size.w / 2, s.x1 - size.w / 2)), y: snap(fit(y, s.y0 + size.d / 2, s.y1 - size.d / 2)) };
 }

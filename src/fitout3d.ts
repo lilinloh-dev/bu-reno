@@ -17,7 +17,7 @@ import { smartToiletParts } from "./toilet3d";
  * "guess" = our own filler, to be decided.
  */
 
-export const CATEGORIES = ["Carpentry", "Kitchen", "Appliances", "Furniture", "Curtains & rugs", "Landscaping", "Bathroom", "Pipes", "Aircon & fans", "Ceiling & lights", "Doors & screens", "Smart home"] as const;
+export const CATEGORIES = ["Carpentry", "Kitchen", "Appliances", "Furniture", "Curtains & rugs", "Landscaping", "Bathroom", "Pipes", "Aircon & fans", "Ceiling & lights", "Doors & screens", "Smart home", "ROM day"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Source = "plan" | "meeting" | "guess";
 /** Where a placement saved before the mark-up stops counting for pieces the mark-up places (see furnitureOf). */

@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2027-01-02
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 46 | 46 | 0 |
+| Frontend — Pages & Navigation | 47 | 47 | 0 |
 | Frontend — UI & Interactions | 68 | 68 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2027-01-02
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **224** | **223** | **1** |
+| **Total** | **225** | **224** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -87,6 +87,8 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `src/newyear3d.ts`, `src/views/Room3D.tsx` · Added 2026-12-28
 - **3D view: open cabinets, drawers and curtains** (`live`, user) — Tap a cabinet door, drawer, pull-out, oven, dishwasher or microwave to open or close it and see inside; tap a curtain (windows and wardrobe) to draw it. Both bathrooms have HDB's two-panel folding door from the virtual tour, which folds and unfolds when tapped. Tap a toilet to lift its lid.
   Files: `src/fitout3d.ts`, `src/furniture3d.ts`, `src/views/Room3D.tsx`, `src/toilet3d.ts` · Added 2026-12-24
+- **3D view: ROM day** (`live`, user) — 💍 ROM day shows our solemnisation at home as a layer of its own: backdrop, moon gate, signing table, aisle, guest chairs, flowers, candles, welcome table and cake. Our current layout can be hidden, cut to the built-ins or left on show. Pick 11, 16 or 21 seats and one of three flower colours, switch each kind of decoration, and see it from the door, down the aisle or from the front. Pieces move in Arrange (saved for both, under rom: keys); the CAD file has every ROM piece on its own layer, with what's hidden switched off. _Sizes are typical ones, not a vendor's. Switches are kept on the device (reno.3dRom). Left out of the mood board's share link, and off while the routine plays._
+  Files: `src/rom3d.ts`, `src/views/RomPanel.tsx`, `src/views/Room3D.tsx`, `src/mesh3d.ts`, `src/dxf.ts`, `src/sharedFlat.ts` · Added 2027-01-02
 - **3D view: Sunlight** (`live`, user) — ☀️ Sunlight shows where the sun comes from on any day and time in Singapore, with beams and light patches through the windows it shines into (drawn curtains stop them), the sun's path and compass, a Play the day button (the panel shrinks to a slim bar while it plays), each window's hours of direct sun, and hours a day by month. Uses the north set on the floor plan. _Counts our own walls and window fins, not nearby blocks or clouds._
   Files: `src/sun3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts`, `src/styles.css`, `src/views/PlayBar.tsx` · Added 2026-12-24
 - **3D view: try sintered stone on the kitchen top** (`live`, user) — 🪨 Kitchen top shows 30 sintered stone colours sold in Singapore (Dekton at Cosentino, Mysa at Aurastone, Lapitec at Hafary), each with its supplier's page. Tapping one puts the real slab picture, at its real size, on the counters, island, pantry and yard tops, and on the kitchen wall behind the counter. Dekton Keena shows until one is picked; plain white is there too. The choice is saved for both of you and shows on the shared mood board's 3D view. _Slab pictures load from the suppliers' sites and are not copied here. Lapitec colours are plain and measured from small pictures; Mysa slabs' scale is assumed. Screens can't show exact colours: check a real sample._
@@ -523,6 +525,7 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-02 — 3D view: 💍 ROM day, a layer showing our solemnisation at home with decorations, with our current layout hidden, cut to the built-ins or left on show.
 - 2027-01-02 — Mood board: shows our brief and Buy list room by room, always up to date. A switch on the share link shows them to IDs too.
 - 2027-01-02 — 3D view: HDB's DB box cupboard by the main door, with the Wi-Fi router inside; shoe storage stays below it.
 - 2027-01-02 — 3D view: the tall unit beside the fridge now holds the oven, microwave and air fryer; the old one is gone and the dry pantry's counter runs round into the island. The Doors check no longer counts a bar handle as part of a door's thickness.
