@@ -362,7 +362,7 @@ export const TOOLS: Tool[] = [
       palette: { type: "array", description: "The look's colours and materials for the mood board (replaces the whole list), e.g. Royal Oak #a87b4f for floors", items: obj({ name: str("Colour or material name"), hex: str("Colour as #rrggbb"), use: str("Where it's used, a few words") }, ["name", "hex"]) },
       idQuestions: { type: "array", description: "Questions to ask every interior designer we meet (IDs tab → Questions to ask). Replaces the whole list, so read it with get_overview first and send the full list back", items: obj({ group: str("Section, e.g. Water heater"), text: str("The question") }, ["group", "text"]) },
       briefSummary: { type: "array", description: "The key facts at the top of the brief (Brief tab): budget, theme, kids, stay duration… Replaces the whole list, so read it with get_overview first and send the full list back", items: obj({
-        k: str("Name, e.g. Theme"), v: str("Value, one short line"), private: bool("Left out when the brief is copied to send, e.g. the budget"),
+        k: str("Name, e.g. Theme"), v: str("Value, 1 to 4 words"), note: str("Details behind the value, one short line"), private: bool("Left out when the brief is copied to send, e.g. the budget"),
       }, ["k", "v"]) },
       brief: { type: "array", description: "Our needs and wants to give every interior designer (Brief tab). Replaces the whole list, so read it with get_overview first and send the full list back", items: obj({
         group: str("Room or topic, e.g. Kitchen or Budget"), kind: { type: "string", enum: Object.keys(BRIEF_KINDS), description: "need, want, open (undecided), avoid (don't want) or info (a note)" },
@@ -380,7 +380,7 @@ export const TOOLS: Tool[] = [
       }
       if (Array.isArray(a.briefSummary)) {
         const had = ((await db.getHome()).briefSummary as BriefFact[] | undefined) || [];
-        patch.briefSummary = (a.briefSummary as Args[]).map((x) => ({ k: String(x.k || "").trim(), v: String(x.v || "").trim(), ...(x.private ? { private: true } : {}) })).filter((x) => x.k)
+        patch.briefSummary = (a.briefSummary as Args[]).map((x) => ({ k: String(x.k || "").trim(), v: String(x.v || "").trim(), ...(x.note ? { note: String(x.note).trim() } : {}), ...(x.private ? { private: true } : {}) })).filter((x) => x.k)
           .map((x) => ({ id: had.find((h) => h.k === x.k)?.id || db.newId(), ...x }));
       }
       if (Array.isArray(a.brief)) {

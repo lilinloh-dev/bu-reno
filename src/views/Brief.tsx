@@ -7,27 +7,37 @@ import { inRoom, PRODUCT_STATUS } from "./Products";
 
 const KINDS = Object.keys(BRIEF_KINDS) as BriefKind[];
 
-/** The key facts for an ID, at the top: tap a name or value to change it, add and remove rows. */
+/** The key facts for an ID, as small tiles: a short value, with the details in a note that opens on tap. */
 function Summary() {
   const { home } = useApp();
+  const [open, setOpen] = useState("");
   const facts = briefSummary(home);
   const put = (briefSummary: BriefFact[]) => saveHome({ briefSummary });
   const change = (id: string, patch: Partial<BriefFact>) => put(facts.map((f) => (f.id === id ? { ...f, ...patch } : f)));
   return (
     <div className="brief-facts">
-      <h2>Summary</h2>
       <ul>
         {facts.map((f) => (
           <li key={f.id}>
-            <EditableText className="brief-fact-name" value={f.k} label="Name" onSave={(k) => change(f.id, { k })} />
-            <input key={f.v} defaultValue={f.v} placeholder="Tap to fill in" aria-label={f.k} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            <div className="brief-fact-top">
+              <EditableText className="brief-fact-name" value={f.k} label="Name" onSave={(k) => change(f.id, { k })} />
+              {f.private && <span title="Left out when copying">🔒</span>}
+            </div>
+            <input className="brief-fact-value" key={f.v} defaultValue={f.v} placeholder="Tap to fill in" aria-label={f.k} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
               onBlur={(e) => { const v = e.target.value.trim(); if (v !== f.v) change(f.id, { v }); }} />
-            <button type="button" className="icon ck-del" aria-pressed={!!f.private} aria-label={`Leave out when copying: ${f.k}`} title={f.private ? "Left out when copying. Tap to include it" : "Tap to leave this out when copying"} onClick={() => change(f.id, { private: !f.private })}>{f.private ? "🔒" : "🔓"}</button>
-            <button type="button" className="icon ck-del" aria-label={`Remove: ${f.k}`} title="Remove" onClick={() => { if (confirmDelete(`"${f.k}"`)) put(facts.filter((y) => y.id !== f.id)); }}>×</button>
+            <button type="button" className="brief-fact-more" aria-expanded={open === f.id} aria-label={`Note: ${f.k}`} onClick={() => setOpen(open === f.id ? "" : f.id)}>{f.note ? "Note" : "+ Note"} {open === f.id ? "▴" : "▾"}</button>
+            {open === f.id && (
+              <div className="brief-fact-note">
+                <textarea rows={3} key={f.note} defaultValue={f.note} placeholder="More details" aria-label={`Details: ${f.k}`}
+                  onBlur={(e) => { const note = e.target.value.trim(); if (note !== (f.note || "")) change(f.id, { note }); }} />
+                <label className="check"><input type="checkbox" checked={!!f.private} onChange={(e) => change(f.id, { private: e.target.checked })} /> 🔒 Leave out when copying</label>
+                <button type="button" className="brief-fact-more" onClick={() => { if (confirmDelete(`"${f.k}"`)) put(facts.filter((y) => y.id !== f.id)); }}>Remove</button>
+              </div>
+            )}
           </li>
         ))}
       </ul>
-      <button type="button" onClick={() => put([...facts, { id: uid(), k: "New detail", v: "" }])}>+ Add a detail</button>
+      <button type="button" className="brief-fact-more" onClick={() => put([...facts, { id: uid(), k: "New detail", v: "" }])}>+ Add a detail</button>
     </div>
   );
 }

@@ -40,8 +40,8 @@ export type Home = {
   briefSummary?: BriefFact[];
 };
 export type BriefKind = "need" | "want" | "open" | "avoid" | "info";
-/** One key fact at the top of our brief. `private`: left out of the copied text unless asked for. */
-export type BriefFact = { id: string; k: string; v: string; private?: boolean };
+/** One key fact at the top of our brief: a short value, with any details in `note`. `private`: left out of the copied text unless asked for. */
+export type BriefFact = { id: string; k: string; v: string; note?: string; private?: boolean };
 /** One line of our brief, under a room or topic. `private`: left out of the copied text unless asked for (e.g. the budget). */
 export type BriefItem = { id: string; group: string; kind: BriefKind; text: string; private?: boolean };
 export type IdQuestion = { id: string; group: string; text: string };

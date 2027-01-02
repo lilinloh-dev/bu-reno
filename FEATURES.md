@@ -95,7 +95,7 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `src/corridor.ts`, `src/corridor3d.ts`, `src/walk3d.ts`, `src/estate3d.ts`, `src/data/estate.json`, `src/views/MiniMap.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2027-01-01
 - **App shell with tab navigation** (`live`, user) — Six tabs (Home, Rooms, To-do, IDs, Spend, Inbox) in a left sidebar on desktop that becomes a fixed bottom tab bar under 760 px. Furniture & appliances live in the Rooms tab.
   Files: `src/App.tsx`, `src/styles.css` · Added 2026-11-16
-- **Brief tab: needs and wants** (`live`, user) — Its own tab in the menu. Lists what we need, want, haven't decided and don't want, by room or topic, for every interior designer to quote on. Add, reword, retype and remove lines, or show one type at a time. Area chips (Kitchen, Living / Dining, Master bathroom…) show one area on its own, and each area also lists its Buy list appliances and furniture. Copy to send puts it, or just the chosen area, on the clipboard as plain text; lines marked 🔒 (e.g. the budget) stay out unless ticked. Saved in the home details and not part of the mood board's share link. Claude reads it in get_overview and can replace it with update_home. A summary at the top holds the key facts (budget, theme, kids, stay duration), each editable, lockable and removable, and more can be added.
+- **Brief tab: needs and wants** (`live`, user) — Its own tab in the menu. Lists what we need, want, haven't decided and don't want, by room or topic, for every interior designer to quote on. Add, reword, retype and remove lines, or show one type at a time. Area chips (Kitchen, Living / Dining, Master bathroom…) show one area on its own, and each area also lists its Buy list appliances and furniture. Copy to send puts it, or just the chosen area, on the clipboard as plain text; lines marked 🔒 (e.g. the budget) stay out unless ticked. Saved in the home details and not part of the mood board's share link. Claude reads it in get_overview and can replace it with update_home. A summary at the top holds the key facts (budget, theme, kids, stay duration), as 2x2 tiles with a short value and a note that opens for the details; each is editable, lockable and removable, and more can be added.
   Files: `src/views/Brief.tsx`, `src/brief.ts`, `src/App.tsx`, `src/types.ts`, `src/styles.css`, `server/lib/tools.mts`, `server/mcp.mts`, `src/views/Products.tsx` · Added 2027-01-02
 - **Deep links to tabs** (`live`, user) — The open tab is kept in the URL hash (#rooms, #todos…) via history.replaceState, so reloads and bookmarks land on the same tab. #buy (the old Buy list tab) opens Rooms → Furniture.
   Files: `src/App.tsx` · Added 2026-11-16
@@ -523,6 +523,7 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-02 — Brief summary: compact 2x2 tiles, with the details in a note that opens on tap.
 - 2027-01-02 — Brief tab: an editable summary at the top with budget, theme, kids and stay duration.
 - 2027-01-02 — Brief tab: pick an area to see only its needs and wants, with its Buy list items underneath.
 - 2027-01-02 — 3D view: our monogram in raised plaster under the dry pantry's wall light, over a low stone upstand.

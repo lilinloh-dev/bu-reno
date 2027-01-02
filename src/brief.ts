@@ -13,7 +13,7 @@ export const briefGroups = (list: BriefItem[]) => [...new Set(list.map((x) => x.
 /** The brief as plain text for WhatsApp or email, summary first. Private lines stay out unless asked for. */
 export function briefText(list: BriefItem[], withPrivate = false, facts: BriefFact[] = []): string {
   const out = list.filter((x) => withPrivate || !x.private);
-  const top = facts.filter((f) => f.v && (withPrivate || !f.private)).map((f) => `- ${f.k}: ${f.v}`);
+  const top = facts.filter((f) => f.v && (withPrivate || !f.private)).map((f) => `- ${f.k}: ${f.v}${f.note ? ` (${f.note})` : ""}`);
   return [...(top.length ? [["SUMMARY", ...top].join("\n")] : []), ...briefGroups(out).map((g) => [
     g.toUpperCase(),
     ...(Object.keys(BRIEF_KINDS) as BriefKind[]).flatMap((k) => out.filter((x) => x.group === g && x.kind === k).map((x) => (k === "info" ? `- ${x.text}` : `- ${BRIEF_KINDS[k]}: ${x.text}`))),
