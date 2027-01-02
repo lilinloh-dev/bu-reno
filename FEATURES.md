@@ -519,6 +519,7 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-02 — 3D view: the oven is in the tall unit under the microwave, with pot drawers under the hob instead.
 - 2027-01-02 — 3D view: the entrance pebbles run up to the shoe cabinet's curved end.
 - 2027-01-02 — 3D view: cove ceiling with a hidden light strip and downlights in the living room; the window settee is 450 mm high.
 - 2027-01-02 — 3D view: the whole TV side is one flat 100 mm false wall with the TV flush in it, instead of 300 mm deep carpentry.

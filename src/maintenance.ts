@@ -86,7 +86,7 @@ export const SPOTS = {
   washer: { label: "Washer-dryer", shapes: [{ room: Y, area: rect(9450, 8888, 10072, 9508) }] },
   dishwasher: { label: "Dishwasher", shapes: [{ room: K, area: rect(7152, 9025, 7748, 9640) }] },
   fridge: { label: "Fridge", shapes: [{ room: K, area: rect(4702, 7194, 5418, 8106) }] },
-  oven: { label: "Oven", shapes: [{ room: K, area: rect(6252, 9025, 6848, 9620) }] },
+  oven: { label: "Oven", shapes: [{ room: K, area: rect(7999, 7320, 8595, 7915) }] },
   microwave: { label: "Microwave & air fryer", shapes: [{ room: K, area: rect(8040, 7480, 8555, 7890) }] },
   pantry: { label: "Pantry & coffee counter", shapes: [{ room: L, area: rect(7980, 5183, 8600, 7052) }] },
   coffee: { label: "Coffee machine", shapes: [{ room: L, area: rect(8130, 6480, 8540, 6780) }] },
