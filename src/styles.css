@@ -1299,6 +1299,12 @@ h2.editable { margin: 0 -.2rem; }
 .mini-person { stroke: #fff; stroke-width: 80; }
 .with-bar.walking .walk-stick, .with-bar.walking .tour-zoom { bottom: 5rem; }
 .tall-bar.walking .walk-stick, .tall-bar.walking .tour-zoom { bottom: 10.4rem; }
+/* The coffee machine and water dispenser: which one, and moving it along the pantry counter. */
+.coffee-row { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; justify-content: space-between; } .coffee-pick, .coffee-move { display: flex; gap: .35rem; }
+.coffee-row button { min-height: 40px; min-width: 40px; padding: .2rem .7rem; border-radius: 10px; border: 2px solid rgba(0, 0, 0, .14); background: #fff; color: inherit; font-size: .84rem; white-space: nowrap; } .coffee-row button:disabled { opacity: .4; }
+.coffee-pick button { display: flex; align-items: center; gap: .4rem; } .coffee-pick button.on { border-color: #8a5a3b; background: #f6ece1; } .coffee-pick i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); } .coffee-pick small { opacity: .7; }
+@media (max-width: 700px) { .coffee-pick { flex: 1 0 100%; } .coffee-pick button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 0; padding: .2rem .3rem; white-space: normal; line-height: 1.2; } .coffee-pick i { display: none; } }
+.coffee-where { margin: .35rem 0 .1rem; font-size: .78rem; opacity: .8; } .coffee-where.bad { color: #a3341f; opacity: 1; font-weight: 600; }
 @media (max-width: 700px) { .stone-now { flex-wrap: wrap; row-gap: .35rem; } .stone-now .lib-chips { order: 1; flex-basis: 100%; } .stones-on.walking .walk-stick, .stones-on.walking .tour-zoom { bottom: 13.8rem; } }
 @media (min-width: 761px) and (min-height: 501px) { .stones-on .mini-map { bottom: 11rem; } }
 .routine h4 { display: flex; align-items: center; text-transform: none; opacity: 1; }

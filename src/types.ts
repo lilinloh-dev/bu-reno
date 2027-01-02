@@ -28,6 +28,8 @@ export type Home = {
   floor?: string | null;
   /** The gas water heater's colour in the 3D view, by its id in src/heater3d.ts; none = the first. */
   heater?: string | null;
+  /** The coffee machine and water dispenser on the pantry counter in the 3D view, by their ids in src/coffee3d.ts and src/dispenser3d.ts; none = the first. */
+  coffee?: string | null; dispenser?: string | null;
   /** The 3D view's overall look, by its id in src/theme3d.ts; none = the first. */
   look3d?: string | null;
   /** The daily routine acted out in the 3D view (src/routine3d.ts); none or null = the example. */

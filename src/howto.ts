@@ -56,8 +56,8 @@ const PLACES = {
   airFryer: on(":air-fryer", [0, 160, 1532], DOWN, { edge: 60, w: 60 }),
   pantryTop: on(":pantry-and-coffee-counter", [-120, 200, 902], [-1, 0], { edge: 190, side: "top", w: 240 }),
   pantryLow: on(":pantry-and-coffee-counter", [-200, 300, 420], [-1, 0], { edge: 110, w: 160, open: true }),
-  coffee: on(":coffee-machine", [-150, 0, 1050], [-1, 0], { edge: 200, w: 60 }),
-  coffeeTray: on(":coffee-machine", [-170, 0, 945], [-1, 0], { edge: 180, w: 50 }),
+  coffee: on(":coffee-machine", [0, 140, 1050], DOWN, { edge: 200, w: 40 }),
+  coffeeTray: on(":coffee-machine", [0, 150, 945], DOWN, { edge: 180, w: 40 }),
   hinge: on(":corner-base-cabinets", [260, -300, 640], [1, 0], { edge: 60, w: 30, open: true }),
   // Floors and walls
   kitchenFloor: spot([6300, 8480, 10], [-1, 0], { side: "top", w: 300 }),

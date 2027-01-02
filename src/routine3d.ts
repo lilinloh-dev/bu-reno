@@ -44,7 +44,7 @@ export const ACTIVITIES: Activity[] = [
   shower("shower-master", "Shower, master bath", "master"), shower("shower-common", "Shower, common bath", "common"),
   { id: "dress", icon: "👕", label: "Get dressed", pose: "dress", dressed: true, at: [":master-wardrobe-outer-wall"], spot: (p, w) => ({ stand: [-p.w / 2 - 420, 150 + side(w) * 220], face: [1, 0] }) },
   { id: "dressing-table", icon: "💄", label: "Get ready at the dressing table", pose: "brush", seat: 450, single: true, at: [":dressing-stool"], spot: () => ({ stand: [0, -430], hips: [0, 0], face: [0, 1] }) },
-  { id: "coffee", icon: "☕", label: "Make coffee", pose: "reach", single: true, at: [":coffee-machine"], spot: (p) => ({ stand: [-p.w / 2 - 500, 0], face: [1, 0] }) },
+  { id: "coffee", icon: "☕", label: "Make coffee", pose: "reach", single: true, at: [":coffee-machine"], spot: (p) => ({ stand: [0, p.d / 2 + 500], face: [0, -1] }) },
   { id: "cook", icon: "🍳", label: "Cook at the hob", pose: "reach", single: true, at: [":hob"], spot: atCounter },
   { id: "eat-table", icon: "🍽", label: "Eat at the dining table", pose: "eat", seat: 465, mug: true, at: [[":dining-chair-2"], [":dining-chair-6"]], spot: onChair },
   { id: "eat-island", icon: "🥣", label: "Eat at the island", pose: "eat", seat: 660, mug: true, at: [[":island-stool-1"], [":island-stool-2"]], spot: onChair },

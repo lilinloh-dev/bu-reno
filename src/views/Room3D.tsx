@@ -5,18 +5,20 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { m } from "../plan";
 import { FLAT, NOTES, openingsFor, ROOMS3D, roomSize, SHOWER_DROP, type Block, type FloorKind, type Opening, type Pt } from "../model3d";
 import { isGuest, save, saveHome, uid, useApp } from "../store";
-import { clampPlace, footprint, furnitureOf, gaps, isConfirmed, itemOf, listName, type Dims, type Part, type Piece } from "../furniture3d";
+import { clampPlace, footprint, furnitureOf, gaps, keepIn, isConfirmed, itemOf, listName, type Dims, type Part, type Piece } from "../furniture3d";
 import { downloadDxf3d, label, partGeometry } from "../mesh3d";
 import { CLOTH, skinTexture } from "../skins3d";
 import { slabUv, stoneName, stoneOf, stoneTexture, type Stone } from "../stones";
 import StoneBar from "./StoneBar";
 import HeaterBar from "./HeaterBar";
+import CounterBar from "./CounterBar";
 import FloorBar from "./FloorBar";
 import { floorOf, type Floor } from "../floors";
 import ThemeBar from "./ThemeBar";
 import { CompareBar, CompareLine } from "./CompareLooks";
 import { drawBoth, switches, type Alt, type Pair } from "../compare3d";
 import { THEMES, themeOf, type Theme } from "../theme3d";
+import { chosen, COUNTER, COUNTER_KINDS, counterKind, type CounterKind } from "../counter3d";
 import { HEATER_KEY, heaterColour, type HeaterColour } from "../heater3d";
 import { inCorridor, LIFT, LIFT_START } from "../corridor";
 import { buildCorridor } from "../corridor3d";
@@ -762,9 +764,10 @@ function drawWind(room: ReturnType<typeof buildScene>, pieces: Piece[], yardOpen
 /** Puts the pieces in `into` (emptied first): each a group at its spot, turned, tagged with its key; the selected one outlined. */
 function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number) => THREE.Vector3, opts: { extras: boolean; stone?: Stone; labels: boolean; showLabels: boolean; selected: string | null; doors: Doors }) {
   // Only what changed is made again: a tap or a move touches one piece, not the whole flat.
+  const machines = pieces.filter(counterKind), beside = (p: Piece) => (/pantry-and-coffee-counter/.test(p.key) ? machines : undefined);
   const kept = new Map<string, THREE.Object3D>(), wanted = pieces.map((p) => {
     const { x: _x, y: _y, rot: _rot, product, ...rest } = p;
-    return JSON.stringify([rest, p.parts.some((b) => b.stone) && [p.x, p.y, opts.stone?.id], !!product && isConfirmed(product), p.key === opts.selected, opts.extras, opts.labels]);
+    return JSON.stringify([rest, p.parts.some((b) => b.stone) && [p.x, p.y, opts.stone?.id], !!product && isConfirmed(product), p.key === opts.selected, opts.extras, opts.labels, opts.extras && beside(p)?.map((m) => [m.x, m.y, m.rot, m.w])]);
   });
   const want = new Set(wanted);
   for (const c of [...into.children]) {
@@ -846,7 +849,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
       mesh.position.sub(REST.set(b.door.x / 1000, (b.door.tip ?? 0) / 1000, b.door.y / 1000));
       door.add(mesh);
     }
-    if (opts.extras) for (const m of smallThings(accessoriesOn(p))) g.add(m);
+    if (opts.extras) for (const m of smallThings(accessoriesOn(p, beside(p)))) g.add(m);
     for (const o of new Set([g, body, head, ...hung.values()])) if (o) joinMeshes(o);
     if (p.key === opts.selected) {
       const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(p.w / 1000 + 0.02, p.h / 1000 + 0.02, p.d / 1000 + 0.02)), new THREE.LineBasicMaterial({ color: "#ff8a3d" }));
@@ -1039,8 +1042,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   /** Adding furniture from a shop's page. */
   const [adding, setAdding] = useState(false);
   /** The furniture library: to add something, or to replace this piece. */
-  /** The colours being tried on, in the bar: the kitchen top's stone, the vinyl floor's or the water heater's. */
-  const [trying, setTrying] = useState<"stone" | "floor" | "heater" | "look" | "compare" | null>(null);
+  /** The colours being tried on, in the bar: the kitchen top's stone, the vinyl floor's or the water heater's, or the coffee machine or water dispenser. */
+  const [trying, setTrying] = useState<"stone" | "floor" | "heater" | CounterKind["id"] | "look" | "compare" | null>(null);
   useEffect(() => { if (trying !== "compare") setPair(null); }, [trying]);
   /** The key of a piece to look at from the front, once it's in the scene. */
   const toFace = useRef<string | null>(null);
@@ -1137,8 +1140,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const roaming = walk && !romOpen && !measure && !arrange && !routineOn && !guide && !trying && !picked && !touring && !updating && !adding && !library && !shotOpen;
   const [mouseHeld, setMouseHeld] = useState(false);
   const wantsMouse = useRef(false), dot = useRef<HTMLDivElement>(null);
-  const live = useRef({ roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library || shotOpen, guide });
-  live.current = { roaming, arrange, measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library || shotOpen, guide };
+  const live = useRef({ roaming, arrange, counter: trying === "coffee" || trying === "dispenser", measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library || shotOpen, guide });
+  live.current = { roaming, arrange, counter: trying === "coffee" || trying === "dispenser", measure, snap, shown, home, showFurniture, yardOpen, picked, touring, updating: updating || adding || !!library || shotOpen, guide };
   const doors = useRef<Doors>({ open: new Set(), at: new Map() });
   const api = useRef<{ setView: (v: ViewName) => void; room: ReturnType<typeof buildScene>; cancelRuler: () => boolean; goTo: (id: string) => void; goToWindow: (w: SunWindow) => void; goToRom: (s: RomSpot) => void; face: (p: Piece) => void; showDoors: (list: DoorWay[]) => void; holdMouse: (on: boolean) => void; zoom: (k: number) => void; spotFor: (what: "hold" | "door") => { x: number; y: number } | null; snap: () => Shot } | null>(null);
   const close = useRef(onClose);
@@ -1415,7 +1418,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
         return id && enter(id);
       }
       setView("overview");
-      const far = 1.35 * Math.max(1, 0.8 / camera.aspect);
+      const far = (counterKind(p) ? 1.6 : 1.35) * Math.max(1, 0.8 / camera.aspect);
       // A little to one side and above, with the piece held clear of the bar below.
       controls.target.copy(room.P(p.x, p.y)).setY(mid - 0.14);
       camera.position.copy(room.P(p.x + (out[0] * 0.95 - out[1] * -0.3) * far * 1000, p.y + (out[1] * 0.95 + out[0] * -0.3) * far * 1000)).setY(mid + 0.12);
@@ -1480,7 +1483,9 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
 
     // Arrange: press on a piece to pick it, drag to slide it across the floor (kept inside its room).
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    const aim = (e: { clientX: number; clientY: number }) => {
+    // Something on the counter slides at its height, so it stays under the finger.
+    const aim = (e: { clientX: number; clientY: number }, high = 0) => {
+      floorPlane.constant = -high / 1000;
       const r = renderer.domElement.getBoundingClientRect();
       if (holding()) ndc.set(0, 0); // the dot in the middle
       else ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -1488,24 +1493,24 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       return ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
     };
     const onDown = (e: PointerEvent) => {
-      if (!live.current.arrange || e.button !== 0 || e.target !== renderer.domElement || !room.furniture.visible) return;
+      if (!(live.current.arrange || live.current.counter) || e.button !== 0 || e.target !== renderer.domElement || !room.furniture.visible) return;
       aim(e);
       let o: THREE.Object3D | null = ray.intersectObjects(room.furniture.children.filter((g) => g.visible), true)[0]?.object ?? null;
       while (o && !o.userData.key) o = o.parent;
       const piece = o && live.current.shown.find((p) => p.key === o!.userData.key);
-      if (!piece) return;
+      if (!piece || (!live.current.arrange && !counterKind(piece))) return;
       e.stopPropagation();
       e.preventDefault();
-      setSelected(piece.key);
-      const from = aim(e), size = footprint(piece);
+      if (live.current.arrange) setSelected(piece.key);
+      const high = counterKind(piece) ? COUNTER.top : 0, from = aim(e, high);
       let at: { x: number; y: number } | null = null;
       const move = (ev: PointerEvent) => {
         if (ev.pointerId !== e.pointerId) return;
-        const to = aim(ev);
+        const to = aim(ev, high);
         if (!from || !to) return;
         const start = room.P(piece.x, piece.y).add(to).sub(from);
         const [x, y] = room.toPlan(start);
-        at = clampPlace(piece.room, x, y, size);
+        at = keepIn(piece, x, y);
         // The group is made again when the selection changes, so find it by its key each time.
         const g = room.furniture.children.find((c) => c.userData.key === piece.key);
         g?.position.copy(room.P(at.x, at.y));
@@ -1650,7 +1655,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       // Furniture without doors shows its card on a tap too.
       if (hit && !hit.door && !was) {
         const p = live.current.shown.find((q) => q.key === hit.key), r = el.getBoundingClientRect();
-        if (p && (p.product || hit.stone || p.key === HEATER_KEY || p.cat === "Pipes" || p.cat === "Landscaping" || replaceType(p))) { setPicked({ key: hit.key, ...(holding() ? { x: r.width / 2, y: r.height / 2 } : { x: e.clientX - r.left, y: e.clientY - r.top }) }); didMove.current("hold"); }
+        if (p && (p.product || hit.stone || p.key === HEATER_KEY || counterKind(p) || p.cat === "Pipes" || p.cat === "Landscaping" || replaceType(p))) { setPicked({ key: hit.key, ...(holding() ? { x: r.width / 2, y: r.height / 2 } : { x: e.clientX - r.left, y: e.clientY - r.top }) }); didMove.current("hold"); }
       }
       if (!hit?.door) return;
       if (!open.delete(hit.door)) open.add(hit.door);
@@ -2150,7 +2155,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     setPlace(p.key, { room: p.room, x: p.x, y: p.y, rot: p.rot, ...(p.lib ? { model: p.lib.id } : {}), ...patch });
   }
   function turn(p: Piece) {
-    const rot = (p.rot + 90) % 360, at = clampPlace(p.room, p.x, p.y, footprint({ ...p, rot }));
+    const rot = (p.rot + 90) % 360, at = keepIn({ ...p, rot }, p.x, p.y);
     place(p, { rot, ...at });
   }
   /** Puts a confirmed item in this room: where `instead` stands (taking that out), or in the middle. */
@@ -2312,6 +2317,10 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   const room = flat ? null : ROOMS3D[focus];
   const hasFurniture = inView.length > 0 || !flat;
   const pickedPiece = (picked && shown.find((p) => p.key === picked.key)) ?? null;
+  /** The coffee machine or dispenser being chosen and moved. */
+  const machine = furniture.placed.find((p) => trying && counterKind(p)?.id === trying), machineKind = machine && counterKind(machine);
+  /** Its Buy list item; not while another model than that one's is being tried on the counter. */
+  const listed = (p: Piece) => { const i = itemOf(p, products); return i?.model && counterKind(p) && !i.model.toLowerCase().includes(chosen(counterKind(p)!, home).name.toLowerCase()) ? undefined : i; };
   const sel = shown.find((p) => p.key === selected) ?? null;
   const selAt = sel && dragAt?.key === sel.key ? { ...sel, ...dragAt } : sel;
   /** The tool in use, shown in the bar while the tools are tucked away. */
@@ -2319,10 +2328,18 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   /** The slim bar in place of the panel while the sun or the routine is on. */
   /** The colours take the place of whatever tool was open, and the other way round. */
-  function openColours(what: "stone" | "floor" | "heater" | "look" | "compare") {
+  function openColours(what: "stone" | "floor" | "heater" | CounterKind["id"] | "look" | "compare") {
     setDoorsOn(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); if (guide) endGuide();
     setShowFurniture(true); setShowInfo(false); setTrying(what);
     if (what === "heater") show([HEATER_KEY]);
+    // Round to the pantry, facing the counter.
+    const kind = COUNTER_KINDS.find((k) => k.id === what);
+    if (kind) {
+      const p = furniture.placed.find((q) => q.key === kind.key);
+      show([kind.key]); toFace.current = kind.key;
+      if (!walk) setView("overview");
+      if (p && at !== p.room) pickRoom(p.room);
+    }
     // Ours on the left, the next one on the right.
     if (what === "compare") { const now = themeOf(home.look3d); cutAt.current = 0.5; setPair({ left: now.id, right: THEMES[(THEMES.indexOf(now) + 1) % THEMES.length].id }); }
   }
@@ -2366,6 +2383,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           {!isGuest() && hasFurniture && <button className={`tour-plan-btn${trying === "stone" ? " on" : ""}`} onClick={() => { if (trying === "stone") setTrying(null); else { openColours("stone"); if (!KITCHEN.includes(at)) pickRoom("r_kitchen"); } tuck(); }} aria-pressed={trying === "stone"}>🪨 Kitchen top</button>}
           {!isGuest() && <button className={`tour-plan-btn${trying === "floor" ? " on" : ""}`} onClick={() => { if (trying === "floor") setTrying(null); else { openColours("floor"); if (at !== WHOLE_FLAT && ROOMS3D[at]?.floor !== "vinyl") pickRoom("r_living_dining"); } tuck(); }} aria-pressed={trying === "floor"}>🪵 Vinyl floor</button>}
           {!isGuest() && furniture.placed.some((p) => p.key === HEATER_KEY && !p.lib) && <button className={`tour-plan-btn${trying === "heater" ? " on" : ""}`} onClick={() => { if (trying === "heater") setTrying(null); else { openColours("heater"); toFace.current = HEATER_KEY; if (!walk) setView("overview"); const room = furniture.placed.find((p) => p.key === HEATER_KEY)!.room; if (at !== room) pickRoom(room); } tuck(); }} aria-pressed={trying === "heater"}>🚿 Water heater</button>}
+          {!isGuest() && COUNTER_KINDS.filter((k) => furniture.placed.some((p) => counterKind(p) === k)).map((k) => <button key={k.id} className={`tour-plan-btn${trying === k.id ? " on" : ""}`} onClick={() => { if (trying === k.id) setTrying(null); else openColours(k.id); tuck(); }} aria-pressed={trying === k.id}>{k.icon} {k.label}</button>)}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setDoorsOn(false); setLayers(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
           <button className="tour-plan-btn" onClick={() => { setTouring(at !== WHOLE_FLAT && hasTour(at) ? at : "r_living_dining"); tuck(); }}>📷 Virtual tour</button>
@@ -2443,11 +2461,12 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       )}
 
       {pickedPiece && (
-        <PieceCard key={pickedPiece.key} piece={pickedPiece} product={itemOf(pickedPiece, products)} room={names(pickedPiece.room)} at={picked!} host={host.current}
+        <PieceCard key={pickedPiece.key} piece={pickedPiece} product={listed(pickedPiece)} room={names(pickedPiece.room)} at={picked!} host={host.current}
           onClose={() => setPicked(null)} onHide={() => { setOff(new Set([...off, pickedPiece.key])); setPicked(null); setUndo(null); setJustHid(pickedPiece); }}
           onReplace={!isGuest() && replaceType(pickedPiece) ? () => { setPicked(null); setLibrary({ replacing: pickedPiece }); } : undefined}
           stone={pickedPiece.parts.some((b) => b.stone) ? (stoneOf(home.worktop) ?? null) : undefined} onStone={isGuest() ? undefined : () => openColours("stone")}
-          heater={pickedPiece.key === HEATER_KEY && !pickedPiece.lib ? heaterColour(home.heater) : undefined} onHeater={isGuest() ? undefined : () => openColours("heater")} />
+          heater={pickedPiece.key === HEATER_KEY && !pickedPiece.lib ? heaterColour(home.heater) : undefined} onHeater={isGuest() ? undefined : () => openColours("heater")}
+          onChoose={!isGuest() && counterKind(pickedPiece) ? () => openColours(counterKind(pickedPiece)!.id) : undefined} />
       )}
       {undo && <div className="piece-hid" role="status">{undo.text}. <button className="link" onClick={() => { saveHome({ layout3d: { ...(live.current.home.layout3d ?? {}), ...undo.layout } }); setUndo(null); }}>Undo</button></div>}
       {!undo && justHid && off.has(justHid.key) && (
@@ -2463,6 +2482,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
       {trying === "look" && !error && <ThemeBar now={home.look3d} onPick={(id) => saveHome({ look3d: id })} onCompare={() => openColours("compare")} onClose={() => setTrying(null)} />}
       {pair && !error && <CompareBar pair={pair} now={home.look3d} onPair={setPair} onKeep={isGuest() ? undefined : (id) => saveHome({ look3d: id })} onClose={() => setTrying(null)} />}
       {trying === "heater" && !error && <HeaterBar now={home.heater} onPick={(id) => saveHome({ heater: id })} onClose={() => setTrying(null)} />}
+      {machine && machineKind && !error && <CounterBar kind={machineKind} on={chosen(machineKind, home)} product={itemOf(machine, products)} piece={dragAt?.key === machine.key ? { ...machine, ...dragAt } : machine} others={shown} onPick={(id) => saveHome({ [machineKind.id]: id })}
+        onMove={(y) => place(machine, keepIn(machine, machine.x, y))} onTurn={() => turn(machine)} onReset={() => setPlace(machine.key, null)} onClose={() => setTrying(null)} />}
       {bar && !error && (sunOn ? (
         <PlayBar name="Sunlight" min={sunMin} from={405} to={1155} step={5} playing={playing} onPlay={togglePlay} onScrub={(m) => { setPlaying(false); setSunMin(m); }} onPanel={() => setShowInfo(true)} onStop={() => setSunOn(false)} />
       ) : chores ? chore && (
@@ -2621,7 +2642,8 @@ function SunPanel({ day, min, north, northSet, windows, onDay, onMin, playing, o
 }
 
 /** A piece's details, by where it was held: what the Buy list says about it, its size, and a button to hide it. */
-function PieceCard({ piece, product: p, room, at, host, onClose, onHide, onReplace, stone, onStone, heater, onHeater }: {
+function PieceCard({ piece, product: p, room, at, host, onClose, onHide, onReplace, stone, onStone, heater, onHeater, onChoose }: {
+  /** Choosing and moving the coffee machine or dispenser, from its card. */ onChoose?: () => void;
   /** The water heater's colour, on its card. */ heater?: HeaterColour; onHeater?: () => void;
   /** The stone on its top (null = plain white), if it has one. */ stone?: Stone | null; onStone?: () => void;
   piece: Piece; product?: Product; room: string; at: { x: number; y: number }; host: HTMLElement | null; onClose: () => void; onHide: () => void; onReplace?: () => void;
@@ -2644,11 +2666,12 @@ function PieceCard({ piece, product: p, room, at, host, onClose, onHide, onRepla
       <div className="arr-actions">
         {onReplace && <button className="primary" onClick={onReplace}>⇄ Replace</button>}
         {stone !== undefined && onStone && <button className="primary" onClick={onStone}>🪨 Change stone</button>}
+        {onChoose && <button className="primary" onClick={onChoose}>⇄ Choose or move</button>}
         {heater && onHeater && <button className="primary" onClick={onHeater}>🎨 Change colour</button>}
         {piece.lib && <a className="button-like" href={shopLink(piece.lib)} target="_blank" rel="noreferrer">Shop page ↗</a>}
         {piece.lib && <a className="button-like" href={similarLink(piece.lib)} target="_blank" rel="noreferrer">Similar in SG ↗</a>}
         {piece.lib && !isGuest() && <a className="button-like" href={piece.cad} download={`${piece.lib.name}.glb`}>⬇ 3D file</a>}
-        <button className={onReplace || heater ? "" : "primary"} onClick={onHide}>Hide</button>
+        <button className={onReplace || heater || onChoose ? "" : "primary"} onClick={onHide}>Hide</button>
         {(p || piece.shop) && !isGuest() && <button onClick={() => downloadDxf3d(piece.parts, piece.shop ? piece.label : p!.name)}>⬇ 3D CAD</button>}
         {(piece.shop || p?.link) && <a className="button-like" href={piece.shop ?? href(p!.link!)} target="_blank" rel="noreferrer">Shop page ↗</a>}
       </div>
@@ -2807,7 +2830,7 @@ function ArrangePanel(props: {
       {sel ? (
         <div className="arr-sel">
           <b>{name(sel)}</b>
-          <p className="muted">{m(f!.w)} × {m(f!.d)} m{sel.product ? ` · ${sel.product.status}` : sel.lib ? " · true size" : " · rough, for scale"}</p>
+          <p className="muted">{m(f!.w)} × {m(f!.d)} m{sel.product ? ` · ${sel.product.status}` : sel.lib || !sel.approx ? " · true size" : " · rough, for scale"}</p>
           <p className="arr-gaps" title="Gaps to the walls, as on the plan">
             To the walls: ↑ {m(g!.top)} · ↓ {m(g!.bottom)} · ← {m(g!.left)} · → {m(g!.right)} m
           </p>

@@ -125,12 +125,16 @@ function stood(parts: Part[], x: number, y: number, z: number, q: number): Part[
   });
 }
 
-/** The things on and around a piece, in its own place and turn. */
-export function accessoriesOn(piece: Piece): Part[] {
+/** The things on and around a piece, in its own place and turn; any that would stand where something `beside` does (the coffee machine and dispenser, on their counter) are put away. */
+export function accessoriesOn(piece: Piece, beside: Pick<Piece, "x" | "y" | "w" | "d" | "rot">[] = []): Part[] {
   const found = ON.find(([re]) => re.test(piece.key));
   if (!found) return [];
   const [, spots, top] = found;
-  if (!piece.lib) return spots.flatMap(([parts, x, y, z, q = 0]) => stood(parts, x, y, z, q));
+  const clear = (b: Part[]) => piece.rot !== 0 || !beside.some((m) => {
+    const hw = (m.rot % 180 ? m.d : m.w) / 2, hd = (m.rot % 180 ? m.w : m.d) / 2;
+    return b.some((q) => piece.x + q.x1 > m.x - hw && piece.x + q.x0 < m.x + hw && piece.y + q.y1 > m.y - hd && piece.y + q.y0 < m.y + hd);
+  });
+  if (!piece.lib) return spots.flatMap(([parts, x, y, z, q = 0]) => { const on = stood(parts, x, y, z, q); return clear(on) ? on : []; });
   if (!top) return [];
   // On the top of what stands in its place, if there's room; that may be drawn turned another way.
   const back = (((-(piece.turn ?? 0) / 90) % 4) + 4) % 4;

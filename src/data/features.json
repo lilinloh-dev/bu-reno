@@ -137,6 +137,27 @@
       "addedOn": "2027-01-02"
     },
     {
+      "id": "room-3d-pantry-machines",
+      "name": "3D view: choose the coffee machine and water dispenser",
+      "description": "☕ Coffee machine and 💧 Water dispenser in the tools turn to the dry pantry and swap between real models at their listed sizes, drawn from their shops' photos: Nespresso CitiZ Platinum or Essenza Mini, and Wellno Flo, Wells Slim One or Happie Joy. Drag one along the counter, or use the arrows and Turn; it says how far it is from each end and warns when it bumps into something. The choice and spot are saved for both of you and show on the shared mood board's 3D view.",
+      "files": [
+        "src/counter3d.ts",
+        "src/coffee3d.ts",
+        "src/dispenser3d.ts",
+        "src/views/CounterBar.tsx",
+        "src/views/Room3D.tsx",
+        "src/furniture3d.ts",
+        "src/fitout3d.ts",
+        "src/accessories.ts"
+      ],
+      "notes": "Overall sizes are the shops'; spouts, trays and depths are scaled off photos, so allow a centimetre or two. Pipes, plugs and the raised base aren't drawn. Prices are from 2 Jan 2027. Jars and mugs in the way are put away.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2027-01-02"
+    },
+    {
       "id": "room-3d-mini-map",
       "name": "3D view: corner map while walking",
       "description": "A small floor plan in the corner of the walk-through: the room you're in shaded, a dot where you stand and a cone showing where you're looking, matching the zoom. Tap a room to jump there. 🗺 Map in Tools hides it (remembered on the device, reno.3dMap).",
@@ -3442,6 +3463,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "3D view: pick the coffee machine (CitiZ Platinum or Essenza Mini) and water dispenser (Wellno Flo, Wells Slim One or Happie Joy) at real size, and move them along the dry pantry counter."
+    },
     {
       "date": "2027-01-02",
       "summary": "3D view: 💍 ROM day, a layer showing our solemnisation at home with decorations, with our current layout hidden, cut to the built-ins or left on show."

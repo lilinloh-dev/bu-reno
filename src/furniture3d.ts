@@ -6,6 +6,7 @@ import { FITOUT, PLAN_VERSION, type Category, type Source } from "./fitout3d";
 import { guessKind, shapeLook, shapeParts } from "./shapes3d";
 import { libCad, libItem, libName, libParts, turnOf, type LibItem } from "./library";
 import { HEATER_KEY, heaterColour, heaterPage, heaterParts } from "./heater3d";
+import { chosen, counterKind, machinePiece, onCounter } from "./counter3d";
 import { dress, themeOf } from "./theme3d";
 import type { Pair } from "./compare3d";
 import type { RomGroup } from "./rom3d";
@@ -276,6 +277,9 @@ export function furnitureOf(home: Home, products: Product[], pair?: Pair | null)
     let piece: Piece = at && item ? { ...libPiece(m.key, item, at), was: m.label, turn: turnOf(m.key), start: m.start } : at ? { ...m, room: at.room, x: at.x, y: at.y, rot: at.rot } : m;
     // The gas water heater comes in the colour chosen for it.
     if (m.key === HEATER_KEY && !item) { const c = heaterColour(home.heater); piece = { ...piece, parts: heaterParts(c, m.z0!), shop: heaterPage(c) }; }
+    // The coffee machine and water dispenser are the ones chosen, kept on the pantry counter whatever their size.
+    const kind = item ? undefined : counterKind(m);
+    if (kind) { piece = { ...piece, ...machinePiece(kind, chosen(kind, home)) }; Object.assign(piece, keepIn(piece, piece.x, piece.y)); }
     if (!item) piece = dress(piece, theme, other);
     (at?.hidden ? removed : placed).push(piece);
   }
@@ -333,6 +337,9 @@ export function clampPlace(room: string, x: number, y: number, size: { w: number
   const fit = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
   return { x: snap(fit(x, s.x0 + size.w / 2, s.x1 - size.w / 2)), y: snap(fit(y, s.y0 + size.d / 2, s.y1 - size.d / 2)) };
 }
+
+/** The same, or on the pantry counter if that's where it lives. */
+export const keepIn = (p: Pick<Piece, "key" | "lib" | "room" | "w" | "d" | "rot">, x: number, y: number) => (counterKind(p) ? onCounter(x, y, footprint(p)) : clampPlace(p.room, x, y, footprint(p)));
 
 /** Gaps from a piece to the room's walls, as on the plan (mm). */
 export function gaps(p: Pick<Piece, "room" | "x" | "y" | "w" | "d" | "rot">) {

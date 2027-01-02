@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2027-01-02
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 47 | 47 | 0 |
+| Frontend — Pages & Navigation | 48 | 48 | 0 |
 | Frontend — UI & Interactions | 68 | 68 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2027-01-02
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **225** | **224** | **1** |
+| **Total** | **226** | **225** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -53,6 +53,8 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `src/dxf.ts`, `src/views/Room3D.tsx` · Added 2026-12-24
 - **3D view: change the vinyl floor** (`live`, user) — 🪵 Vinyl floor switches the planks in the living and dining area, corridor and bedrooms between HDB's Royal Oak and white vinyl. The choice is saved for both of you and shows on the shared mood board's 3D view. _White vinyl is a sample colour, not a supplier's product._
   Files: `src/floors.ts`, `src/views/FloorBar.tsx`, `src/views/Room3D.tsx` · Added 2027-01-02
+- **3D view: choose the coffee machine and water dispenser** (`live`, user) — ☕ Coffee machine and 💧 Water dispenser in the tools turn to the dry pantry and swap between real models at their listed sizes, drawn from their shops' photos: Nespresso CitiZ Platinum or Essenza Mini, and Wellno Flo, Wells Slim One or Happie Joy. Drag one along the counter, or use the arrows and Turn; it says how far it is from each end and warns when it bumps into something. The choice and spot are saved for both of you and show on the shared mood board's 3D view. _Overall sizes are the shops'; spouts, trays and depths are scaled off photos, so allow a centimetre or two. Pipes, plugs and the raised base aren't drawn. Prices are from 2 Jan 2027. Jars and mugs in the way are put away._
+  Files: `src/counter3d.ts`, `src/coffee3d.ts`, `src/dispenser3d.ts`, `src/views/CounterBar.tsx`, `src/views/Room3D.tsx`, `src/furniture3d.ts`, `src/fitout3d.ts`, `src/accessories.ts` · Added 2027-01-02
 - **3D view: corner map while walking** (`live`, user) — A small floor plan in the corner of the walk-through: the room you're in shaded, a dot where you stand and a cone showing where you're looking, matching the zoom. Tap a room to jump there. 🗺 Map in Tools hides it (remembered on the device, reno.3dMap).
   Files: `src/views/MiniMap.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-28
 - **3D view: cream style (奶油风) or Japandi** (`live`, user) — 🎨 Look in the 3D view's tools changes the whole flat between cream style (milky walls and cabinets, pale oak, soft fabrics, champagne metal) and Japandi (white walls, warm oak, black metal). Cream style is the one shown until you pick. The choice is saved for both of you and shows on the shared mood board's 3D view. _Colours only, not shapes. Real products, appliances, Buy list and library furniture, the chosen kitchen top and what HDB fits (floors, window frames, main door, folding bathroom doors) keep their own colours._
@@ -525,6 +527,7 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-02 — 3D view: pick the coffee machine (CitiZ Platinum or Essenza Mini) and water dispenser (Wellno Flo, Wells Slim One or Happie Joy) at real size, and move them along the dry pantry counter.
 - 2027-01-02 — 3D view: 💍 ROM day, a layer showing our solemnisation at home with decorations, with our current layout hidden, cut to the built-ins or left on show.
 - 2027-01-02 — Mood board: shows our brief and Buy list room by room, always up to date. A switch on the share link shows them to IDs too.
 - 2027-01-02 — 3D view: HDB's DB box cupboard by the main door, with the Wi-Fi router inside; shoe storage stays below it.

@@ -2,6 +2,7 @@ import { pebbleBed, shoeCurve } from "./landscape3d";
 import { totoroParts } from "./totoro3d";
 import { PIPES } from "./pipes3d";
 import { MONOGRAM } from "./monogram";
+import { COUNTER_KINDS } from "./counter3d";
 import { HEATER_LABEL, HEATER_PAGE, heaterColour, heaterParts } from "./heater3d";
 import type { Part, Piece } from "./furniture3d";
 import { SHOWER_DROP } from "./model3d";
@@ -500,7 +501,8 @@ function build(): Piece[] {
   plan(L, "Pantry wall light", { cat: "Ceiling & lights", src: "guess", quiet: true, note: "Warm white, about 1.8 m up, in the middle of the counter. Needs a lighting point in the wall and its own switch" }, [
     b(8588, 8600, 6062, 6172, 1700, 1900, OAK, { rough: 0.6 }), b(8530, 8590, 6110, 6124, 1793, 1807, OAK, { shape: "cylX" }), b(8425, 8565, 6047, 6187, 1730, 1870, WARM, { shape: "round", r: 69, glow: 1 }),
     ...Array.from({ length: 18 }, (_, i) => { const r = 110 + i * 25; return b(8597 - i * 0.4, 8597.3 - i * 0.4, 6117 - r, 6117 + r, 1800 - r, 1800 + r, WARM, { shape: "cylX", glow: 1, opacity: 0.035 }); })]);
-  plan(L, "Coffee machine", { cat: "Appliances", src: "meeting", quiet: true, note: "Water in only; a drain is harder here" }, [b(8180, 8540, 6480, 6780, TOP, 1290, "#c9cacb", { shape: "round", r: 16, metal: 0.3, rough: 0.35 }), b(8130, 8200, 6500, 6760, TOP, 950, BLACK), b(8130, 8190, 6595, 6665, 1120, 1160, BLACK, { shape: "cylX" })]);
+  // Which ones these are comes from Home.coffee and Home.dispenser (see furnitureOf). Their fronts face the room.
+  for (const k of COUNTER_KINDS) at(L, k.label, { cat: "Appliances", src: k.id === "dispenser" ? "meeting" : "guess", quiet: true }, k.id === "dispenser" ? 8320 : 8370, k.id === "dispenser" ? 6880 : 6630, 90, k.parts(k.list[0]));
   plan(L, "Rice cooker", { cat: "Appliances", src: "meeting", quiet: true }, [b(8210, 8500, 5480, 5740, TOP, 1120, WHITE, { shape: "round", r: 60, rough: 0.35 }), b(8208, 8212, 5570, 5650, 980, 1030, "#8fd0e0", { glow: 0.8 })]);
 
   // ── Service yard ───────────────────────────────────────────────────────────
