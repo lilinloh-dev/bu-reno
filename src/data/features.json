@@ -121,6 +121,22 @@
       "addedOn": "2026-12-24"
     },
     {
+      "id": "room-3d-vinyl-floor",
+      "name": "3D view: change the vinyl floor",
+      "description": "🪵 Vinyl floor switches the planks in the living and dining area, corridor and bedrooms between HDB's Royal Oak and white vinyl. The choice is saved for both of you and shows on the shared mood board's 3D view.",
+      "files": [
+        "src/floors.ts",
+        "src/views/FloorBar.tsx",
+        "src/views/Room3D.tsx"
+      ],
+      "notes": "White vinyl is a sample colour, not a supplier's product.",
+      "category": "Frontend — Pages & Navigation",
+      "audience": "user",
+      "status": "live",
+      "layer": "frontend",
+      "addedOn": "2027-01-02"
+    },
+    {
       "id": "room-3d-mini-map",
       "name": "3D view: corner map while walking",
       "description": "A small floor plan in the corner of the walk-through: the room you're in shaded, a dot where you stand and a cone showing where you're looking, matching the zoom. Tap a room to jump there. 🗺 Map in Tools hides it (remembered on the device, reno.3dMap).",
@@ -3385,6 +3401,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "3D view: 🪵 Vinyl floor switches between HDB's Royal Oak and white vinyl."
+    },
     {
       "date": "2027-01-02",
       "summary": "3D view: sintered stone on the kitchen wall behind the counter, matching the top; counters start in Dekton Keena until another stone is picked."

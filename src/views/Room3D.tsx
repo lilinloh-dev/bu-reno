@@ -11,6 +11,8 @@ import { CLOTH, skinTexture } from "../skins3d";
 import { slabUv, stoneName, stoneOf, stoneTexture, type Stone } from "../stones";
 import StoneBar from "./StoneBar";
 import HeaterBar from "./HeaterBar";
+import FloorBar from "./FloorBar";
+import { floorOf, type Floor } from "../floors";
 import ThemeBar from "./ThemeBar";
 import { CompareBar, CompareLine } from "./CompareLooks";
 import { drawBoth, switches, type Alt, type Pair } from "../compare3d";
@@ -95,18 +97,18 @@ function canvasTexture(wMm: number, hMm: number, draw: (g: CanvasRenderingContex
 }
 const shade = (hex: string, k: number) => `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
 
-/** Vinyl planks (1216 × 180 mm, Royal Oak): 2 planks long, 8 rows, joints staggered. */
-function plankTexture() {
+/** Vinyl planks (1216 × 180 mm, the size of HDB's Royal Oak): 2 planks long, 8 rows, joints staggered. */
+function plankTexture(f: Floor) {
   return canvasTexture(1216 * 2, 180 * 8, (g, s) => {
     for (let r = 0; r < 8; r++) {
       const off = ((r * 3) % 8) * 152;
       for (let k = -1; k < 3; k++) {
         const x = (off + k * 1216) * s;
-        g.fillStyle = shade("#a87b4f", 0.9 + ((r * 7 + k * 3 + 8) % 5) * 0.035);
+        g.fillStyle = shade(f.hex, 0.9 + ((r * 7 + k * 3 + 8) % 5) * 0.035);
         g.fillRect(x, r * 180 * s, 1216 * s, 180 * s);
-        g.strokeStyle = "rgba(60,35,15,.35)"; g.lineWidth = 1.5;
+        g.strokeStyle = f.joint; g.lineWidth = 1.5;
         g.strokeRect(x, r * 180 * s, 1216 * s, 180 * s);
-        g.strokeStyle = "rgba(70,40,15,.12)"; g.lineWidth = 1;
+        g.strokeStyle = f.grain; g.lineWidth = 1;
         for (let q = 0; q < 4; q++) {
           const y = (r * 180 + 30 + q * 38 + ((k + r) % 3) * 6) * s;
           g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 400 * s, y - 6, x + 800 * s, y + 6, x + 1216 * s, y); g.stroke();
@@ -133,10 +135,10 @@ function tileTexture(w: number, h: number, color: string, speckle = 0) {
 }
 
 /** Floors from the flat's finishes (Home tab facts and sample board). */
-function floorMaterials(): Record<FloorKind, THREE.MeshStandardMaterial> {
+function floorMaterials(vinyl: Floor): Record<FloorKind, THREE.MeshStandardMaterial> {
   const make = (map: THREE.Texture, roughness = 0.7) => new THREE.MeshStandardMaterial({ map, roughness, side: THREE.DoubleSide });
   return {
-    vinyl: make(plankTexture()),
+    vinyl: make(plankTexture(vinyl), vinyl.rough),
     kitchen: make(tileTexture(600, 600, "#ece4d4"), 0.5),
     bath: make(tileTexture(600, 300, "#cbcac6", 40), 0.55),
     yard: make(tileTexture(300, 600, "#d8d2c8"), 0.6),
@@ -268,7 +270,7 @@ function openingFrame(o: Opening, at: THREE.Vector3, mats: { window: THREE.Mater
 
 type WallGroup = { full: THREE.Group; stub: THREE.Group; tags: THREE.Group; mid: THREE.Vector3; out: THREE.Vector3 };
 
-function buildScene(focus: string, names: (id: string) => string, walk = false, yardOpen = false, theme: Theme = themeOf(), unit?: string) {
+function buildScene(focus: string, names: (id: string) => string, walk = false, yardOpen = false, theme: Theme = themeOf(), unit?: string, vinyl: Floor = floorOf()) {
   const openings = openingsFor(yardOpen);
   const flat = walk || focus === WHOLE_FLAT;
   const room = flat ? null : ROOMS3D[focus];
@@ -303,7 +305,8 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   scene.add(sunMarks, wind, people, doorMarks);
 
   const shapeOf = (poly: Pt[]) => new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x / 1000 - cx, -(y / 1000 - cz))));
-  const floors = floorMaterials();
+  const floors = floorMaterials(vinyl);
+  const setFloor = (f: Floor) => { if (f === vinyl) return; vinyl = f; floors.vinyl.map?.dispose(); floors.vinyl.map = plankTexture(f); floors.vinyl.roughness = f.rough; };
   for (const [id, r] of flat ? Object.entries(ROOMS3D) : [[focus, room!] as const]) {
     const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(r.outline)), floors[r.floor]);
     mesh.rotation.x = -Math.PI / 2;
@@ -510,7 +513,7 @@ function buildScene(focus: string, names: (id: string) => string, walk = false, 
   /** Paints the walls, ceiling and door frames in a look's colours. */
   const paint = (t: Theme) => { wallMat.color.set(t.wall); ceilMat.color.set(t.ceiling); frameMats.door.color.set(t.frame); };
   const toPlan = (v: THREE.Vector3): Pt => [(v.x + cx) * 1000, (v.z + cz) * 1000];
-  return { scene, sun, wind, doorMarks, people, sunMarks, setSun, setEstate, paint, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
+  return { scene, sun, wind, doorMarks, people, sunMarks, setSun, setEstate, paint, setFloor, groups, labels, dims, furniture, ceiling, rulers, rulerNow, size, eye, eyeDir, isInside, setLow, roomOpenings, flat, walk, P, toPlan };
 }
 
 function disposeTree(root: THREE.Object3D) {
@@ -1016,8 +1019,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
   /** Adding furniture from a shop's page. */
   const [adding, setAdding] = useState(false);
   /** The furniture library: to add something, or to replace this piece. */
-  /** The colours being tried on, in the bar: the kitchen top's stone or the water heater's. */
-  const [trying, setTrying] = useState<"stone" | "heater" | "look" | "compare" | null>(null);
+  /** The colours being tried on, in the bar: the kitchen top's stone, the vinyl floor's or the water heater's. */
+  const [trying, setTrying] = useState<"stone" | "floor" | "heater" | "look" | "compare" | null>(null);
   useEffect(() => { if (trying !== "compare") setPair(null); }, [trying]);
   /** The key of a piece to look at from the front, once it's in the scene. */
   const toFace = useRef<string | null>(null);
@@ -1195,7 +1198,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     el.appendChild(renderer.domElement);
     renderer.domElement.className = "room3d-canvas";
 
-    const room = buildScene(focus, names, walk, yardOpen, themeOf(live.current.home.look3d), unitOf(live.current.home.address));
+    const room = buildScene(focus, names, walk, yardOpen, themeOf(live.current.home.look3d), unitOf(live.current.home.address), floorOf(live.current.home.floor));
     setOpenings(room.roomOpenings);
     room.furniture.visible = showFurniture;
     room.labels.visible = showLabels;
@@ -2042,6 +2045,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
 
   // The look of the walls; the furniture comes in its colours already. (Comparing, each side is painted as it's drawn.)
   useEffect(() => { api.current?.room.paint(themeOf(home.look3d)); stirred.current = performance.now(); }, [home.look3d, pair]);
+  useEffect(() => { api.current?.room.setFloor(floorOf(home.floor)); stirred.current = performance.now(); }, [home.floor]);
 
   // The doors layer: the floor each needs, and the ones that hit something coloured in (just the pair picked from the list, if any).
   useEffect(() => {
@@ -2273,7 +2277,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     : layers ? { name: "👁 Layers", stop: () => setLayers(false) } : arrange ? { name: "✋ Arrange", stop: () => setArrange(false) } : null;
   /** The slim bar in place of the panel while the sun or the routine is on. */
   /** The colours take the place of whatever tool was open, and the other way round. */
-  function openColours(what: "stone" | "heater" | "look" | "compare") {
+  function openColours(what: "stone" | "floor" | "heater" | "look" | "compare") {
     setDoorsOn(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setLayers(false); setArrange(false); setPicked(null); if (guide) endGuide();
     setShowFurniture(true); setShowInfo(false); setTrying(what);
     if (what === "heater") show([HEATER_KEY]);
@@ -2318,6 +2322,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           {!isGuest() && <button className={`tour-plan-btn${trying === "look" ? " on" : ""}`} onClick={() => { if (trying === "look") setTrying(null); else openColours("look"); tuck(); }} aria-pressed={trying === "look"}>🎨 Look</button>}
           <button className={`tour-plan-btn${trying === "compare" ? " on" : ""}`} onClick={() => { if (trying === "compare") setTrying(null); else openColours("compare"); tuck(); }} aria-pressed={trying === "compare"} title="Two looks side by side, with a line to drag between them">🌗 Compare looks</button>
           {!isGuest() && hasFurniture && <button className={`tour-plan-btn${trying === "stone" ? " on" : ""}`} onClick={() => { if (trying === "stone") setTrying(null); else { openColours("stone"); if (!KITCHEN.includes(at)) pickRoom("r_kitchen"); } tuck(); }} aria-pressed={trying === "stone"}>🪨 Kitchen top</button>}
+          {!isGuest() && <button className={`tour-plan-btn${trying === "floor" ? " on" : ""}`} onClick={() => { if (trying === "floor") setTrying(null); else { openColours("floor"); if (at !== WHOLE_FLAT && ROOMS3D[at]?.floor !== "vinyl") pickRoom("r_living_dining"); } tuck(); }} aria-pressed={trying === "floor"}>🪵 Vinyl floor</button>}
           {!isGuest() && furniture.placed.some((p) => p.key === HEATER_KEY && !p.lib) && <button className={`tour-plan-btn${trying === "heater" ? " on" : ""}`} onClick={() => { if (trying === "heater") setTrying(null); else { openColours("heater"); toFace.current = HEATER_KEY; if (!walk) setView("overview"); const room = furniture.placed.find((p) => p.key === HEATER_KEY)!.room; if (at !== room) pickRoom(room); } tuck(); }} aria-pressed={trying === "heater"}>🚿 Water heater</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setUpdating(true); tuck(); }}>📌 Update layout in mood board</button>}
           {!isGuest() && <button className="tour-plan-btn" onClick={() => { setDoorsOn(false); setLayers(false); setMeasure(false); setSunOn(false); setRoutineOn(false); setLookOut(false); setPicked(null); if (guide) endGuide(); setAdding(true); tuck(); }}>🛒 Furniture from online</button>}
@@ -2408,6 +2413,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
           spotFor={(what) => api.current?.spotFor(what) ?? null} onEnd={endGuide} />
       )}
       {trying === "stone" && !error && <StoneBar now={home.worktop} onPick={(id) => saveHome({ worktop: id })} onClose={() => setTrying(null)} />}
+      {trying === "floor" && !error && <FloorBar now={home.floor} onPick={(id) => saveHome({ floor: id })} onClose={() => setTrying(null)} />}
       {trying === "look" && !error && <ThemeBar now={home.look3d} onPick={(id) => saveHome({ look3d: id })} onCompare={() => openColours("compare")} onClose={() => setTrying(null)} />}
       {pair && !error && <CompareBar pair={pair} now={home.look3d} onPair={setPair} onKeep={isGuest() ? undefined : (id) => saveHome({ look3d: id })} onClose={() => setTrying(null)} />}
       {trying === "heater" && !error && <HeaterBar now={home.heater} onPick={(id) => saveHome({ heater: id })} onClose={() => setTrying(null)} />}

@@ -24,6 +24,8 @@ export type Home = {
   layout3d?: Record<string, Place3D | null>;
   /** The kitchen top's sintered stone, by its id in src/stones.ts; none or null = the first, "plain" = plain white. */
   worktop?: string | null;
+  /** The vinyl floor in the 3D view, by its id in src/floors.ts; none = HDB's. */
+  floor?: string | null;
   /** The gas water heater's colour in the 3D view, by its id in src/heater3d.ts; none = the first. */
   heater?: string | null;
   /** The 3D view's overall look, by its id in src/theme3d.ts; none = the first. */

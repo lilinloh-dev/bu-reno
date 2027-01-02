@@ -21,7 +21,7 @@ Version 0.1.0 · Last updated 2027-01-02
 ## Summary
 | Category | Count | Live | Partial/Planned |
 |---|---|---|---|
-| Frontend — Pages & Navigation | 44 | 44 | 0 |
+| Frontend — Pages & Navigation | 45 | 45 | 0 |
 | Frontend — UI & Interactions | 68 | 68 | 0 |
 | Frontend — State & Client Storage | 8 | 8 | 0 |
 | Authentication & Authorisation | 10 | 10 | 0 |
@@ -38,7 +38,7 @@ Version 0.1.0 · Last updated 2027-01-02
 | Infrastructure & Deployment | 4 | 4 | 0 |
 | Developer Tooling & Testing | 7 | 7 | 0 |
 | Planned / Partial | 1 | 0 | 1 |
-| **Total** | **222** | **221** | **1** |
+| **Total** | **223** | **222** | **1** |
 
 ## Frontend — Pages & Navigation
 - **360° walk-through** (`live`, user) — Full-screen 360° viewer of the flat opened from Rooms: room picker, doorway hotspots to walk between rooms, as-handed-over / our design / compare modes. Zoom with the + and − buttons, a pinch, the scroll wheel or the + / - keys.
@@ -51,6 +51,8 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `src/fitout3d.ts`, `src/views/Room3D.tsx`, `src/walk3d.ts` · Added 2026-12-24
 - **3D view: CAD file download** (`live`, user) — Downloads the plan as a DXF (AutoCAD R12, millimetres, 1:1) with one layer for each item; hidden items come in with their layer off. For handing to an ID.
   Files: `src/dxf.ts`, `src/views/Room3D.tsx` · Added 2026-12-24
+- **3D view: change the vinyl floor** (`live`, user) — 🪵 Vinyl floor switches the planks in the living and dining area, corridor and bedrooms between HDB's Royal Oak and white vinyl. The choice is saved for both of you and shows on the shared mood board's 3D view. _White vinyl is a sample colour, not a supplier's product._
+  Files: `src/floors.ts`, `src/views/FloorBar.tsx`, `src/views/Room3D.tsx` · Added 2027-01-02
 - **3D view: corner map while walking** (`live`, user) — A small floor plan in the corner of the walk-through: the room you're in shaded, a dot where you stand and a cone showing where you're looking, matching the zoom. Tap a room to jump there. 🗺 Map in Tools hides it (remembered on the device, reno.3dMap).
   Files: `src/views/MiniMap.tsx`, `src/views/Room3D.tsx`, `src/styles.css` · Added 2026-12-28
 - **3D view: cream style (奶油风) or Japandi** (`live`, user) — 🎨 Look in the 3D view's tools changes the whole flat between cream style (milky walls and cabinets, pale oak, soft fabrics, champagne metal) and Japandi (white walls, warm oak, black metal). Cream style is the one shown until you pick. The choice is saved for both of you and shows on the shared mood board's 3D view. _Colours only, not shapes. Real products, appliances, Buy list and library furniture, the chosen kitchen top and what HDB fits (floors, window frames, main door, folding bathroom doors) keep their own colours._
@@ -519,6 +521,7 @@ Version 0.1.0 · Last updated 2027-01-02
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-02 — 3D view: 🪵 Vinyl floor switches between HDB's Royal Oak and white vinyl.
 - 2027-01-02 — 3D view: sintered stone on the kitchen wall behind the counter, matching the top; counters start in Dekton Keena until another stone is picked.
 - 2027-01-02 — 3D view: the oven is in the tall unit under the microwave, with pot drawers under the hob instead.
 - 2027-01-02 — 3D view: the entrance pebbles run up to the shoe cabinet's curved end.
