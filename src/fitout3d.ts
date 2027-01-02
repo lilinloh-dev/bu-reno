@@ -360,7 +360,6 @@ function build(): Piece[] {
   ]));
   plan(C, "Corridor downlights", { cat: "Ceiling & lights", src: "guess", quiet: true }, [7200, 8600, 9900].map((x) => b(x - 45, x + 45, 4515, 4605, 2592, 2600, WARM, { shape: "cylZ", glow: 1 })));
   at(L, "CCTV facing the main door", { cat: "Smart home", src: "meeting", quiet: true }, 415, 2080, 315, [b(-35, 35, -45, 45, 2290, 2360, WHITE, { shape: "round", r: 20 }), b(-16, 16, 40, 50, 2309, 2341, BLACK, { shape: "cylY" }), b(-10, 10, -45, -20, 2360, 2400, WHITE)]);
-  plan(L, "Wi-Fi router", { cat: "Smart home", src: "meeting", quiet: true, note: "On a small shelf on the bare wall; where it goes is a guess" }, [b(5120, 5360, 6710, 6840, 1482, 1500, OAK), b(5150, 5330, 6715, 6835, 1500, 1535, WHITE, { shape: "round", r: 12 }), b(5160, 5168, 6829, 6835, 1535, 1680, BLACK), b(5312, 5320, 6829, 6835, 1535, 1680, BLACK)]);
 
   // ── Entrance and shelter ───────────────────────────────────────────────────
   // As marked on a 3D view: its living room end sweeps back in a curve to the corner of the wall.
@@ -369,7 +368,18 @@ function build(): Piece[] {
     ...cabinet(4175, 4405, 7010, 7510, 0, 2400, "left", 1, { rows: 4, tilt: true, color: CREAM }),
     b(4175, 4405, 6840, 7010, 90, 2400, CREAM, { shape: "prismZ", outline: sweep(4175), rough: 0.6 }), b(4225, 4405, 6840, 7010, 0, 90, BLACK, { shape: "prismZ", outline: sweep(4225) }),
   ]);
-  plan(E, "Shoe cabinet (door end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out; the wall juts out between the two" }, cabinet(4175, 4405, 7625, 8320, 0, 2400, "left", 1, { rows: 4, tilt: true, color: CREAM }));
+  plan(E, "Shoe cabinet (door end)", { cat: "Carpentry", src: "guess", note: "230 deep tilt-out, 915 high, under HDB's DB cupboard; the wall juts out between it and the living end. HDB has a panel here too: check what's behind it at key collection before building over it" }, cabinet(4175, 4405, 7625, 8320, 0, 915, "left", 1, { rows: 2, tilt: true, color: CREAM }));
+  // On the right as you come in. Its panels (one wide, one narrow by the door) and heights are scaled off HDB's virtual tour photo.
+  const dbWide = { id: "wide", x: 4175, y: 7627, swing: 100 }, dbSlim = { id: "slim", x: 4175, y: 8318, swing: -100 };
+  plan(E, "DB box cupboard", { cat: "Doors & screens", src: "guess", note: "HDB's own cupboard on the right as you come in, for the DB box, with the router inside. Sizes are scaled off HDB's tour photo and the inside is a guess: measure it. Opens with the main door shut. Keep the breakers easy to reach" }, [
+    ...[7625, 8302].map((y) => b(4195, 4397, y, y + 18, 920, 2200, WHITE)), ...[920, 1482, 2182].map((z) => b(4195, 4397, 7643, 8302, z, z + 18, WHITE)), b(4397, 4405, 7625, 8320, 920, 2200, WHITE), b(4175, 4405, 7625, 8320, 2200, 2400, CREAM, { rough: 0.6 }),
+    b(4175, 4193, 7627, 8105, 922, 2198, CREAM, { rough: 0.6, door: dbWide }), b(4175, 4193, 8109, 8318, 922, 2198, CREAM, { rough: 0.6, door: dbSlim }),
+    b(4325, 4397, 7690, 8060, 1760, 2040, "#e3e4e4", { shape: "round", r: 10 }), b(4321, 4325, 7720, 8030, 1850, 1950, "#55565a"), ...Array.from({ length: 10 }, (_, i) => b(4313, 4321, 7728 + i * 30, 7750 + i * 30, 1870, 1925, BLACK)),
+    b(4365, 4397, 7690, 7800, 1230, 1380, WHITE, { shape: "round", r: 8 }), b(4388, 4397, 7900, 8046, 1260, 1346, "#e3e4e4"),
+  ]);
+  plan(E, "Wi-Fi router", { cat: "Smart home", src: "plan", quiet: true, note: "On a shelf in the DB box cupboard, right of the main door as you come in. It needs a power point and the fibre point inside, and gaps for air. A closed cupboard weakens Wi-Fi, so plan a mesh unit or wired access point for the bedrooms" }, [
+    b(4225, 4345, 7770, 7950, 1500, 1535, WHITE, { shape: "round", r: 12 }), ...[7780, 7932].map((y) => b(4339, 4345, y, y + 8, 1535, 1680, BLACK)), ...[7800, 7815, 7830].map((y) => b(4223, 4225, y, y + 5, 1515, 1520, "#8fd0e0", { glow: 1 })),
+  ]);
   // The reeded glass window in the screen wall: across, sill and head.
   const G0 = 2950, G1 = 3420, SILL = 1000, HEAD = 2200;
   // The wall marked on our plan: on from the living room carpentry, so the front door doesn't look straight at the window, with a seat behind it.

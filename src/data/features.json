@@ -3423,6 +3423,10 @@
   "changelog": [
     {
       "date": "2027-01-02",
+      "summary": "3D view: HDB's DB box cupboard by the main door, with the Wi-Fi router inside; shoe storage stays below it."
+    },
+    {
+      "date": "2027-01-02",
       "summary": "3D view: the tall unit beside the fridge now holds the oven, microwave and air fryer; the old one is gone and the dry pantry's counter runs round into the island. The Doors check no longer counts a bar handle as part of a door's thickness."
     },
     {

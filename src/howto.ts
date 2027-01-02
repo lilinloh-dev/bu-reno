@@ -95,7 +95,7 @@ const PLACES = {
   rug: on(":jute-rug", [-250, 950, 14], DOWN, { side: "top", w: 280 }),
   sofa: { item: /sofa/i, p: (p) => [0, p.d / 2 - 260, 430], n: DOWN, abs: { p: [2300, 3700, 430], n: [-1, 0] }, edge: 260, side: "top", w: 260 },
   tv: on(":65-tv", [22, 300, 1200], [1, 0], { edge: 150, w: 260 }),
-  router: on(":wi-fi-router", [0, 0, 1535], UP, { edge: 160, side: "top", w: 60 }),
+  router: on(":db-box-cupboard", [-5, -112, 1535], [-1, 0], { edge: 110, side: "top", w: 60, open: true }),
   camera: on(":cctv-facing-the-main-door", [0, 40, 2330], DOWN, { w: 30 }),
   shelves: on(":shoe-bench-niche", [160, -60, 1518], UP, { edge: 60, w: 260 }),
   cabTop: on(":full-height-storage-by-the-shelter-wall", [-300, -120, 2350], UP, { side: "front", w: 260 }),
