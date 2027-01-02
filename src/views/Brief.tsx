@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { BRIEF_KINDS, briefGroups, briefSummary, briefText } from "../brief";
+import { type CSSProperties, useState } from "react";
+import { BRIEF_KINDS, briefColour, briefGroups, briefIcon, briefSummary, briefText } from "../brief";
 import { reportError, saveHome, uid, useApp } from "../store";
 import type { BriefFact, BriefItem, BriefKind, Product } from "../types";
 import { confirmDelete, EditableText } from "../ui";
@@ -96,7 +96,7 @@ export default function Brief() {
       <div className="chips" role="group" aria-label="Area">
         {["", ...groups].map((g) => (
           <button key={g} type="button" className={`chip${area === g ? " on" : ""}`} aria-pressed={area === g} onClick={() => { setArea(g); setGroup(g); }}>
-            {g || "All areas"}<span>{g ? list.filter((x) => x.group === g).length : list.length}</span>
+            {g && <i className="brief-dot" style={{ background: briefColour(groups.indexOf(g)) }} />}{g || "All areas"}<span>{g ? list.filter((x) => x.group === g).length : list.length}</span>
           </button>
         ))}
       </div>
@@ -111,8 +111,8 @@ export default function Brief() {
       </div>
       <div className="idq brief">
         {briefGroups(seen).map((g) => (
-          <section key={g}>
-            <h3>{g}</h3>
+          <section key={g} style={{ "--room": briefColour(groups.indexOf(g)) } as CSSProperties}>
+            <h3><span aria-hidden="true">{briefIcon(g)}</span> {g}<small>{seen.filter((x) => x.group === g).length}</small></h3>
             <ul>
               {seen.filter((x) => x.group === g).sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind)).map((x) => (
                 <li key={x.id}>

@@ -492,7 +492,7 @@
       "id": "page-brief",
       "name": "Brief tab: needs and wants",
       "category": "Frontend — Pages & Navigation",
-      "description": "Its own tab in the menu. Lists what we need, want, haven't decided and don't want, by room or topic, for every interior designer to quote on. Add, reword, retype and remove lines, or show one type at a time. Area chips (Kitchen, Living / Dining, Master bathroom…) show one area on its own, and each area also lists its Buy list appliances and furniture. Copy to send puts it, or just the chosen area, on the clipboard as plain text; lines marked 🔒 (e.g. the budget) stay out unless ticked. Saved in the home details and not part of the mood board's share link. Claude reads it in get_overview and can replace it with update_home. A summary at the top holds the key facts (budget, theme, kids, stay duration), as 2x2 tiles with a short value and a note that opens for the details; each is editable, lockable and removable, and more can be added.",
+      "description": "Its own tab in the menu. Lists what we need, want, haven't decided and don't want, by room or topic, for every interior designer to quote on. Add, reword, retype and remove lines, or show one type at a time. Area chips (Kitchen, Living / Dining, Master bathroom…) show one area on its own, and each area also lists its Buy list appliances and furniture. Copy to send puts it, or just the chosen area, on the clipboard as plain text; lines marked 🔒 (e.g. the budget) stay out unless ticked. Saved in the home details and not part of the mood board's share link. Claude reads it in get_overview and can replace it with update_home. A summary at the top holds the key facts (budget, theme, kids, stay duration), as 2x2 tiles with a short value and a note that opens for the details; each is editable, lockable and removable, and more can be added. Each room is its own card with a coloured header, icon and count that stays in view while scrolling, and its area chip has the same colour.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -3421,6 +3421,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "Brief tab: each room is its own card with a coloured header, icon and count."
+    },
     {
       "date": "2027-01-02",
       "summary": "Brief summary: compact 2x2 tiles, with the details in a note that opens on tap."
