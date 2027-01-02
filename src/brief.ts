@@ -17,7 +17,7 @@ const START: BriefFact[] = [{ id: "f1", k: "Budget", v: "", private: true }, { i
 export const briefSummary = (home: Pick<Home, "briefSummary">): BriefFact[] => home.briefSummary || START;
 
 /** The sections, in the order they first appear. */
-export const briefGroups = (list: BriefItem[]) => [...new Set(list.map((x) => x.group))];
+export const briefGroups = (list: Pick<BriefItem, "group">[]) => [...new Set(list.map((x) => x.group))];
 
 /** The brief as plain text for WhatsApp or email, summary first. Private lines stay out unless asked for. */
 export function briefText(list: BriefItem[], withPrivate = false, facts: BriefFact[] = []): string {

@@ -18,7 +18,7 @@ export async function saveShare(patch: Partial<BoardOptions> & { renew?: boolean
   const next: BoardShare = {
     token: now && !patch.renew ? now.token : Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString("base64url"),
     name: (typeof patch.name === "string" ? linkName(patch.name) : now?.name) || undefined,
-    hidePrices: pick("hidePrices"), showDropped: pick("showDropped"), hideMap: pick("hideMap"),
+    hidePrices: pick("hidePrices"), showDropped: pick("showDropped"), hideMap: pick("hideMap"), showBrief: pick("showBrief"),
     createdAt: now && !patch.renew ? now.createdAt : Date.now(), by: now && !patch.renew ? now.by : by,
   };
   await db.setMeta(KEY, next);
@@ -42,8 +42,8 @@ export async function sharedBoard(share: BoardShare): Promise<SharedBoard> {
   const [home, rooms, ideas, products, layouts, renders] = await Promise.all([
     db.getHome() as Promise<Home>, all<Room>("rooms"), all<Idea>("ideas"), all<Product>("products"), all<LayoutVersion>("layouts"), all<Render>("renders"),
   ]);
-  const board = buildBoard(home, rooms, ideas, share), flat = buildFlat(home, rooms, products, layouts, renders, share);
-  return { ...board, flat, updatedAt: Math.max(board.updatedAt, ...[home, ...layouts, ...sharedTours(renders)].map(stamp)) };
+  const board = buildBoard(home, rooms, ideas, share, products), flat = buildFlat(home, rooms, products, layouts, renders, share);
+  return { ...board, flat, updatedAt: Math.max(board.updatedAt, ...[home, ...(share.showBrief ? products : []), ...layouts, ...sharedTours(renders)].map(stamp)) };
 }
 
 /** Whether the shared page shows this photo: one of an idea on the board, or of a 360° design. */

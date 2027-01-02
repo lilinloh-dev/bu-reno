@@ -2,9 +2,11 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { api, HttpError, imgUrl, openAsGuest, reportError, saveHome, useApp } from "../store";
 import { boardPath, buildBoard, cleanPalette, DEFAULT_BOARD, inkOn, linkName, type Board, type BoardIdea, type BoardShare } from "../board";
 import type { SharedFlat } from "../sharedFlat";
-import type { Idea, IdeaStatus, Swatch } from "../types";
+import { BRIEF_KINDS, briefIcon } from "../brief";
+import type { BriefKind, Idea, IdeaStatus, Swatch } from "../types";
 import HomeMap, { SharedMap } from "./HomeMap";
 import { Field, Lightbox, Modal } from "../ui";
+import { PRODUCT_STATUS } from "./Products";
 import RoomExplorer from "./RoomExplorer";
 import LayoutHistory from "./LayoutHistory";
 
@@ -75,6 +77,38 @@ function StyleBand({ board, title, onEditStyle }: { board: Board; title: string;
   );
 }
 
+/** One room's (or topic's) part of our brief, by type, with what we're buying for it. Read-only: it follows the Brief tab and the Furniture list. */
+function BriefOf({ board, group }: { board: Board; group: string }) {
+  const lines = board.brief?.lines.filter((x) => x.group === group) || [], buys = board.brief?.buys.filter((p) => p.groups.includes(group)) || [];
+  if (!lines.length && !buys.length) return null;
+  return (
+    <div className="mb-brief">
+      {(Object.keys(BRIEF_KINDS) as BriefKind[]).map((k) => {
+        const of = lines.filter((x) => x.kind === k);
+        return of.length > 0 && <div key={k} className={`mb-brief-box ${k}`}><h4>{BRIEF_KINDS[k]}</h4><ul>{of.map((x, i) => <li key={i}>{x.text}</li>)}</ul></div>;
+      })}
+      {buys.length > 0 && (
+        <div className="mb-brief-box buys"><h4>🛒 Appliances & furniture</h4>
+          <ul>{buys.map((p) => <li key={p.id}><b>{p.name}</b>{p.sub && ` ${p.sub}`} <small>{PRODUCT_STATUS[p.status]}{p.nice ? " · nice to have" : ""}</small></li>)}</ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The top of the brief: the key facts, and the topics that aren't a room (water heater, hob…), folded. */
+function BriefTop({ board, editable }: { board: Board; editable: boolean }) {
+  const b = board.brief;
+  if (!b || (!b.facts.length && !b.topics.length)) return null;
+  return (
+    <section className="mb-brieftop">
+      <div className="mb-briefhead"><h2>Our brief</h2>{editable && <a href="#brief">Edit in Brief</a>}</div>
+      {b.facts.length > 0 && <ul className="mb-facts">{b.facts.map((f, i) => <li key={i}><small>{f.k}</small><b>{f.v}</b>{f.note && <span>{f.note}</span>}</li>)}</ul>}
+      {b.topics.map((t) => <details key={t} className="mb-topic"><summary>{briefIcon(t)} {t}</summary><BriefOf board={board} group={t} /></details>)}
+    </section>
+  );
+}
+
 /** One room's ideas, with status chips when they're mixed. */
 function RoomIdeas({ all, img, onEdit }: { all: BoardIdea[]; img: (id: string) => string; onEdit?: (id: string) => void }) {
   const [status, setStatus] = useState<"all" | IdeaStatus>("all");
@@ -117,16 +151,22 @@ export function BoardView({ board, img, title, map, onEdit, onEditStyle }: {
   const ofRoom = (id: string) => board.ideas.filter((i) => i.roomId === id);
   const stat = (id: string) => {
     const list = ofRoom(id), decided = list.filter((i) => i.status === "decided").length, cover = list.find((i) => i.images.length)?.images[0];
-    return { count: list.length, cover: cover && img(cover), sub: `${list.length} idea${list.length === 1 ? "" : "s"}${decided ? ` · ${decided} decided` : ""}` };
+    return { count: list.length, cover: cover && img(cover), sub: list.length ? `${list.length} idea${list.length === 1 ? "" : "s"}${decided ? ` · ${decided} decided` : ""}` : "Brief only" };
   };
   return (
     <div className="mb-wrap">
       <StyleBand board={board} title={title} onEditStyle={onEditStyle} />
+      <BriefTop board={board} editable={!!onEdit} />
       {map}
       <FlatIn3D />
       {board.rooms.length ? (
-        <RoomExplorer rooms={board.rooms} stat={stat} hint="Tap a room to see its ideas." colours={board.home.palette.map((s) => s.hex)}>
-          {(room) => <RoomIdeas all={ofRoom(room.id)} img={img} onEdit={onEdit} />}
+        <RoomExplorer rooms={board.rooms} stat={stat} hint={board.brief ? "Tap a room to see its brief and ideas." : "Tap a room to see its ideas."} colours={board.home.palette.map((s) => s.hex)}>
+          {(room) => (
+            <>
+              <BriefOf board={board} group={room.name} />
+              <RoomIdeas all={ofRoom(room.id)} img={img} onEdit={onEdit} />
+            </>
+          )}
         </RoomExplorer>
       ) : <p className="muted">No ideas on the board yet.</p>}
     </div>
@@ -203,6 +243,7 @@ function ShareBar({ share, setShare }: { share: BoardShare | null | undefined; s
       <div className="mb-share-opts">
         <label className="check"><input type="checkbox" checked={share.hidePrices} disabled={busy} onChange={(e) => call("PUT", { hidePrices: e.target.checked })} />Hide prices</label>
         <label className="check"><input type="checkbox" checked={share.showDropped} disabled={busy} onChange={(e) => call("PUT", { showDropped: e.target.checked })} />Show dropped ideas</label>
+        <label className="check"><input type="checkbox" checked={!!share.showBrief} disabled={busy} onChange={(e) => call("PUT", { showBrief: e.target.checked })} />Show our brief and appliances</label>
         <label className="check"><input type="checkbox" checked={!!share.hideMap} disabled={busy} onChange={(e) => call("PUT", { hideMap: e.target.checked })} />Hide map, address and window view</label>
         <span className="grow" />
         <button className="ghost" disabled={busy} onClick={() => window.confirm("Make a new link? The current one stops working.") && call("PUT", { renew: true })}>New link</button>
@@ -214,18 +255,19 @@ function ShareBar({ share, setShare }: { share: BoardShare | null | undefined; s
 
 /** The board in the Rooms tab: live from the app's data, shown exactly as the share link shows it. */
 export default function MoodBoard({ onEdit }: { onEdit: (idea: Idea) => void }) {
-  const { home, rooms, ideas } = useApp();
+  const { home, rooms, ideas, products } = useApp();
   const [share, setShare] = useState<BoardShare | null | undefined>(undefined);
   const [styling, setStyling] = useState(false);
   useEffect(() => { api<{ share: BoardShare | null }>("/api/board-share").then((r) => setShare(r.share), () => setShare(null)); }, []);
   const opts = share || DEFAULT_BOARD;
-  const board = useMemo(() => buildBoard(home, rooms, ideas, opts), [home, rooms, ideas, opts.hidePrices, opts.showDropped]);
+  const board = useMemo(() => buildBoard(home, rooms, ideas, { ...opts, showBrief: true }, products), [home, rooms, ideas, products, opts.hidePrices, opts.showDropped]);
   const kept = ideas.filter((i) => i.offBoard).length;
   return (
     <>
       <ShareBar share={share} setShare={setShare} />
       <p className="muted mb-note">
         The link shows everything below, read-only{opts.hidePrices ? ", without prices" : ""}{opts.showDropped ? "" : " and without dropped ideas"}.
+        {opts.showBrief ? " Brief lines marked 🔒 stay out." : " Our brief and appliances show only to us until you tick “Show our brief and appliances”."}
         {kept > 0 && ` ${kept} idea${kept > 1 ? "s are" : " is"} kept off the board.`} To keep one off, edit it.
       </p>
       <BoardView board={board} img={imgUrl} title="Our renovation ideas" map={<HomeMap note={opts.hideMap ? "Hidden from the share link, with the view from our windows." : "The share link shows this map, and the view from our windows in 3D."} />} onEditStyle={() => setStyling(true)} onEdit={(id) => { const i = ideas.find((x) => x.id === id); if (i) onEdit(i); }} />

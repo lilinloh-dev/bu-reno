@@ -842,6 +842,21 @@ small.due { color: var(--red); font-weight: 650; }
 .mb-more summary { cursor: pointer; color: var(--accent); font-weight: 550; font-size: .85rem; min-height: 32px; display: flex; align-items: center; }
 .mb-more .note { margin-top: .4rem; }
 .mb-edit { margin-top: .3rem; padding-left: 0; }
+.mb-briefhead { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; margin-bottom: .5rem; }
+.mb-briefhead h2 { margin: 0; }
+.mb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin: 0 0 .7rem; padding: 0; list-style: none; }
+.mb-facts li { display: flex; flex-direction: column; padding: .6rem .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.mb-facts small, .mb-facts span { color: var(--muted); font-size: .82rem; } .mb-facts b { font-size: 1.1rem; }
+.mb-topic { border-top: 1px solid var(--line); } .mb-topic summary { cursor: pointer; padding: .6rem 0; font-weight: 600; }
+.mb-brief { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: .7rem; align-items: start; margin-bottom: 1.1rem; }
+.mb-brief-box { padding: .7rem .9rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); font-size: .92rem; }
+.mb-brief-box h4 { margin: 0 0 .25rem; font-size: .9rem; }
+.mb-brief-box ul { margin: 0; padding-left: 1.1rem; } .mb-brief-box li { padding: .12rem 0; } .mb-brief-box small { color: var(--muted); }
+.mb-brief-box.need { background: var(--green-soft); } .mb-brief-box.need h4 { color: var(--green); }
+.mb-brief-box.want { background: var(--blue-soft); } .mb-brief-box.want h4 { color: #2f4f86; }
+.mb-brief-box.open { background: var(--amber-soft); } .mb-brief-box.open h4 { color: var(--amber); }
+.mb-brief-box.avoid { background: var(--red-soft); } .mb-brief-box.avoid h4 { color: var(--red); }
+.mb-brief-box.buys { background: var(--accent-soft); }
 .mb-page { max-width: 1280px; margin: 0 auto; padding: 1.2rem clamp(1rem, 3vw, 2.4rem) 3rem; }
 .mb-updated { font-size: .8rem; margin-top: 2rem; text-align: center; }
 @media (max-width: 1000px) {

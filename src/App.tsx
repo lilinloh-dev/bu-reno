@@ -75,6 +75,12 @@ function Shell() {
     if (h === "buy") { localStorage.setItem("reno.roomsView", "furniture"); history.replaceState(null, "", "#rooms"); return "rooms"; }
     return h && TABS.some((t) => t.id === h) ? h : "home";
   });
+  // Links between tabs, such as "Edit in Brief" on the mood board.
+  useEffect(() => {
+    const on = () => { const h = location.hash.slice(1); if (TABS.some((t) => t.id === h)) { setTab(h); window.scrollTo(0, 0); } };
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
   const go = useCallback((t: string) => { setTab(t); history.replaceState(null, "", `#${t}`); window.scrollTo(0, 0); }, []);
   const fresh = unsortedInbox(app).length;
 

@@ -492,7 +492,7 @@
       "id": "page-brief",
       "name": "Brief tab: needs and wants",
       "category": "Frontend — Pages & Navigation",
-      "description": "Its own tab in the menu. Lists what we need, want, haven't decided and don't want, by room or topic, for every interior designer to quote on. Add, reword, retype and remove lines, or show one type at a time. Area chips (Kitchen, Living / Dining, Master bathroom…) show one area on its own, and each area also lists its Buy list appliances and furniture. Copy to send puts it, or just the chosen area, on the clipboard as plain text; lines marked 🔒 (e.g. the budget) stay out unless ticked. Saved in the home details and not part of the mood board's share link. Claude reads it in get_overview and can replace it with update_home. A summary at the top holds the key facts (budget, theme, kids, stay duration), as 2x2 tiles with a short value and a note that opens for the details; each is editable, lockable and removable, and more can be added. Each room is its own card with a coloured header, icon and count that stays in view while scrolling, and its area chip has the same colour.",
+      "description": "Its own tab in the menu. Lists what we need, want, haven't decided and don't want, by room or topic, for every interior designer to quote on. Add, reword, retype and remove lines, or show one type at a time. Area chips (Kitchen, Living / Dining, Master bathroom…) show one area on its own, and each area also lists its Buy list appliances and furniture. Copy to send puts it, or just the chosen area, on the clipboard as plain text; lines marked 🔒 (e.g. the budget) stay out unless ticked. Saved in the home details and shown on the mood board; its share link leaves it out unless switched on, and always leaves out 🔒 lines. Claude reads it in get_overview and can replace it with update_home. A summary at the top holds the key facts (budget, theme, kids, stay duration), as 2x2 tiles with a short value and a note that opens for the details; each is editable, lockable and removable, and more can be added. Each room is its own card with a coloured header, icon and count that stays in view while scrolling, and its area chip has the same colour.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -638,7 +638,7 @@
       "id": "page-shared-board",
       "name": "Mood board share link for IDs",
       "category": "Frontend — Pages & Navigation",
-      "description": "A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map, address and window view (shown by default); an idea can be kept off it from its edit form. A name of your choice can go in the link (/board/our-reno-<random part>); changing it doesn't break links already sent.",
+      "description": "A read-only page at /board/<link> that interior designers open with no sign-in: everything the live mood board shows (ideas and photos, floor plan, map, the flat in 3D with its virtual tour and 360° designs, layout versions), view-only, refreshed every minute and when the tab comes back. Made, copied, renewed or stopped from the Mood board view, with options to hide prices, show dropped ideas, and hide the map, address and window view (shown by default); an idea can be kept off it from its edit form. A name of your choice can go in the link (/board/our-reno-<random part>); changing it doesn't break links already sent. Show our brief and appliances (off by default) adds the brief and Buy list items, without 🔒 lines.",
       "audience": "user",
       "status": "live",
       "layer": "fullstack",
@@ -651,7 +651,8 @@
         "src/sharedFlat.ts",
         "src/store.ts",
         "src/views/Room3D.tsx",
-        "src/views/LayoutHistory.tsx"
+        "src/views/LayoutHistory.tsx",
+        "src/brief.ts"
       ],
       "addedOn": "2026-12-15"
     },
@@ -1391,7 +1392,7 @@
       "id": "rooms-mood-board",
       "name": "Mood board view",
       "category": "Frontend — UI & Interactions",
-      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Open 3D view, on the Layout versions card, opens the whole flat in 3D; the share link shows the same sections, view-only. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing. A map under the style band shows where the home is.",
+      "description": "Rooms → Mood board: a dark band with the overall style and the colour palette (edited from the board, stored with the home details), then the floor plan with a tile per room around it (photo, name, idea count; rooms off the plan beside their neighbour or underneath). Tap a room on the plan or a tile to show just that room's ideas below, step through rooms with Previous / Next, filter by status, open photos full size, expand concerns and open questions, and edit an idea from its card. Open 3D view, on the Layout versions card, opens the whole flat in 3D; the share link shows the same sections, view-only. The board's plan is a clean outline with room names only (no sizes), and can switch to HDB's drawing. A map under the style band shows where the home is. Our brief is on it too: the key facts and topics at the top, and each room's needs, wants, undecided points and Buy list items (with status) above its ideas, always the current ones; lines marked 🔒 never show.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -1400,7 +1401,8 @@
         "src/styles.css",
         "src/views/MoodBoard.tsx",
         "src/views/RoomExplorer.tsx",
-        "src/views/Rooms.tsx"
+        "src/views/Rooms.tsx",
+        "src/brief.ts"
       ],
       "addedOn": "2026-12-15"
     },
@@ -2958,7 +2960,7 @@
       "id": "sec-board-share",
       "name": "Mood board share link limits",
       "category": "Security & Privacy",
-      "description": "The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size, the 3D layout and its versions, finished 360° designs, and the shown details of Buy list items standing in the 3D view, without their notes) with prices stripped by default, and serve only photos of ideas on the board and of the 360° designs. Responses carry noindex. Everything else still needs a signed-in session. The block's location is included unless the map is hidden; the unit number never is. A name in the link is only for show: the random part alone is checked.",
+      "description": "The share link is a random token checked in constant time; one link at a time, replaceable. The public routes return only the board (ideas' titles, notes, status and photos, room names, flat type and size, the 3D layout and its versions, finished 360° designs, and the shown details of Buy list items standing in the 3D view, without their notes) with prices stripped by default, and serve only photos of ideas on the board and of the 360° designs. Responses carry noindex. Everything else still needs a signed-in session. The block's location is included unless the map is hidden; the unit number never is. A name in the link is only for show: the random part alone is checked. The brief and the names, models and status of Buy list items go out only when switched on, never lines or facts marked 🔒.",
       "audience": "developer",
       "status": "live",
       "layer": "backend",
@@ -3421,6 +3423,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "Mood board: shows our brief and Buy list room by room, always up to date. A switch on the share link shows them to IDs too."
+    },
     {
       "date": "2027-01-02",
       "summary": "3D view: HDB's DB box cupboard by the main door, with the Wi-Fi router inside; shoe storage stays below it."

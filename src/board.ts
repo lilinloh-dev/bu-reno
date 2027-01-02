@@ -5,20 +5,29 @@
  * No DOM or React here: the Worker imports this file too.
  */
 import { blockAddress, pinOf } from "./place.ts";
-import type { Home, Idea, Room, Swatch } from "./types";
+import { briefGroups, briefSummary } from "./brief.ts";
+import type { BriefKind, Home, Idea, Product, ProductStatus, Room, Swatch } from "./types";
 
-export type BoardOptions = { hidePrices: boolean; showDropped: boolean; /** Leaves the map, address and window view off the share link. */ hideMap?: boolean };
+export type BoardOptions = { hidePrices: boolean; showDropped: boolean; /** Leaves the map, address and window view off the share link. */ hideMap?: boolean; /** Shows our brief and what we're buying, room by room. */ showBrief?: boolean };
 /** The share link's settings, kept by the Worker (meta key "board"). */
 export type BoardShare = BoardOptions & { token: string; /** Readable words before the token in the link; only for show. */ name?: string; createdAt: number; by?: string };
 export type BoardIdea = Pick<Idea, "id" | "roomId" | "title" | "details" | "motivation" | "worries" | "pending" | "status" | "images">;
+/** Our brief on the board, without its 🔒 lines. `group` is a room's name or a topic (e.g. Hob); what we're buying goes by room name. */
+export type BoardBrief = {
+  facts: { k: string; v: string; note?: string }[];
+  lines: { group: string; kind: BriefKind; text: string }[];
+  buys: { id: string; groups: string[]; name: string; sub?: string; status: ProductStatus; nice?: boolean }[];
+  topics: string[];
+};
 export type Board = {
   home: { name?: string; type?: string; area?: string; style?: string; palette: Swatch[]; place?: { lat: number; lng: number; address: string } };
   rooms: Pick<Room, "id" | "name" | "order">[];
   ideas: BoardIdea[];
+  brief?: BoardBrief;
   updatedAt: number;
 };
 
-export const DEFAULT_BOARD: BoardOptions = { hidePrices: true, showDropped: false, hideMap: false };
+export const DEFAULT_BOARD: BoardOptions = { hidePrices: true, showDropped: false, hideMap: false, showBrief: false };
 
 const AMOUNT = String.raw`(?:S\$|SGD\s?|\$)\s?\d[\d,]*(?:\.\d+)?\s*k?`;
 const PRICE = new RegExp(
@@ -63,8 +72,23 @@ export function inkOn(hex: string) {
 
 export const stamp = (x: object) => { const t = x as { updatedAt?: unknown; createdAt?: unknown }; return Number(t.updatedAt || t.createdAt) || 0; };
 
+/** The brief and the Furniture list as the board shows them: always the current ones, field by field, with nothing marked 🔒. */
+function buildBrief(home: Home, rooms: Room[], products: Product[], clean: (s?: string) => string | undefined): BoardBrief {
+  const lines = (home.brief || []).filter((x) => !x.private).map((x) => ({ group: x.group, kind: x.kind, text: clean(x.text) || "" })).filter((x) => x.text);
+  const roomName = (id?: string) => rooms.find((r) => r.id === id)?.name || "Whole home";
+  return {
+    facts: briefSummary(home).filter((f) => !f.private && f.v).map((f) => ({ k: f.k, v: clean(f.v) || "", note: clean(f.note) })).filter((f) => f.v),
+    lines,
+    buys: products.filter((p) => p.status !== "dropped").map((p) => ({
+      id: p.id, groups: [...new Set((p.rooms?.length ? p.rooms.map((x) => x.roomId) : [p.roomId]).map(roomName))],
+      name: clean(p.name) || "", sub: clean([p.brand, p.model].filter(Boolean).join(" ")), status: p.status, nice: p.necessity === "nice",
+    })).filter((p) => p.name).sort((a, b) => Number(a.nice) - Number(b.nice) || a.name.localeCompare(b.name)),
+    topics: briefGroups(lines).filter((g) => !rooms.some((r) => r.name === g)),
+  };
+}
+
 /** What goes on the board: ideas with something to show, minus any kept off it, prices and dropped ones as set. */
-export function buildBoard(home: Home, rooms: Room[], ideas: Idea[], opts: BoardOptions): Board {
+export function buildBoard(home: Home, rooms: Room[], ideas: Idea[], opts: BoardOptions, products: Product[] = []): Board {
   const clean = opts.hidePrices ? stripPrices : (s?: string) => s;
   const shown = ideas
     .filter((i) => !i.offBoard && !i.archived && (opts.showDropped || i.status !== "rejected"))
@@ -74,11 +98,14 @@ export function buildBoard(home: Home, rooms: Room[], ideas: Idea[], opts: Board
     }))
     .filter((i) => i.images.length || i.details || i.motivation || i.worries || i.pending || !/^untitled/i.test(i.title));
   const pin = opts.hideMap ? null : pinOf(home);
+  const brief = opts.showBrief ? buildBrief(home, rooms, products, clean) : undefined;
   const used = new Set(shown.map((i) => i.roomId));
+  if (brief) for (const r of rooms) if (brief.lines.some((x) => x.group === r.name) || brief.buys.some((p) => p.groups.includes(r.name))) used.add(r.id);
   return {
     home: { name: home.name, type: home.type, area: home.area, style: home.style, palette: cleanPalette(home.palette), place: pin ? { lat: pin.lat, lng: pin.lng, address: blockAddress(home.address) } : undefined },
     rooms: rooms.filter((r) => used.has(r.id)).map((r) => ({ id: r.id, name: r.name, order: r.order })),
     ideas: shown,
+    brief,
     updatedAt: Math.max(0, ...ideas.map(stamp), ...rooms.map(stamp)),
   };
 }
