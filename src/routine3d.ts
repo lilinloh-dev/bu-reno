@@ -50,7 +50,7 @@ export const ACTIVITIES: Activity[] = [
   { id: "eat-island", icon: "🥣", label: "Eat at the island", pose: "eat", seat: 660, mug: true, at: [[":island-stool-1"], [":island-stool-2"]], spot: onChair },
   { id: "wash-up", icon: "🧽", label: "Wash up at the kitchen sink", pose: "reach", single: true, at: [":kitchen-sink-and-cabinet"], spot: atCounter },
   { id: "laundry", icon: "🧺", label: "Do the laundry", pose: "reach", single: true, at: [":worktop-over-the-washer"], spot: atCounter },
-  { id: "settee", icon: "🛋", label: "Sit on the window settee", pose: "sit", seat: 480, at: [":window-settee-with-storage"], spot: (p, w) => ({ stand: [side(w) * 420, p.d / 2 + 260], hips: [side(w) * 420, 90], face: [0, 1] }) },
+  { id: "settee", icon: "🛋", label: "Sit on the window settee", pose: "sit", seat: 450, at: [":window-settee-with-storage"], spot: (p, w) => ({ stand: [side(w) * 420, p.d / 2 + 260], hips: [side(w) * 420, 90], face: [0, 1] }) },
   { id: "sofa", icon: "📺", label: "Watch TV on the sofa", pose: "sit", seat: 430, find: /sofa/i, spot: (p, w) => ({ stand: [side(w) * 420, p.d / 2 + 220], hips: [side(w) * 420, 60], face: [0, 1] }) },
   { id: "exercise", icon: "🏋️", label: "Exercise in the gym", pose: "exercise", at: [":gym-floor-mat"], spot: (_, w) => ({ stand: [950, w ? -250 : 450], face: [-1, 0] }) },
   { id: "work", icon: "💻", label: "Work at the desk", pose: "type", seat: 500, at: [[":desk-chair-1"], [":desk-chair-2"]], spot: onChair },

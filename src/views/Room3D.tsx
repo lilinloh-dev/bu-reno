@@ -766,6 +766,7 @@ function addPieces(into: THREE.Group, pieces: Piece[], P: (x: number, y: number)
     g.userData.key = p.key;
     g.userData.pipes = p.cat === "Pipes"; // red and blue, like the doors' marks
     g.userData.z0 = p.z0 ?? 0;
+    g.userData.overhead = p.overhead;
     g.userData.high = (p.z0 ?? 0) > PLAN_CUT;
     const hung = new Map<string, THREE.Group>();
     let head: THREE.Group | null = null;
@@ -1450,7 +1451,7 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
     const onDown = (e: PointerEvent) => {
       if (!live.current.arrange || e.button !== 0 || e.target !== renderer.domElement || !room.furniture.visible) return;
       aim(e);
-      let o: THREE.Object3D | null = ray.intersectObjects(room.furniture.children, true)[0]?.object ?? null;
+      let o: THREE.Object3D | null = ray.intersectObjects(room.furniture.children.filter((g) => g.visible), true)[0]?.object ?? null;
       while (o && !o.userData.key) o = o.parent;
       const piece = o && live.current.shown.find((p) => p.key === o!.userData.key);
       if (!piece) return;
@@ -1899,7 +1900,8 @@ export default function Room3D({ roomId, piece, chore: showChore, onClose }: { r
         camera.near = Math.max(1, camera.position.y - 6); camera.far = camera.position.y + 6;
         camera.updateProjectionMatrix();
       }
-      for (const g of room.furniture.children) g.visible = !(flatPlan && g.userData.high) && !(doorsNow.current.on && (g.userData.pipes || g.userData.z0 > doorsNow.current.over));
+      const under = walk || (!room.flat && room.isInside(camera.position));
+      for (const g of room.furniture.children) g.visible = !(g.userData.overhead && !under) && !(flatPlan && g.userData.high) && !(doorsNow.current.on && (g.userData.pipes || g.userData.z0 > doorsNow.current.over));
       // On the plan, the marks show over everything, but not those of cupboards up on the wall.
       for (const o of room.doorMarks.children as THREE.Mesh[]) { o.visible = !(flatPlan && o.userData.z > PLAN_CUT); (o.material as THREE.Material).depthTest = !flatPlan; }
       room.sun.castShadow = !flatPlan || !!sunNow.current;

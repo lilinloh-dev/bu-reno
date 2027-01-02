@@ -129,8 +129,8 @@ const PLACES = {
   yardTap: on(":yard-sink-above-the-robot-dock", [-45, 60, 1060], UP, { edge: 300, w: 30 }),
   rack: on(":ceiling-laundry-rack-1-8-m", [0, -450, 2160], UP, { side: "up", w: 200 }),
   // Aircon, fans, lights
-  aircon: on(":aircon-dining-wall", [0, 100, 2350], DOWN, { w: 260 }),
-  airconVent: on(":aircon-dining-wall", [0, 80, 2215], DOWN, { side: "up", w: 300 }),
+  aircon: on(":aircon-dining-wall", [0, 100, 2265], DOWN, { w: 260 }),
+  airconVent: on(":aircon-dining-wall", [0, 80, 2130], DOWN, { side: "up", w: 300 }),
   airconUnder: on(":aircon-master-bedroom", [0, 100, 2210], DOWN, { w: 300 }),
   ledge: spot([11800, 6985, 1150], UP, { w: 200 }),
   fan: { at: ":shark-turboblade-fan-living-room", item: /turboblade/i, p: [0, 90, 950], n: DOWN, w: 70 },

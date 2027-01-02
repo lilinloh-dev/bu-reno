@@ -76,6 +76,8 @@ export type Piece = {
   quiet?: boolean;
   /** Doesn't stop you when walking (doors, shower screens). */
   passable?: boolean;
+  /** Part of the ceiling: drawn only from inside the room, so it doesn't cover the view from above. */
+  overhead?: boolean;
   /** A fan: blows out of its front, sweeping this many degrees each way. */
   wind?: { sweep: number };
   /** An aircon: cold air out of its front, spread this many degrees each way, felt this far (mm). */

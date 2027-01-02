@@ -96,7 +96,7 @@ const ON: [RegExp, Spot[], /** Stands on its top, so it can stay when a library 
   [/pantry-and-coffee-counter/, [[canister(CREAM, 170), 190, -160, 900], [canister(SAGE, 140), 190, -40, 900], [canister(CLAY, 115), 190, 80, 900], [jug(), 60, -290, 900], [mug(CREAM), -60, 250, 900], [mug(CLAY), 60, 290, 900, 1]]],
   [/dining-table/, [[vase(), 0, 0, 750], [tissues(), 0, -480, 750, 1], [setting(), -270, -245, 750, 1], [setting(), 270, -245, 750, 3]], true],
   [/coffee-table/, [[books(), -110, -90, 375], [remote(), 120, -120, 375, 1], [candle(), 110, 120, 375]], true],
-  [/window-settee/, [[cushion("#c08a66"), -2150, 60, 480], [cushion(SAGE), -1690, 60, 480], [cushion(CREAM), 1500, 60, 480], [cushion("#c08a66"), 1960, 60, 480], [throwOver(420, 480, LINEN), 700, 10, 480]]],
+  [/window-settee/, [[cushion("#c08a66"), -2150, 60, 450], [cushion(SAGE), -1690, 60, 450], [cushion(CREAM), 1500, 60, 450], [cushion("#c08a66"), 1960, 60, 450], [throwOver(420, 480, LINEN), 700, 10, 450]]],
   [/shoe-bench-niche/, [[bag(), -135, 0, 460], [keys(), 195, 0, 460], [slippers("#8d8880"), -115, -300, 0, 2], [slippers("#d9a7a0"), 175, -300, 0, 2]]],
   [/slatted-gate/, [[mat(800, 480, "#6b6257", 16), 0, -330, 0]]],
   [/dressing-table/, [[perfume(), -290, 150, 750], [bottle(CREAM, 46, 120), -225, 165, 750], [bottle(AMBER, 34, 85, BLACK), -170, 150, 750], [lipstick("#b0383a"), -290, 70, 750], [lipstick("#d0716c"), -255, 80, 750], [hairbrush(), 215, -40, 750], [hairdryer(), 290, 40, 750], [keys(), -230, -60, 750]]],

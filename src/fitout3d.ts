@@ -24,7 +24,7 @@ export const PLAN_VERSION = 2;
 const OAK = "#b98d5f", OAK_DARK = "#8f6740", CREAM = "#e9e1d3", STONE = "#f2efea", BLACK = "#232224", STEEL = "#b9bcc0", WHITE = "#f5f4f1", GLASS = "#cfe3ee", FABRIC = "#d9cfbf", LINEN = "#e6dccb", WARM = "#ffe2ad";
 
 type More = Partial<Part>;
-type Info = { cat: Category; src: Source; note?: string; approx?: boolean; shop?: string; quiet?: boolean; passable?: boolean; cool?: { spread: number; far: number } };
+type Info = { cat: Category; src: Source; note?: string; approx?: boolean; shop?: string; quiet?: boolean; passable?: boolean; overhead?: boolean; cool?: { spread: number; far: number } };
 
 /** Kitchen tops, drawn in the sintered stone chosen for them. */
 const SLAB: More = { rough: 0.3, stone: true };
@@ -41,6 +41,7 @@ function onPlan(room: string, label: string, info: Info, parts: Part[]): Piece {
   return piece(room, label, info, x, y, 0, parts.map((p) => ({
     ...p, x0: p.x0 - x, x1: p.x1 - x, y0: p.y0 - y, y1: p.y1 - y,
     outline: p.shape === "prismZ" || p.shape === "pebbles" ? p.outline?.map(([a, c]): [number, number] => [a - x, c - y]) : p.outline,
+    hole: p.shape === "prismZ" ? p.hole?.map(([a, c]): [number, number] => [a - x, c - y]) : p.hole,
     door: p.door && { ...p.door, x: p.door.x - x, y: p.door.y - y, on: p.door.on && { ...p.door.on, x: p.door.on.x - x, y: p.door.on.y - y } },
   })));
 }
@@ -178,8 +179,8 @@ const fcu = (w = 889, z = 2195): Part[] => [
 const AIRCON = {
   "9k": { w: 889, far: 5500 }, "12k": { w: 889, far: 6500 }, "18k": { w: 1055, far: 8000 },
 };
-const aircon = (size: keyof typeof AIRCON, on: "System 3" | "System 2", src: Source, note = ""): [Info, Part[]] => [
-  { cat: "Aircon & fans", src, cool: { spread: 40, far: AIRCON[size].far }, note: `Suggested: Samsung WindFree ${size} BTU, on the ${on} compressor${note}` }, fcu(AIRCON[size].w),
+const aircon = (size: keyof typeof AIRCON, on: "System 3" | "System 2", src: Source, note = "", z?: number): [Info, Part[]] => [
+  { cat: "Aircon & fans", src, cool: { spread: 40, far: AIRCON[size].far }, note: `Suggested: Samsung WindFree ${size} BTU, on the ${on} compressor${note}` }, fcu(AIRCON[size].w, z),
 ];
 /** Shark TurboBlade TF200SM, blade upright: 299 mm foot, 802 mm blade blowing from its front edge. */
 const turboBlade = (): Part[] => {
@@ -289,13 +290,13 @@ function build(): Piece[] {
   const acAt = (room: string, label: string, x: number, y: number, rot: number, [info, parts]: [Info, Part[]]) => at(room, label, info, x, y, rot, parts);
 
   // ── Living and dining ──────────────────────────────────────────────────────
-  plan(L, "Window settee with storage", { cat: "Carpentry", src: "plan", note: "600 deep (from the meeting), wall to wall under the windows; the seat stays below the 550 sill" }, [
-    ...cabinet(255, 5650, 1870, 2470, 0, 420, "down", 8, { drawers: true }), b(260, 5645, 1950, 2465, 420, 480, FABRIC, { shape: "round", r: 22, rough: 0.95 }),
-    ...[700, 1500, 3000, 4200].map((x, i) => b(x, x + 420, 1955, 2075, 480, 840, i % 2 ? "#b9ab93" : LINEN, { shape: "round", r: 50, rough: 1, tilt: 10 })),
+  plan(L, "Window settee with storage", { cat: "Carpentry", src: "plan", note: "600 deep (from the meeting), wall to wall under the windows; the seat is 450 high, below the 550 sill" }, [
+    ...cabinet(255, 5650, 1870, 2470, 0, 390, "down", 8, { drawers: true }), b(260, 5645, 1950, 2465, 390, 450, FABRIC, { shape: "round", r: 22, rough: 0.95 }),
+    ...[700, 1500, 3000, 4200].map((x, i) => b(x, x + 420, 1955, 2075, 450, 810, i % 2 ? "#b9ab93" : LINEN, { shape: "round", r: 50, rough: 1, tilt: 10 })),
   ]);
   // One flat false wall along the whole TV side, window to corner (over the settee by the window), then carpentry along the shelter wall and round to the main door.
   plan(L, "TV false wall", { cat: "Carpentry", src: "plan", note: "100 thick, the whole wall from the window to the corner (4.97 m), up to the ceiling, limewashed, with the TV recessed flush and its cables hidden inside. Only about 45 deep behind the TV's opening, so check the TV and bracket fit; needs backing to hold the TV's weight" }, [
-    b(255, 309, 2470, 6840, 0, 2600, "#bdb2a2", { rough: 1 }), b(255, 355, 1870, 2470, 480, 2600, "#bdb2a2", { rough: 1 }),
+    b(255, 309, 2470, 6840, 0, 2600, "#bdb2a2", { rough: 1 }), b(255, 355, 1870, 2470, 450, 2600, "#bdb2a2", { rough: 1 }),
     ...([[2470, 3035, 0, 2600], [4505, 6840, 0, 2600], [3035, 4505, 0, 630], [3035, 4505, 1480, 2600]] as const).map(([y0, y1, z0, z1]) => b(309, 355, y0, y1, z0, z1, "#bdb2a2", { rough: 1 })),
   ]);
   plan(L, "65\" TV", { cat: "Appliances", src: "plan", note: "1449 × 830 mm, flush in the false wall; about 2.2 m from your eyes on the sofa" }, [
@@ -315,15 +316,31 @@ function build(): Piece[] {
   });
   at(L, "Coffee table", { cat: "Furniture", src: "guess", quiet: true }, 1230, 3770, 0, [b(-300, 300, -300, 300, 340, 375, OAK, { shape: "cylZ", rough: 0.5 }), b(-150, 150, -150, 150, 0, 340, OAK_DARK, { shape: "cylZ" })]);
   at(L, "Jute rug", { cat: "Curtains & rugs", src: "meeting", quiet: true }, 1500, 3770, 0, [b(-850, 850, -1250, 1250, 0, 10, "#c2a57a", { skin: "weave", rough: 1 })]);
-  plan(L, "Living room curtains", { cat: "Curtains & rugs", src: "guess", quiet: true }, [...curtain(420, 2060, 1920, 490, 2400, LINEN), ...curtain(2540, 4420, 1920, 490, 2400, LINEN)]);
+  plan(L, "Living room curtains", { cat: "Curtains & rugs", src: "guess", quiet: true }, [...curtain(420, 2060, 1920, 460, 2400, LINEN), ...curtain(2540, 4420, 1920, 460, 2400, LINEN)]);
   const shark = { cat: "Aircon & fans" as const, src: "plan" as const, wind: { sweep: 45 }, note: "TF200SM, 299 mm foot, 802 mm blade, sweeping 90°; 1.5 m cord" };
   at(L, "Shark TurboBlade fan: living room", shark, 2650, 5450, 185, turboBlade());
   at(M, "Shark TurboBlade fan: master bedroom", shark, 11880, 3620, 225, turboBlade());
-  acAt(L, "Aircon: dining wall", 5533, 3180, 90, aircon("18k", "System 3", "plan"));
+  acAt(L, "Aircon: dining wall", 5533, 3180, 90, aircon("18k", "System 3", "plan", "; hung 80 below the cove ceiling for air", 2110));
   acAt(C, "Aircon: corridor wall", 6250, 4102, 0, aircon("12k", "System 3", "plan"));
   plan(C, "Aircon trunking (route is a guess)", { cat: "Aircon & fans", src: "guess", quiet: true, note: "The aircon vendor decides the real route" }, [b(5650, 10200, 3985, 4085, 2500, 2600, WHITE), b(5550, 5650, 2700, 4085, 2500, 2600, WHITE)]);
   at(L, "Dining pendant", { cat: "Ceiling & lights", src: "guess", quiet: true }, 4400, 3550, 0, [b(-6, 6, -6, 6, 1800, 2600, BLACK, { shape: "cylZ" }), b(-230, 230, -230, 230, 1560, 1800, LINEN, { shape: "round", r: 110, glow: 0.5 })]);
-  plan(L, "Living downlights", { cat: "Ceiling & lights", src: "guess", quiet: true }, [900, 2100, 3300].flatMap((x) => [2900, 5600].map((y) => b(x - 45, x + 45, y - 45, y + 45, 2592, 2600, WARM, { shape: "cylZ", glow: 1 }))));
+  // Cove ceiling over the living and dining area: a border dropped 110 with a pocket for the curtains, and a lip round its middle
+  // that hides a light strip shining up. The board is drawn only from inside the room, so it never covers the view from above.
+  const ring = (o: number, z0: number, z1: number, color: string, wide: number, more: More = {}): Part => {
+    const box = (d: number): [number, number][] => [[COVE.x0 - d, COVE.y0 - d], [COVE.x1 + d, COVE.y0 - d], [COVE.x1 + d, COVE.y1 + d], [COVE.x0 - d, COVE.y1 + d]];
+    return b(COVE.x0 - o - wide, COVE.x1 + o + wide, COVE.y0 - o - wide, COVE.y1 + o + wide, z0, z1, color, { shape: "prismZ", outline: box(o + wide), hole: box(o), ...more });
+  };
+  const COVE = { x0: 805, x1: 5200, y0: 2470, y1: 6090 }, BOARD = "#fbfaf7", DROP = 2490, board: More = { rough: 0.95, glow: 0.35 };
+  plan(L, "Living cove ceiling", { cat: "Ceiling & lights", src: "guess", quiet: true, passable: true, overhead: true, note: "False ceiling border, 110 lower than the rest (2.49 m under it), about 450 wide, with a gap by the window for the curtains. It hides the aircon trunking. Sizes are a guess: check the height with your ID" }, [
+    b(355, 5650, 2020, 6840, DROP, 2598, BOARD, { ...board, shape: "prismZ", outline: [[355, 2020], [5650, 2020], [5650, 6840], [355, 6840]], hole: [[COVE.x0 - 130, COVE.y0 - 130], [COVE.x1 + 130, COVE.y0 - 130], [COVE.x1 + 130, COVE.y1 + 130], [COVE.x0 - 130, COVE.y1 + 130]] }),
+    ring(0, DROP, DROP + 12, BOARD, 130, board), ring(0, DROP + 12, DROP + 50, BOARD, 12, board), ring(12, 2590, 2597, WARM, 118, { glow: 1 }),
+    // The glow on the ceiling, fading towards the middle.
+    ...Array.from({ length: 8 }, (_, i) => ring(-60 * (i + 1), 2594, 2597, WARM, 60, { glow: 1, opacity: 0.8 * (1 - i / 8) ** 1.6 })),
+  ]);
+  plan(L, "Living cove light strip", { cat: "Ceiling & lights", src: "guess", quiet: true, passable: true, note: "Warm white LED strip hidden behind the cove's lip, shining up; on its own switch or a dimmer" }, [ring(40, DROP + 14, DROP + 24, WARM, 14, { glow: 1 })]);
+  plan(L, "Living downlights", { cat: "Ceiling & lights", src: "guess", quiet: true, note: "Recessed in the cove's border: 4 by the window, 4 by the entrance side, 2 washing the TV wall and 1 by the corridor" }, ([[1300, 2245], [2500, 2245], [3700, 2245], [4900, 2245], [1300, 6320], [2500, 6320], [3700, 6320], [4900, 6320], [580, 2750], [580, 4900], [5425, 5000]] as const).flatMap(([x, y]) => [
+    b(x - 48, x + 48, y - 48, y + 48, DROP - 4, DROP, WHITE, { shape: "cylZ" }), b(x - 36, x + 36, y - 36, y + 36, DROP - 6, DROP, WARM, { shape: "cylZ", glow: 1 }),
+  ]));
   plan(C, "Corridor downlights", { cat: "Ceiling & lights", src: "guess", quiet: true }, [7200, 8600, 9900].map((x) => b(x - 45, x + 45, 4515, 4605, 2592, 2600, WARM, { shape: "cylZ", glow: 1 })));
   at(L, "CCTV facing the main door", { cat: "Smart home", src: "meeting", quiet: true }, 415, 2080, 315, [b(-35, 35, -45, 45, 2290, 2360, WHITE, { shape: "round", r: 20 }), b(-16, 16, 40, 50, 2309, 2341, BLACK, { shape: "cylY" }), b(-10, 10, -45, -20, 2360, 2400, WHITE)]);
   plan(L, "Wi-Fi router", { cat: "Smart home", src: "meeting", quiet: true, note: "On a small shelf on the bare wall; where it goes is a guess" }, [b(5120, 5360, 6710, 6840, 1482, 1500, OAK), b(5150, 5330, 6715, 6835, 1500, 1535, WHITE, { shape: "round", r: 12 }), b(5160, 5168, 6829, 6835, 1535, 1680, BLACK), b(5312, 5320, 6829, 6835, 1535, 1680, BLACK)]);
