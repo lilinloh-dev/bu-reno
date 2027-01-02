@@ -104,7 +104,7 @@ export const SPOTS = {
   tv: { label: "TV", shapes: [{ room: L, area: rect(480, 3045, 580, 4495) }] },
   dining: { label: "Dining table", shapes: [{ room: L, area: rect(3950, 2550, 4850, 4550) }] },
   carpentry: { label: "Built-in cabinets", shapes: [
-    { room: L, area: rect(255, 1870, 5650, 2470) }, { room: L, area: rect(255, 2470, 560, 6536) }, { room: L, area: rect(255, 6540, 2870, 6840) }, { room: L, area: rect(4175, 6540, 5470, 6840) }, { room: B3, area: rect(8711, 500, 9011, 2800) },
+    { room: L, area: rect(255, 1870, 5650, 2470) }, { room: L, area: rect(255, 2470, 560, 6536) }, { room: L, area: rect(255, 6540, 2870, 6840) }, { room: B3, area: rect(8711, 500, 9011, 2800) },
   ] },
   bed: { label: "Bed & mattress", shapes: [{ room: M, area: rect(12455, 996, 14565, 2996) }] },
   wardrobe: { label: "Wardrobe", shapes: [{ room: M, area: [[14020, 3060], [14560, 3060], [14560, 5125], [13120, 5125], [13120, 4580], [14020, 4580]] }] },
@@ -116,10 +116,10 @@ export const SPOTS = {
   compressors: { label: "Aircon ledge & compressors", shapes: [{ room: "", area: rect(11050, 7340, 11930, 7658) }, { room: "", area: rect(12330, 7365, 13120, 7658) }] },
   doors: { label: "Room & bathroom doors", shapes: DOORS },
   mainDoor: { label: "Main door, lock & gate", shapes: [{ room: E, line: [[2879, 8510], [4157, 8510]] }] },
-  shoes: { label: "Shoe cabinets", shapes: [{ room: E, area: rect(4175, 6840, 4405, 8320) }, { room: E, area: rect(2600, 6840, 2870, 7166) }] },
+  shoes: { label: "Shoe cabinets", shapes: [{ room: E, area: [[4175, 7010], [4338, 6960], [4405, 6840], [4405, 8320], [4175, 8320]] }, { room: E, area: rect(2600, 6840, 2870, 7166) }] },
   shelter: { label: "Household shelter", shapes: [{ room: S, area: rect(255, 7090, 2329, 8431) }] },
   shelterDoor: { label: "Shelter door", shapes: [{ room: S, line: [[2465, 7228], [2465, 8131]] }] },
-  network: { label: "Router & camera", shapes: [{ room: L, dot: [5240, 6680] }, { room: L, dot: [330, 1945] }] },
+  network: { label: "Router & camera", shapes: [{ room: L, dot: [5240, 6775] }, { room: L, dot: [330, 1945] }] },
   windows: { label: "Bedroom, living & yard windows", shapes: [
     { room: L, line: [[432, 1800], [2046, 1800]] }, { room: L, line: [[2673, 1800], [4280, 1800]] }, { room: B2, line: [[6375, 270], [8000, 270]] }, { room: B3, line: [[9654, 270], [11239, 270]] }, { room: M, line: [[12721, 270], [14324, 270]] }, { room: M, line: [[14700, 1060], [14700, 4140]] }, { room: Y, line: [[10136, 7347], [10136, 9508]] },
   ] },

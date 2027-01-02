@@ -1,5 +1,5 @@
 # Reno HQ — Feature Log
-Version 0.1.0 · Last updated 2027-01-01
+Version 0.1.0 · Last updated 2027-01-02
 
 <!-- Generated from src/data/features.json by `npm run features:md`. Edit the JSON, not this file. -->
 
@@ -97,7 +97,7 @@ Version 0.1.0 · Last updated 2027-01-01
   Files: `src/App.tsx` · Added 2026-11-16
 - **Each ID's own timeline (Gantt)** (`live`, user) — Every ID card has a Timeline button that opens that ID's proposed schedule for our reno as its own Gantt chart, kept apart from our to-do timeline: phases (design & quote, contract, keys & defects, permits, works, handover), drag to move or resize steps, zoom, shift all steps, add/edit/delete steps, or start from typical steps built from today and our key collection date. Cards and the table show each plan's date span. IDs also get a 'Meeting photos & sketches' field (e.g. the floor plan they marked up).
   Files: `src/views/IdTimeline.tsx`, `src/views/Gantt.tsx`, `src/views/Designers.tsx`, `src/types.ts`, `src/styles.css` · Added 2026-12-12
-- **Entrance screen wall and seat** (`live`, user) — From our marked-up plan, in the 3D view: a 940 mm wall carried on from the living room carpentry so the front door doesn't look straight at the window, with a seat behind it facing the door (the morning routine puts shoes on here), and the shoe cupboard beside it.
+- **Entrance screen wall and seat** (`live`, user) — From our marked-up plan, in the 3D view: a 940 mm wall carried on from the living room carpentry so the front door doesn't look straight at the window, with a reeded glass window in it, a seat behind it facing the door (the morning routine puts shoes on here), and the shoe cupboard beside it. The shoe cabinet opposite ends in a curve at the living room.
   Files: `src/fitout3d.ts`, `src/routine3d.ts`
 - **Furniture tab (in Rooms)** (`live`, user) — Rooms → Furniture (beside Plan & ideas and Mood board), formerly the Buy list tab: furniture and appliances being bought, with summary tiles (decided, bought, still considering, necessities to decide), status chips with counts, a filter panel, cards or a sortable table. Old #buy links open it.
   Files: `src/views/Products.tsx`, `src/views/Rooms.tsx`, `src/App.tsx` · Added 2026-12-11
@@ -519,6 +519,7 @@ Version 0.1.0 · Last updated 2027-01-01
   Files: `server/mcp.mts` · Added 2026-12-04
 
 ## Changelog
+- 2027-01-02 — 3D view: reeded glass window in the entrance screen wall; the shoe cabinet's living room end is curved and the display cabinet beside it is gone.
 - 2027-01-01 — 3D view: walk home from the lift, along the corridor and in through the main door; the model now stands on a white background.
 - 2027-01-01 — 3D view: ✨ Render this view makes a photorealistic picture from wherever you stop.
 - 2027-01-01 — 3D view: 🌗 Compare looks shows two looks side by side, such as Japandi and cream style, with a line to drag between them.

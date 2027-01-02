@@ -1,7 +1,7 @@
 {
   "app": "Reno HQ",
   "version": "0.1.0",
-  "lastUpdated": "2027-01-01",
+  "lastUpdated": "2027-01-02",
   "stack": {
     "Framework": "React 18 + Vite 5 (TypeScript)",
     "Language": "TypeScript",
@@ -506,7 +506,7 @@
       "id": "room-3d-entrance-seat",
       "name": "Entrance screen wall and seat",
       "category": "Frontend — Pages & Navigation",
-      "description": "From our marked-up plan, in the 3D view: a 940 mm wall carried on from the living room carpentry so the front door doesn't look straight at the window, with a seat behind it facing the door (the morning routine puts shoes on here), and the shoe cupboard beside it.",
+      "description": "From our marked-up plan, in the 3D view: a 940 mm wall carried on from the living room carpentry so the front door doesn't look straight at the window, with a reeded glass window in it, a seat behind it facing the door (the morning routine puts shoes on here), and the shoe cupboard beside it. The shoe cabinet opposite ends in a curve at the living room.",
       "audience": "user",
       "status": "live",
       "layer": "frontend",
@@ -3385,6 +3385,10 @@
     }
   ],
   "changelog": [
+    {
+      "date": "2027-01-02",
+      "summary": "3D view: reeded glass window in the entrance screen wall; the shoe cabinet's living room end is curved and the display cabinet beside it is gone."
+    },
     {
       "date": "2027-01-01",
       "summary": "3D view: walk home from the lift, along the corridor and in through the main door; the model now stands on a white background."

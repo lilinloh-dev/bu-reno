@@ -53,6 +53,17 @@ function piece(room: string, label: string, info: Info, x: number, y: number, ro
   };
 }
 
+/** An upright pane of reeded glass across the plan, its middle at y: half-round ribs about 24 wide on both faces, and the shade in the grooves between them. */
+function reeded(x0: number, x1: number, y: number, z0: number, z1: number): Part[] {
+  const n = Math.round((x1 - x0) / 24), STEPS = 8, CORE = 3, RIB = 8, wide = (x1 - x0) / n;
+  const face = Array.from({ length: n * STEPS + 1 }, (_, i): [number, number] => [x0 + (wide * i) / STEPS, CORE + RIB * Math.sin(((i % STEPS) / STEPS) * Math.PI)]);
+  const outline = [...face.map(([x, t]): [number, number] => [x, y - t]), ...[...face].reverse().map(([x, t]): [number, number] => [x, y + t])];
+  return [
+    b(x0, x1, y - CORE - RIB, y + CORE + RIB, z0, z1, "#dbe7e4", { shape: "prismZ", outline, opacity: 0.72, rough: 0.15 }),
+    ...Array.from({ length: n - 1 }, (_, i) => b(x0 + wide * (i + 1) - 2, x0 + wide * (i + 1) + 2, y - 8, y + 8, z0, z1, "#8fa39e", { opacity: 0.6, rough: 0.3 })),
+  ];
+}
+
 type Face = "up" | "down" | "left" | "right";
 /** Which way a door on each side turns to open outwards, hinged at its low end (the other end is the opposite). */
 const OUTWARDS: Record<Face, 1 | -1> = { down: 1, up: -1, right: -1, left: 1 };
@@ -297,9 +308,6 @@ function build(): Piece[] {
     ...cabinet(1950, 2600, 6540, 6840, 0, 420, "up", 1, { drawers: true }), b(1955, 2596, 6540, 6840, 420, 460, FABRIC, { rough: 0.95 }),
     b(1950, 2600, 6830, 6840, 460, 1500, OAK), ...cabinet(1950, 2600, 6540, 6840, 1500, 2400, "up", 2, { color: CREAM }),
   ]);
-  plan(L, "Display and storage cabinet", { cat: "Carpentry", src: "plan", note: "300 deep, on the wall behind the fridge" }, [
-    ...cabinet(4175, 5470, 6540, 6840, 0, 900, "up", 3), ...cabinet(4175, 5470, 6540, 6840, 1300, 2400, "up", 3, { glass: true }), b(4175, 5470, 6820, 6840, 900, 1300, OAK), b(4175, 4193, 6540, 6840, 900, 1300, OAK), b(5452, 5470, 6540, 6840, 900, 1300, OAK),
-  ]);
   plan(L, "Dining table (0.9 × 2.0 m)", { cat: "Furniture", src: "plan", note: "8 chairs plus one on the settee; 800 mm from the wall as marked" }, [
     b(3950, 4850, 2550, 4550, 710, 750, OAK, { shape: "round", r: 18, rough: 0.5 }), ...[3010, 4030].map((y) => b(4260, 4540, y, y + 60, 0, 710, OAK, { rough: 0.6 })), b(4370, 4430, 3070, 4030, 300, 360, OAK, { rough: 0.6 }),
   ]);
@@ -320,14 +328,23 @@ function build(): Piece[] {
   plan(L, "Living downlights", { cat: "Ceiling & lights", src: "guess", quiet: true }, [900, 2100, 3300].flatMap((x) => [2900, 5600].map((y) => b(x - 45, x + 45, y - 45, y + 45, 2592, 2600, WARM, { shape: "cylZ", glow: 1 }))));
   plan(C, "Corridor downlights", { cat: "Ceiling & lights", src: "guess", quiet: true }, [7200, 8600, 9900].map((x) => b(x - 45, x + 45, 4515, 4605, 2592, 2600, WARM, { shape: "cylZ", glow: 1 })));
   at(L, "CCTV facing the main door", { cat: "Smart home", src: "meeting", quiet: true }, 330, 1945, 315, [b(-35, 35, -45, 45, 2290, 2360, WHITE, { shape: "round", r: 20 }), b(-16, 16, 40, 50, 2309, 2341, BLACK, { shape: "cylY" }), b(-10, 10, -45, -20, 2360, 2400, WHITE)]);
-  plan(L, "Wi-Fi router", { cat: "Smart home", src: "meeting", quiet: true }, [b(5150, 5330, 6620, 6740, 900, 935, WHITE, { shape: "round", r: 12 }), b(5160, 5168, 6735, 6741, 935, 1080, BLACK), b(5312, 5320, 6735, 6741, 935, 1080, BLACK)]);
+  plan(L, "Wi-Fi router", { cat: "Smart home", src: "meeting", quiet: true, note: "On a small shelf on the bare wall; where it goes is a guess" }, [b(5120, 5360, 6710, 6840, 1482, 1500, OAK), b(5150, 5330, 6715, 6835, 1500, 1535, WHITE, { shape: "round", r: 12 }), b(5160, 5168, 6829, 6835, 1535, 1680, BLACK), b(5312, 5320, 6829, 6835, 1535, 1680, BLACK)]);
 
   // ── Entrance and shelter ───────────────────────────────────────────────────
-  plan(E, "Shoe cabinet (living end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out, so the main door clears it" }, cabinet(4175, 4405, 6840, 7510, 0, 2400, "left", 1, { rows: 4, tilt: true, color: CREAM }));
+  // As marked on a 3D view: its living room end sweeps back in a curve to the corner of the wall.
+  const sweep = (front: number, back: number): [number, number][] => [[back, 7010], ...Array.from({ length: 17 }, (_, i): [number, number] => { const a = (i / 16) * (Math.PI / 2); return [front + (4385 - front) * Math.sin(a), 6840 + 170 * Math.cos(a)]; }), [back, 6840]];
+  plan(E, "Shoe cabinet (living end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out, so the main door clears it; 500 of fronts, then a closed end curving back to the wall" }, [
+    ...cabinet(4175, 4405, 7010, 7510, 0, 2400, "left", 1, { rows: 4, tilt: true, color: CREAM }),
+    b(4175, 4405, 6840, 7010, 90, 2400, CREAM, { shape: "prismZ", outline: sweep(4175, 4405), rough: 0.6 }), b(4225, 4405, 6840, 7010, 0, 90, BLACK, { shape: "prismZ", outline: sweep(4225, 4405) }),
+  ]);
   plan(E, "Shoe cabinet (door end)", { cat: "Carpentry", src: "plan", note: "230 deep tilt-out; the wall juts out between the two" }, cabinet(4175, 4405, 7625, 8320, 0, 2400, "left", 1, { rows: 4, tilt: true, color: CREAM }));
+  // The reeded glass window in the screen wall: across, sill and head.
+  const G0 = 2950, G1 = 3420, SILL = 1000, HEAD = 2200;
   // The wall marked on our plan: on from the living room carpentry, so the front door doesn't look straight at the window, with a seat behind it.
-  plan(E, "Entrance screen wall", { cat: "Carpentry", src: "plan", note: "940 long, 75 thick, up to the ceiling, in line with the living room carpentry. Leaves 635 to the shoe cabinets: check the fridge and sofa can still get in" }, [
-    b(2600, 3502, 6540, 6615, 0, 2600, "#e6dfd3", { rough: 0.9 }), b(3465, 3540, 6540, 6615, 0, 2600, "#e6dfd3", { shape: "cylZ", rough: 0.9 }),
+  plan(E, "Entrance screen wall", { cat: "Carpentry", src: "plan", note: "940 long, 75 thick, up to the ceiling, in line with the living room carpentry. Leaves 635 between the seat and the shoe cabinet: check the fridge and sofa can still get in. Reeded glass window over the seat, 470 × 1200 from 1000 up (size is a guess): daylight but no clear view in. Ask for tempered or laminated glass" }, [
+    ...[[2600, G0, 0, 2600], [G1, 3502, 0, 2600], [G0, G1, 0, SILL], [G0, G1, HEAD, 2600]].map(([x0, x1, z0, z1]) => b(x0, x1, 6540, 6615, z0, z1, "#e6dfd3", { rough: 0.9 })),
+    ...[[G0, G0 + 15, SILL, HEAD], [G1 - 15, G1, SILL, HEAD], [G0 + 15, G1 - 15, SILL, SILL + 15], [G0 + 15, G1 - 15, HEAD - 15, HEAD]].map(([x0, x1, z0, z1]) => b(x0, x1, 6534, 6621, z0, z1, BLACK, { rough: 0.35 })),
+    ...reeded(G0 + 15, G1 - 15, 6577, SILL + 15, HEAD - 15), b(3465, 3540, 6540, 6615, 0, 2600, "#e6dfd3", { shape: "cylZ", rough: 0.9 }),
   ]);
   const seat = (x1: number, y1: number, z0: number, z1: number, color: string, more: More = {}): Part => ({
     ...b(2870, x1, 6615, y1, z0, z1, color, { rough: 0.6, ...more }), shape: "prismZ",
